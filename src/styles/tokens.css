@@ -20,6 +20,7 @@
   --fs-400: 0.9375rem;/* body             */
   --fs-300: 0.8125rem;/* small / meta     */
   --fs-200: 0.6875rem;/* mono labels      */
+  --fs-100: 0.6875rem;/* the smallest we go: same as mono labels */
 
   /* ---- Brand constants (identical in both themes) --------------------- */
   --amber: #E8A33D;        /* amber fill            */
