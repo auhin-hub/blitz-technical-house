@@ -80,6 +80,7 @@ import LegendKey from '../components/LegendKey.astro';
   import { mountCalculator } from '../lib/calc/engine';
   import { cogTiltCompute, cornerWeightCompute, quarterCarCompute, trifilarCompute } from '../lib/calc/extras';
   import { contributeMaster } from '../lib/master-write';
+  import { numVal } from '../lib/fields';
 
   mountCalculator({ root: 'cog', tool: 'ms_cog', compute: cogTiltCompute, digits: { cogAboveAxle: 1, cogHeight: 1 } });
 
@@ -95,7 +96,7 @@ import LegendKey from '../components/LegendKey.astro';
   // Measured Izz can overwrite the CAD estimate in Master (vehicle_spec, freeze-aware).
   document.getElementById('trifilar-contribute')!.addEventListener('click', async () => {
     const st = document.getElementById('trifilar-status')!;
-    const gi = (k: string) => Number((document.querySelector(`#trifilar [data-in="${k}"]`) as HTMLInputElement)?.value);
+    const gi = (k: string) => numVal(document.querySelector(`#trifilar [data-in="${k}"]`));
     const { izz } = trifilarCompute({ mass: gi('mass'), radius: gi('radius'), wireLength: gi('wireLength'), period: gi('period') });
     if (!Number.isFinite(izz as number)) { st.textContent = 'Enter valid inputs first.'; st.style.color = 'var(--heritage)'; return; }
     st.textContent = 'Saving…'; st.style.color = 'var(--ink-3)';

@@ -18,7 +18,7 @@ export interface LapParams {
 }
 export interface LapResult { lapTime: number; distance: number; topSpeed: number; minSpeed: number; avgSpeed: number; v: number[]; }
 
-const kAero = (p: LapParams, v: number) => { const W = p.mass * G; return W > 0 ? (W + 0.5 * p.rho * v * v * p.clA) / W : 1; };
+const kAero = (p: LapParams, v: number) => { const W = p.mass * G; return W > 0 ? (W + 0.5 * p.rho * v * v * p.clA) / W : NaN; };
 
 /** Grip-limited corner speed (with aero), solved by iteration. */
 export function cornerSpeed(p: LapParams, R: number): number {
@@ -66,6 +66,9 @@ export function simulateLap(p: LapParams, segments: Segment[], ds = 2): LapResul
     for (let i = 0; i < N; i++) { const im = (i - 1 + N) % N; const cand = Math.sqrt(v[im] * v[im] + 2 * accelAt(v[im]) * ds); v[i] = Math.min(v[i], vCap[i], cand); }
     for (let i = N - 1; i >= 0; i--) { const ip = (i + 1) % N; const cand = Math.sqrt(v[ip] * v[ip] + 2 * brakeAt(v[i]) * ds); v[i] = Math.min(v[i], cand); }
   }
+
+  // Something needed is missing: no lap time, rather than the 0 s an empty sum gives.
+  if (!v.every(Number.isFinite)) return { lapTime: NaN, distance: N * ds, topSpeed: NaN, minSpeed: NaN, avgSpeed: NaN, v: [] };
 
   let t = 0;
   for (let i = 0; i < N; i++) { const ip = (i + 1) % N; const vavg = (v[i] + v[ip]) / 2; if (vavg > 0.1) t += ds / vavg; }

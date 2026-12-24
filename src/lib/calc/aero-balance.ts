@@ -38,13 +38,17 @@ export function aeroBalanceCompute(inp: Flat, m: Flat): Out {
   const q = 0.5 * inp.rho * v * v;
   const out: Out = {};
 
-  let sumF = 0, sumFx = 0, sumClA = 0;
+  // An element left blank isn't on the car. One with a Cl·A but no position is
+  // incomplete: its load is known, where it acts isn't, so the balance is "—".
+  let sumF = NaN, sumFx = NaN, sumClA = NaN;
   for (const e of AERO_ELEMENTS) {
-    const cla = inp[`cla_${e.key}`] || 0;
-    const x = inp[`x_${e.key}`] || 0;
+    const cla = inp[`cla_${e.key}`];
     const f = q * cla;
     out[`f_${e.key}`] = f;
-    sumF += f; sumFx += f * x; sumClA += cla;
+    if (!Number.isFinite(cla)) continue;
+    const fx = cla === 0 ? 0 : f * inp[`x_${e.key}`];
+    if (Number.isNaN(sumClA)) { sumF = 0; sumFx = 0; sumClA = 0; }
+    sumF += f; sumFx += fx; sumClA += cla;
   }
   const ok = l > 0 && sumF > 0;
   const nrAero = ok ? sumFx / l : NaN;

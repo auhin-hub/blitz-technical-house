@@ -19,9 +19,9 @@ export interface GgInput {
 export function aeroFactor(mass: number, rho: number, clA: number, speedKmh: number): number {
   const v = speedKmh / 3.6;
   const W = mass * 9.81;
-  if (!(W > 0)) return 1;
   const DF = 0.5 * rho * v * v * clA;
-  return (W + DF) / W;
+  if (DF === 0) return 1;                 // no downforce: the mass cancels out
+  return W > 0 ? (W + DF) / W : NaN;      // downforce on an unknown mass is unknown
 }
 
 export interface GgLimits { k: number; latMax: number; longMax: number; accelCap: number; brakeCap: number; }

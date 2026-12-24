@@ -132,15 +132,15 @@ const numInput = 'width:78px;text-align:right;font-family:var(--font-mono);';
           {MASS_COMPONENTS.map((c) => (
             <tr style="border-bottom:1px solid var(--rule);">
               <td style={td}>{c.label}</td>
-              <td style={td + 'text-align:right;'}><input type="number" step="any" class="field field-input" style={numInput} data-in={`unit_${c.key}`} value="0" aria-label={`${c.label} CAD unit`} /></td>
-              <td style={td + 'text-align:right;'}><input type="number" step="any" class="field field-input" style={numInput} data-in={`qty_${c.key}`} value="0" aria-label={`${c.label} qty`} /></td>
+              <td style={td + 'text-align:right;'}><input type="number" step="any" class="field field-input" style={numInput} data-in={`unit_${c.key}`} value="" aria-label={`${c.label} CAD unit`} /></td>
+              <td style={td + 'text-align:right;'}><input type="number" step="any" class="field field-input" style={numInput} data-in={`qty_${c.key}`} value="" aria-label={`${c.label} qty`} /></td>
               <td style={td + 'text-align:right;'}><span class="field field-computed mono" data-out={`cad_${c.key}`}>—</span></td>
-              <td style={td + 'text-align:right;'}><input type="number" step="any" class="field field-input" style={numInput} data-in={`meas_${c.key}`} value="0" aria-label={`${c.label} measured`} /></td>
+              <td style={td + 'text-align:right;'}><input type="number" step="any" class="field field-input" style={numInput} data-in={`meas_${c.key}`} value="" aria-label={`${c.label} measured`} /></td>
               <td style={td + 'text-align:right;'}><span class="field field-computed mono" data-out={`delta_${c.key}`}>—</span></td>
             </tr>
           ))}
           <tr style="border-top:2px solid var(--rule-strong);font-weight:600;">
-            <td style={td}>TOTAL</td>
+            <td style={td}>TOTAL <span class="mono" data-out="weighed" style="font-weight:400;font-size:var(--fs-200);color:var(--ink-3);"></span></td>
             <td style={td}></td>
             <td style={td}></td>
             <td style={td + 'text-align:right;'}><span class="field field-computed mono" data-out="totalCad">—</span></td>

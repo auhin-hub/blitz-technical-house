@@ -20,7 +20,9 @@ export function tractionCompute(inp: Flat, m: Flat): Out {
   const muLong = Number.isFinite(m.mu_long_peak) ? m.mu_long_peak : m.mu_lat_peak;
   const tractionLimit = muLong * m.axle_load_rear;
   const launchAccel = Math.min(tractiveForce, tractionLimit) / (m.mass_total * 9.81);
-  const gripLimited = tractiveForce > tractionLimit ? 'Yes — traction limited' : 'No — power limited';
+  // Either side missing means there is no verdict to give.
+  const gripLimited = !Number.isFinite(tractiveForce - tractionLimit) ? '—'
+    : tractiveForce > tractionLimit ? 'Yes — traction limited' : 'No — power limited';
   return {
     wheelTorque, tractiveForce, tractionLimit, launchAccel, gripLimited,
     enginePeakPower: inp.peakPower, finalDrive: inp.finalDrive,

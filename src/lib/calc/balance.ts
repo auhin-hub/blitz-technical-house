@@ -24,7 +24,8 @@ export function understeer(inp: BalanceInput, m: BalanceMaster): Out {
   const L = m.wheelbase / 1000; // m
   const K = Wf / inp.caF - Wr / inp.caR;                 // deg/g
   const SM = inp.caR / (inp.caF + inp.caR) - (1 - m.ff); // fraction of wheelbase
-  const balance = K > 0.02 ? 'understeer' : K < -0.02 ? 'oversteer' : 'neutral';
+  // No K (a missing mass, wheelbase or stiffness) is not the same as K ≈ 0.
+  const balance = !Number.isFinite(K) ? '—' : K > 0.02 ? 'understeer' : K < -0.02 ? 'oversteer' : 'neutral';
   const charSpeed = K > 0 ? Math.sqrt((57.3 * L * G) / K) * 3.6 : NaN;    // km/h
   const critSpeed = K < 0 ? Math.sqrt((-57.3 * L * G) / K) * 3.6 : NaN;   // km/h
   return { K, SM, balance, charSpeed, critSpeed };
