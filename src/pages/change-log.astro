@@ -1,18 +1,25 @@
 ---
 import Base from '../layouts/Base.astro';
 import { url } from '../lib/config';
+import { PARAM_SEED } from '../lib/master';
 ---
 <Base title="Change Log">
   <p class="annot annot-tick">Cross-cutting · governance</p>
   <h1 style="margin-top:0.4rem;">Change Log</h1>
   <p style="color:var(--ink-2);margin-top:0.5rem;max-width:72ch;">
-    Every edit to a frozen number and every freeze/unfreeze — who, what, old → new,
-    and when. Append-only and attributed to the signed-in member. Written
-    automatically when a frozen parameter is changed in
-    <a href={url('vehicle-spec')}>Vehicle Spec</a>.
+    Every change to a <a href={url('vehicle-spec')}>Vehicle Spec</a> value and every
+    freeze or unfreeze: who, what, old → new, and when. The database writes it, so
+    nobody can edit or clear it. A frozen value also carries the reason.
   </p>
 
   <div class="notice" style="margin:1.25rem 0;" data-note>Sign in to load the change log.</div>
+
+  <label style="display:inline-flex;gap:0.5rem;align-items:center;font-size:var(--fs-300);margin-bottom:0.9rem;max-width:100%;">Parameter
+    <select id="log-key" style="min-width:0;background:var(--surface-2);border:1px solid var(--rule-strong);border-radius:var(--radius);color:var(--ink);padding:0.25rem 0.4rem;">
+      <option value="">all parameters</option>
+      {PARAM_SEED.filter((p) => !p.computed).map((p) => <option value={p.key}>{p.label}</option>)}
+    </select>
+  </label>
 
   <div id="log" style="overflow-x:auto;">
     <p class="mono" style="color:var(--ink-3);">Loading…</p>
@@ -21,17 +28,25 @@ import { url } from '../lib/config';
 
 <script>
   import { loadChangeLog } from '../lib/store';
+  import { esc } from '../lib/html';
 
   const note = document.querySelector('[data-note]') as HTMLElement;
   const el = document.getElementById('log')!;
+  const pick = document.getElementById('log-key') as HTMLSelectElement;
 
-  const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!));
+  pick.value = new URLSearchParams(location.search).get('key') ?? '';
+  if (pick.selectedIndex < 0) pick.value = '';
+  pick.addEventListener('change', () => {
+    history.replaceState(null, '', pick.value ? `?key=${encodeURIComponent(pick.value)}` : location.pathname);
+    void render();
+  });
 
-  (async () => {
-    const rows = await loadChangeLog();
-    note.innerHTML = 'Append-only record, newest first.';
+  const LIMIT = 300;
+  async function render() {
+    const rows = await loadChangeLog(LIMIT, pick.value || undefined);
+    note.textContent = `Newest first.${rows.length === LIMIT ? ` Showing the last ${LIMIT}; pick a parameter to go further back.` : ''}`;
     if (!rows.length) {
-      el.innerHTML = '<p class="mono" style="color:var(--ink-3);">No changes logged yet. Freeze a parameter, then edit it, to see an entry here.</p>';
+      el.innerHTML = '<p class="mono" style="color:var(--ink-3);">No changes logged yet. (Unfrozen values are logged once database migration 0016 has been run.)</p>';
       return;
     }
     const body = rows.map((r) => `
@@ -52,5 +67,6 @@ import { url } from '../lib/config';
         <th style="padding:0.6rem 0.75rem;text-align:right;" class="annot">Old → New</th>
         <th style="padding:0.6rem 0.75rem;" class="annot">Reason</th>
       </tr></thead><tbody>${body}</tbody></table>`;
-  })();
+  }
+  void render();
 </script>

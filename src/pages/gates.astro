@@ -50,7 +50,8 @@ import { url } from '../lib/config';
           <li>They open the invite e-mail, then sign in on the <a href={url('login')}>login page</a> with that address (a fresh link each time).</li>
           <li>After their first sign-in they appear in this table as a <em>member</em>. Set their name, team and role here.</li>
         </ol>
-        <p class="mono" style="margin-top:0.5rem;font-size:var(--fs-200);color:var(--ink-3);">Roles: lead = freeze parameters, sign off gates, set roles · member = edit and contribute · viewer = read only.</p>
+        <p style="margin-top:0.6rem;font-size:var(--fs-300);color:var(--ink-2);"><strong>When someone leaves:</strong> delete them on the same <em>Users</em> page. That ends their access and takes them off this list. What they contributed stays.</p>
+        <p class="mono" style="margin-top:0.5rem;font-size:var(--fs-200);color:var(--ink-3);">Roles: lead = freeze parameters, sign off gates, set roles · member = edit and contribute.</p>
       </details>
     </div>
   </section>
@@ -164,7 +165,7 @@ import { url } from '../lib/config';
         <td style="padding:0.35rem 0.6rem;"><input data-mb-name="${m.user_id}" value="${esc(m.full_name ?? '')}" placeholder="name" style="${sel}width:140px;" aria-label="name" /></td>
         <td style="padding:0.35rem 0.6rem;"><input data-mb-team="${m.user_id}" value="${esc(m.team ?? '')}" style="${sel}width:110px;" aria-label="team" /></td>
         <td style="padding:0.35rem 0.6rem;"><select data-mb-role="${m.user_id}" style="${sel}" aria-label="role">
-          ${['lead', 'member', 'viewer'].map((r) => `<option value="${r}"${r === m.role ? ' selected' : ''}>${r}</option>`).join('')}
+          ${[...new Set(['lead', 'member', m.role])].map((r) => `<option value="${r}"${r === m.role ? ' selected' : ''}>${r}</option>`).join('')}
         </select></td>
       </tr>`).join('');
 
@@ -175,8 +176,16 @@ import { url } from '../lib/config';
       if (!lead) { gateToLead(el as HTMLSelectElement, 'Setting roles'); return; }
       el.addEventListener('change', async () => {
         const value = (el as HTMLInputElement | HTMLSelectElement).value;
+        // With no lead left the first-use rule applies again and everybody has lead
+        // rights, so never let the last one step down (0016 refuses it too).
+        const lastLead = members.filter((m) => m.role === 'lead').length === 1 && members.find((m) => m.role === 'lead')!.user_id === id;
+        if (field === 'role' && value !== 'lead' && lastLead) {
+          (el as HTMLSelectElement).value = 'lead';
+          say('This is the only lead. Make someone else a lead first; without one, everybody can freeze and sign off.', false);
+          return;
+        }
         const err = await updateMember(id, { [field]: value } as any);
-        if (err) { say(/row-level security|permission/i.test(err) ? 'Only a lead can set roles.' : 'Failed: ' + err, false); return; }
+        if (err) { say(/row-level security|permission/i.test(err) ? 'Only a lead can set roles.' : 'Failed: ' + err, false); if (field === 'role') await renderMembers(); return; }
         say('Saved ✓');
         // Appointing the first lead ends the bootstrap, so re-read my own rights.
         const mine = await myRole();

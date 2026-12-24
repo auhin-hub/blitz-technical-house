@@ -173,8 +173,9 @@ export async function setGateStatus(id: string, status: Gate['status']): Promise
   } else {
     patch.signed_off_by = null; patch.signed_off_email = null; patch.signed_off_at = null;
   }
-  const { error } = await supabase.from('gates').update(patch).eq('id', id);
-  return error ? error.message : null;
+  const { data, error } = await supabase.from('gates').update(patch).eq('id', id).select('id');
+  if (error) return error.message;
+  return data?.length ? null : 'permission denied';   // a refused update matches no rows
 }
 
 export interface ChangeLogRow {
@@ -183,9 +184,11 @@ export interface ChangeLogRow {
   actor_email: string | null; changed_at: string;
 }
 
-export async function loadChangeLog(limit = 200): Promise<ChangeLogRow[]> {
-  const { data, error } = await supabase
-    .from('change_log').select('*').order('changed_at', { ascending: false }).limit(limit);
+/** The log, newest first; one parameter's history when `key` is given. */
+export async function loadChangeLog(limit = 200, key?: string): Promise<ChangeLogRow[]> {
+  let q = supabase.from('change_log').select('*');
+  if (key) q = q.eq('param_key', key);
+  const { data, error } = await q.order('changed_at', { ascending: false }).limit(limit);
   return error || !data ? [] : (data as ChangeLogRow[]);
 }
 
@@ -284,9 +287,22 @@ export async function createFolder(name: string): Promise<string | null> {
   const { error } = await supabase.from('resource_folders').insert({ name, created_email: u.user?.email ?? null });
   return error ? error.message : null;
 }
+/** Delete a folder with its entries and their files. */
 export async function deleteFolder(id: string): Promise<string | null> {
-  const { error } = await supabase.from('resource_folders').delete().eq('id', id);
-  return error ? error.message : null;
+  const files = (await loadResources(id)).map((r) => r.path);
+  const { data, error } = await supabase.from('resource_folders').delete().eq('id', id).select('id');
+  if (error) return error.message;
+  // Row-level security refuses a delete by matching no rows, not with an error.
+  if (!data?.length) return 'only a lead, or whoever made the folder, can delete it';
+  await removeFiles(files);
+  return null;
+}
+/** The entries are gone, so nothing points at these any more. Best effort (0016 allows it). */
+async function removeFiles(paths: (string | null)[]): Promise<void> {
+  const real = paths.filter((p): p is string => !!p);
+  if (!real.length) return;
+  const { error } = await supabase.storage.from('resources').remove(real);
+  if (error) console.warn('[resources] file not removed from storage:', error.message);
 }
 export async function loadResources(folderId: string): Promise<ResourceItem[]> {
   const { data, error } = await supabase.from('resources').select('*').eq('folder_id', folderId).order('created_at', { ascending: false });
@@ -298,8 +314,11 @@ export async function addResource(rec: Partial<ResourceItem>): Promise<string | 
   return error ? error.message : null;
 }
 export async function deleteResource(id: string): Promise<string | null> {
-  const { error } = await supabase.from('resources').delete().eq('id', id);
-  return error ? error.message : null;
+  const { data, error } = await supabase.from('resources').delete().eq('id', id).select('path');
+  if (error) return error.message;
+  if (!data?.length) return 'it was not deleted (already gone, or not allowed)';
+  await removeFiles(data.map((r) => (r as { path: string | null }).path));
+  return null;
 }
 export async function uploadResourceFile(file: File): Promise<{ path: string | null; error: string | null }> {
   const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');

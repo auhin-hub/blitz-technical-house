@@ -5,7 +5,9 @@
 -- later steps slot into: change_log, gates, tyre_results.
 --
 -- HOW TO RUN (one time): Supabase dashboard → SQL Editor → paste this whole
--- file → Run. Re-running is safe (idempotent-ish: IF NOT EXISTS + upsert seed).
+-- file → Run.
+-- DO NOT RE-RUN on the live database: later migrations replaced parts of this file.
+-- If it happened anyway, run 0016 again; it restores the current rules.
 --
 -- SECURITY: every table has row-level security ON. Only authenticated members
 -- (a real Supabase login) can read or write; the public anon key alone returns

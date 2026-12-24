@@ -19,6 +19,8 @@
 --
 -- HOW TO RUN: SQL Editor → paste → Run (after 0001–0010), then edit and run the
 -- seed INSERT at the bottom with your leads' e-mail addresses.
+-- DO NOT RE-RUN on the live database: later migrations replaced parts of this file.
+-- If it happened anyway, run 0016 again; it restores the current rules.
 -- ============================================================================
 
 create table if not exists public.members (

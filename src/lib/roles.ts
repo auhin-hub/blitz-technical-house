@@ -75,9 +75,10 @@ export async function loadMembers(): Promise<MemberRow[]> {
 
 /** Change someone's role/team (lead-only; RLS refuses otherwise). */
 export async function updateMember(userId: string, patch: Partial<Pick<MemberRow, 'role' | 'team' | 'full_name'>>): Promise<string | null> {
-  const { error } = await supabase.from('members').update(patch).eq('user_id', userId);
+  const { data, error } = await supabase.from('members').update(patch).eq('user_id', userId).select('user_id');
   if (!error) cached = null;      // my own role may have just changed
-  return error ? error.message : null;
+  if (error) return error.message;
+  return data?.length ? null : 'permission denied';   // a refused update matches no rows
 }
 
 export async function isLead(): Promise<boolean> {

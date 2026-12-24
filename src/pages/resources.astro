@@ -95,12 +95,18 @@ const fieldCss = 'width:100%;margin-top:0.3rem;padding:0.5rem 0.6rem;background:
       </div>`;
     document.getElementById('del-folder')?.addEventListener('click', async () => {
       if (!confirm(`Delete folder "${current!.name}" and all its entries?`)) return;
-      await deleteFolder(current!.id);
+      const err = await deleteFolder(current!.id);
+      if (err) { alert('Not deleted: ' + err + '.'); return; }
       current = null; addPanel.style.display = 'none';
       await refresh();
     });
     panel.querySelectorAll<HTMLButtonElement>('[data-del]').forEach((b) =>
-      b.addEventListener('click', async () => { await deleteResource(b.dataset.del!); renderResources(); }));
+      b.addEventListener('click', async () => {
+        if (!confirm(`Delete "${b.dataset.title}"? An uploaded file is deleted for the whole team.`)) return;
+        const err = await deleteResource(b.dataset.del!);
+        if (err) alert('Not deleted: ' + err + '.');
+        renderResources();
+      }));
     panel.querySelectorAll<HTMLButtonElement>('[data-dl]').forEach((b) =>
       b.addEventListener('click', async () => {
         const u = await signedUrl('resources', b.dataset.dl!, 60);
@@ -121,7 +127,7 @@ const fieldCss = 'width:100%;margin-top:0.3rem;padding:0.5rem 0.6rem;background:
         <p class="mono" style="font-size:var(--fs-200);color:var(--ink-3);margin-top:0.2rem;">${r.uploaded_email ? esc(r.uploaded_email) + ' · ' : ''}${new Date(r.created_at).toLocaleDateString()}</p>
       </div>
       <div style="display:flex;gap:0.5rem;align-items:center;white-space:nowrap;">${action}
-        <button class="btn btn-ghost" data-del="${r.id}" style="font-size:var(--fs-200);">✕</button>
+        <button class="btn btn-ghost" data-del="${r.id}" data-title="${esc(r.title)}" aria-label="Delete ${esc(r.title)}" style="font-size:var(--fs-200);">✕</button>
       </div>
     </div>`;
   }

@@ -121,7 +121,8 @@ const SOURCING: Record<string, string> = {
               <span data-range-note hidden style="display:block;margin-top:0.15rem;font-size:var(--fs-100);color:var(--amber-text);max-width:26ch;"></span>
             </td>
             <td style={td + 'color:var(--ink-3);'} class="mono">{p.source}</td>
-            <td style={td}><span data-badges><span class="badge badge-est">Est</span></span></td>
+            <td style={td + 'white-space:nowrap;'}><span data-badges><span class="badge badge-est">Est</span></span>
+              {p.state !== 'computed' && <a href={`${url('change-log')}/?key=${p.key}`} class="mono" style="margin-left:0.35rem;font-size:var(--fs-200);" aria-label={`History of ${p.label}`}>history</a>}</td>
             <td style={td}>
               {p.state !== 'computed' && (
                 <input type="checkbox" data-freeze aria-label={`Freeze ${p.label}`} style="width:16px;height:16px;accent-color:var(--sky);" />
