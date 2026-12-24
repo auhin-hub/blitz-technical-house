@@ -133,7 +133,8 @@ const cmpText = { approx: '≈ target', max: '≤ limit', min: '≥ limit' };
 </style>
 
 <script>
-  import { loadMaster, loadToolOutputsMap, loadGates, loadChangeLog, fmt } from '../lib/store';
+  import { loadMaster, loadToolOutputsMap, loadGates, loadChangeLog, fmt, type OutputsMap } from '../lib/store';
+  import { movedSince, movedText } from '../lib/stale';
   import { TOOL_OUTPUT_KEYS, VALIDATION_ROWS } from '../lib/config';
   import { esc } from '../lib/html';
   import { toCsv, downloadText } from '../lib/csv';
@@ -151,7 +152,8 @@ const cmpText = { approx: '≈ target', max: '≤ limit', min: '≥ limit' };
   };
 
   let master: Record<string, any> = {};
-  let outputs: Record<string, { value: number | null; unit: string | null; label: string | null }> = {};
+  let outputs: OutputsMap = {};
+  const oldNote = (key: string) => { const moved = movedSince(key, outputs, master); return moved.length ? `out of date: ${movedText(moved)}` : ''; };
 
   function renderMaster(includeUnset: boolean) {
     const rows = Object.values(master).filter((r: any) => includeUnset || showVal(r) !== '—');
@@ -185,7 +187,7 @@ const cmpText = { approx: '≈ target', max: '≤ limit', min: '≥ limit' };
             <td>${esc(o.label ?? LABEL_OF[k] ?? k)}<br><span class="mono" style="font-size:var(--fs-100);color:var(--ink-3);">${esc(k)}</span></td>
             <td class="num">${o.value === null ? '—' : fmt(Number(o.value), 3)}</td>
             <td>${esc(o.unit ?? '')}</td>
-            <td>${floating.length ? `moves with ${esc(floating.join(', '))}` : 'inputs frozen'}</td>
+            <td>${oldNote(k) ? `<strong style="color:var(--amber-text);">${esc(oldNote(k))}</strong>` : floating.length ? `moves with ${esc(floating.join(', '))}` : 'inputs frozen'}</td>
           </tr>`;
         }).join('')}</tbody></table></div>`).join('');
   }
@@ -236,12 +238,13 @@ const cmpText = { approx: '≈ target', max: '≤ limit', min: '≥ limit' };
     const set = rows.filter((r: any) => showVal(r) !== '—').length;
     const frozen = rows.filter((r: any) => r.frozen).length;
     const contributed = Object.values(outputs).filter((o) => o.value !== null).length;
+    const old = Object.keys(outputs).filter((k) => oldNote(k)).length;
     const kpi = (label: string, val: string, note = '') =>
       `<div class="rp-kpi"><span class="annot">${label}</span><div class="val">${val}</div>${note ? `<span class="mono" style="font-size:var(--fs-100);color:var(--ink-3);">${note}</span>` : ''}</div>`;
     el('rp-summary').innerHTML = [
       kpi('Master values set', `${set}/${rows.length}`),
       kpi('Frozen', String(frozen), frozen ? 'locked at a gate' : 'nothing locked yet'),
-      kpi('Results contributed', String(contributed)),
+      kpi('Results contributed', String(contributed), old ? `${old} out of date` : ''),
       kpi('Total mass', master.mass_total?.value != null ? `${fmt(Number(master.mass_total.value), 1)} kg` : '—'),
       kpi('Front fraction', master.mass_frac_front?.value != null ? fmt(Number(master.mass_frac_front.value), 3) : '—'),
       kpi('CoG height', master.cog_height?.value != null ? `${fmt(Number(master.cog_height.value), 1)} mm` : '—'),
@@ -263,6 +266,8 @@ const cmpText = { approx: '≈ target', max: '≤ limit', min: '≥ limit' };
       tEl.textContent = Number.isFinite(target) ? fmt(target, 2) : '—';
       const have = achieved !== null && achieved !== undefined && Number.isFinite(achieved);
       aEl.textContent = have ? fmt(achieved as number, 3) : '—';
+      const old = have ? oldNote(r.achievedKey!) : '';
+      if (old) aEl.innerHTML += ` <span class="stale-note" title="${esc(old)}">out of date</span>`;
       if (!have) { sEl.textContent = '— not yet'; sEl.style.color = 'var(--ink-3)'; return; }
       if (!Number.isFinite(target)) { sEl.textContent = 'recorded'; sEl.style.color = 'var(--state-linked)'; return; }
       const a = achieved as number;
@@ -281,7 +286,7 @@ const cmpText = { approx: '≈ target', max: '≤ limit', min: '≥ limit' };
       rows.push(['master', r.key, r.label ?? '', r.unit ?? '', r.text_value ?? r.value ?? '', r.frozen ? 'frozen' : 'open', r.frozen_gate ?? '', r.source ?? '']);
     }
     for (const [k, o] of Object.entries(outputs)) {
-      rows.push(['result', k, o.label ?? '', o.unit ?? '', o.value ?? '', '', '', TEAM_OF[k] ?? '']);
+      rows.push(['result', k, o.label ?? '', o.unit ?? '', o.value ?? '', oldNote(k) ? 'out of date' : '', '', TEAM_OF[k] ?? '']);
     }
     return toCsv(['section', 'key', 'label', 'unit', 'value', 'state', 'gate', 'source'], rows);
   }

@@ -110,6 +110,8 @@ export interface TeamDocOptions<T> {
   apply?: (data: T) => void;
   wait?: number;
   savedText?: string;
+  /** The tool, when it starts with example inputs: it says so until the team saves its own. */
+  examplesIn?: ParentNode;
 }
 
 export interface TeamDoc<T> {
@@ -176,7 +178,21 @@ export function teamDoc<T>(o: TeamDocOptions<T>): TeamDoc<T> {
     if (data) { o.apply(data); say('Loaded the newer version ✓', 'var(--state-linked)'); }
   };
 
+  // Every calculator opens with example inputs filled in. Until somebody saves real
+  // ones, nothing on screen describes the team's car, so say that above the numbers.
+  let example: HTMLElement | null = null;
+  const showExample = (on: boolean) => {
+    if (!on) { example?.remove(); example = null; return; }
+    const body = o.examplesIn?.querySelector('.ct-body, [data-example-here]');
+    if (example || !body) return;
+    example = document.createElement('p');
+    example.className = 'example-note';
+    example.textContent = "Example numbers: nobody has entered the team's own here yet. The first change you make is saved for everyone.";
+    body.before(example);
+  };
+
   const show = (s: DocStatus): void => {
+    if (s.phase === 'dirty') showExample(false);
     switch (s.phase) {
       case 'loading': break;
       case 'clean': closeBar(); say('', ''); break;
@@ -213,7 +229,7 @@ export function teamDoc<T>(o: TeamDocOptions<T>): TeamDoc<T> {
   docs.set(o.tool, sync);
   wirePage();
   return {
-    load: () => sync.load(),
+    load: async () => { const data = await sync.load(); showExample(sync.neverSaved); return data; },
     save: () => sync.touch(),
     get loadFailed() { return sync.loadFailed; },
     get neverSaved() { return sync.neverSaved; },

@@ -1,5 +1,5 @@
 /** Component Readiness logic (Handoff v2 P4). */
-import { it, expect } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { prereqStatus, componentReadiness, blockingSummary, unfrozenUpstream, type Component, type MasterCell } from './readiness';
 
 const master: Record<string, MasterCell> = {
@@ -95,4 +95,13 @@ it('assignee filter: everyone / me / unassigned / one person', () => {
 it('a component with no blocking prerequisites listed is not "ready"', () => {
   const r = componentReadiness({ ...comp, prereqs: comp.prereqs.filter((p) => p.bin !== 'blocking') }, master, outputs);
   expect(r).toMatchObject({ ready: false, blockingTotal: 0 });
+});
+
+describe('out-of-date results', () => {
+  it('turns a green result amber: its frozen inputs were changed after it was contributed', () => {
+    const p = { label: 'Spring rate', bin: 'blocking' as const, source_type: 'tool_output' as const, source_key: 'spring_rate_front', produced_by_team: 'VD' };
+    const master = { mass_total: { value: 280, frozen: true } }, up = { spring_rate_front: ['mass_total'] };
+    expect(prereqStatus(p, master, { spring_rate_front: { value: 35 } }, up)).toBe('green');
+    expect(prereqStatus(p, master, { spring_rate_front: { value: 35, outOfDate: true } }, up)).toBe('amber');
+  });
 });

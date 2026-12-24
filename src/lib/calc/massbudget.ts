@@ -70,6 +70,24 @@ export function massBudget(rows: MbRow[], wheelbase: number): MbResult {
   return { total, xCg, yCg, zCg, izz, frontFraction, sprung, unsprung, bySubsystem };
 }
 
+/** Rows another tool already knows the answer for, by row name: which contributed result fills which box. */
+const SHARED_ROWS: Record<string, { from: string; mass: string; z?: string }> = {
+  driver: { from: 'Ergonomics', mass: 'driver_mass', z: 'driver_cog_height' },
+  battery: { from: 'Electronics', mass: 'battery_mass' },
+};
+export const SHARED_ROW_KEYS = Object.values(SHARED_ROWS).flatMap((s) => [s.mass, s.z]).filter((k): k is string => !!k);
+/** Contributed results by key; missing or null = not contributed. */
+export type SharedMasses = Record<string, number | null | undefined>;
+/** What the other tool says for this row, or null when no other tool owns it. */
+export function sharedRow(name: string, shared: SharedMasses): { from: string; mass: number | null; z: number | null } | null {
+  const s = SHARED_ROWS[name.trim().toLowerCase()];
+  return s ? { from: s.from, mass: shared[s.mass] ?? null, z: (s.z ? shared[s.z] : null) ?? null } : null;
+}
+/** The rows with those numbers filled in. A blank box means "theirs"; a typed number wins. */
+export function withShared<T extends { name: string; mass: number | null; z: number | null }>(rows: T[], shared: SharedMasses): T[] {
+  return rows.map((r) => { const s = sharedRow(r.name, shared); return s ? { ...r, mass: r.mass ?? s.mass, z: r.z ?? s.z } : r; });
+}
+
 /** What is still missing before these rows describe the whole car; null when nothing is. */
 export function massBudgetGaps(rows: { name: string; mass: number | null; x: number | null; y: number | null; z: number | null }[]): string | null {
   const list = (names: string[]) => names.slice(0, 6).join(', ') + (names.length > 6 ? ` and ${names.length - 6} more` : '');

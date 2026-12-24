@@ -193,14 +193,14 @@ export async function loadChangeLog(limit = 200, key?: string): Promise<ChangeLo
 }
 
 /** Latest contributed outputs, keyed by their key (for the Dashboard). */
-export type OutputsMap = Record<string, { value: number | null; unit: string | null; label: string | null }>;
+export type OutputsMap = Record<string, { value: number | null; unit: string | null; label: string | null; updatedAt?: string | null }>;
 export async function loadToolOutputsMap(): Promise<OutputsMap> {
   if (isOffline()) return readCopy<OutputsMap>('outputs')?.value ?? {};
   const { data, error } = await supabase
     .from('tool_outputs').select('key,value,unit,label,updated_at').order('updated_at', { ascending: true });
   if (error && looksOffline(error.message)) return readCopy<OutputsMap>('outputs')?.value ?? {};
   const out: OutputsMap = {};
-  if (!error && data) for (const r of data as any[]) out[r.key] = { value: r.value, unit: r.unit, label: r.label };
+  if (!error && data) for (const r of data as any[]) out[r.key] = { value: r.value, unit: r.unit, label: r.label, updatedAt: r.updated_at };
   if (Object.keys(out).length) keepCopy('outputs', out);
   return out;
 }

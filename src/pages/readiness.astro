@@ -73,10 +73,11 @@ import { url } from '../lib/config';
 <script>
   import { PARAM_SEED } from '../lib/master';
   import { TOOL_OUTPUT_KEYS, url } from '../lib/config';
-  import { componentReadiness, blockingSummary, unfrozenUpstream, assigneeKey, assigneeLabel, matchesAssignee, type Component, type Prereq, type MasterCell, type Bin } from '../lib/calc/readiness';
+  import { componentReadiness, blockingSummary, unfrozenUpstream, assigneeKey, assigneeLabel, matchesAssignee, type Component, type Prereq, type MasterCell, type ResultCell, type Bin } from '../lib/calc/readiness';
   import { loadMembers, myRole, type MemberRow } from '../lib/roles';
   import { subscribeLive, liveToast, describeBurst } from '../lib/realtime';
   import { loadMaster, loadToolOutputsMap } from '../lib/store';
+  import { movedSince, movedText } from '../lib/stale';
   import { teamDoc } from '../lib/team-doc';
   import { mountListControls } from '../lib/list-controls';
   import { toCsv, parseCsv, missingColumns } from '../lib/csv';
@@ -88,7 +89,13 @@ import { url } from '../lib/config';
   const statusEl = document.getElementById('rd-status')!;
   let components: Component[] = [];
   let master: Record<string, MasterCell> = {};
-  let outputs: Record<string, { value: number | null }> = {};
+  let outputs: Record<string, ResultCell> = {};
+  let moved: Record<string, string[]> = {};   // result → what changed since it was contributed
+  function takeShared(rows: Awaited<ReturnType<typeof loadMaster>>, outs: Awaited<ReturnType<typeof loadToolOutputsMap>>) {
+    master = Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, { value: v.value ?? null, text_value: v.text_value ?? null, frozen: !!v.frozen }]));
+    moved = Object.fromEntries(Object.keys(outs).map((k) => [k, movedSince(k, outs, rows)]));
+    outputs = Object.fromEntries(Object.entries(outs).map(([k, v]) => [k, { value: v.value ?? null, outOfDate: moved[k].length > 0 }]));
+  }
   let people: MemberRow[] = [];          // the roster (Programme → Team & roles), for assignment
   let me: string | undefined;            // my sign-in e-mail, for "Assigned to me"
 
@@ -219,9 +226,10 @@ import { url } from '../lib/config';
       const st = r.statuses.find((s) => s.prereq === p)!.status;
       const floating = p.source_type === 'tool_output' && st === 'amber'
         ? unfrozenUpstream(p.source_key, master, UPSTREAM) : [];
-      const why = floating.length ? ` · contributed, but still moves with: ${floating.join(', ')}` : '';
+      const old = p.source_type === 'tool_output' ? moved[p.source_key] ?? [] : [];
+      const why = old.length ? ` · out of date: ${movedText(old)}` : floating.length ? ` · contributed, but still moves with: ${floating.join(', ')}` : '';
       return `<div class="rd-chip" draggable="true" data-ref="${idx}:${pi}" title="${esc(p.source_type)} · ${esc(p.source_key)} · ${esc(p.produced_by_team)}${esc(why)}">
-        <span class="rd-dot rd-${st}"></span><span style="flex:1;">${esc(p.label)}</span>
+        <span class="rd-dot rd-${st}"></span><span style="flex:1;">${esc(p.label)}${old.length ? '<span class="stale-note">out of date</span>' : ''}</span>
         <span class="mono" style="color:var(--ink-3);font-size:var(--fs-100);">${esc(p.produced_by_team)}</span>
         <button class="btn btn-ghost" data-del-req="${idx}:${pi}" style="padding:0 0.3rem;font-size:var(--fs-100);">✕</button></div>`;
     };
@@ -245,8 +253,7 @@ import { url } from '../lib/config';
     const [mRows, oMap, saved, roster, mine] = await Promise.all([loadMaster(), loadToolOutputsMap(), doc.load(), loadMembers(), myRole()]);
     people = roster;
     me = assigneeKey(mine.email);
-    master = Object.fromEntries(Object.entries(mRows).map(([k, v]) => [k, { value: (v as any).value ?? null, text_value: (v as any).text_value ?? null, frozen: !!(v as any).frozen }]));
-    outputs = Object.fromEntries(Object.entries(oMap).map(([k, v]) => [k, { value: (v as any).value ?? null }]));
+    takeShared(mRows, oMap);
 
     if (Array.isArray(saved?.components) && saved.components.length) {
       components = saved.components;
@@ -264,8 +271,7 @@ import { url } from '../lib/config';
       tables: ['vehicle_spec', 'tool_outputs'],
       onChange: async (events) => {
         const [mr, om] = await Promise.all([loadMaster(), loadToolOutputsMap()]);
-        master = Object.fromEntries(Object.entries(mr).map(([k, v]) => [k, { value: (v as any).value ?? null, text_value: (v as any).text_value ?? null, frozen: !!(v as any).frozen }]));
-        outputs = Object.fromEntries(Object.entries(om).map(([k, v]) => [k, { value: (v as any).value ?? null }]));
+        takeShared(mr, om);
         render();
         liveToast(`Readiness re-evaluated: ${describeBurst(events)}.`);
       },

@@ -5,7 +5,8 @@
  *   grey  = source not set
  *   amber = set but not frozen (Master), or a contributed tool_output whose own
  *           upstream Master keys are still unset/unfrozen (audit P2.4) — the number
- *           exists but the ground under it can still move
+ *           exists but the ground under it can still move — or one that is out of
+ *           date: its inputs changed after it was contributed (lib/stale.ts)
  *   green = frozen (Master key) / contributed off frozen upstream (tool_output)
  * A component is "Ready to start" only when every BLOCKING prerequisite is green.
  * Pure — the page supplies the live Master rows + tool_outputs map.
@@ -57,6 +58,9 @@ export function matchesAssignee(c: Component, filter: string, myEmail: string | 
   return c.assignee === filter;
 }
 
+/** A contributed result, and whether its inputs moved since. */
+export interface ResultCell { value: number | null; outOfDate?: boolean; }
+
 /** A minimal view of a vehicle_spec row for status resolution. */
 export interface MasterCell { value: number | null; text_value?: string | null; frozen: boolean; }
 
@@ -81,7 +85,7 @@ export function unfrozenUpstream(key: string, master: Record<string, MasterCell>
   return (upstream[key] ?? []).filter((k) => { const row = master[k]; return !masterSet(row) || !row!.frozen; });
 }
 
-export function prereqStatus(p: Prereq, master: Record<string, MasterCell>, outputs: Record<string, { value: number | null }>, upstream: UpstreamMap = {}): Status {
+export function prereqStatus(p: Prereq, master: Record<string, MasterCell>, outputs: Record<string, ResultCell>, upstream: UpstreamMap = {}): Status {
   if (isMasterType(p.source_type)) {
     const row = master[p.source_key];
     if (!row) return 'grey';
@@ -91,7 +95,7 @@ export function prereqStatus(p: Prereq, master: Record<string, MasterCell>, outp
   const o = outputs[p.source_key];
   const contributed = !!o && o.value !== null && o.value !== undefined && Number.isFinite(Number(o.value));
   if (!contributed) return 'grey';
-  return unfrozenUpstream(p.source_key, master, upstream).length ? 'amber' : 'green';
+  return o.outOfDate || unfrozenUpstream(p.source_key, master, upstream).length ? 'amber' : 'green';
 }
 
 export interface ComponentReadiness {
@@ -102,7 +106,7 @@ export interface ComponentReadiness {
   statuses: { prereq: Prereq; status: Status }[];
 }
 
-export function componentReadiness(c: Component, master: Record<string, MasterCell>, outputs: Record<string, { value: number | null }>, upstream: UpstreamMap = {}): ComponentReadiness {
+export function componentReadiness(c: Component, master: Record<string, MasterCell>, outputs: Record<string, ResultCell>, upstream: UpstreamMap = {}): ComponentReadiness {
   const statuses = c.prereqs.map((p) => ({ prereq: p, status: prereqStatus(p, master, outputs, upstream) }));
   const blocking = statuses.filter((s) => s.prereq.bin === 'blocking');
   const blockingGreen = blocking.filter((s) => s.status === 'green').length;
@@ -112,7 +116,7 @@ export function componentReadiness(c: Component, master: Record<string, MasterCe
 }
 
 /** Which unfrozen/unset source gates the most components (team-lead's top lever). */
-export function blockingSummary(components: Component[], master: Record<string, MasterCell>, outputs: Record<string, { value: number | null }>, upstream: UpstreamMap = {}): { source_key: string; team: string; count: number }[] {
+export function blockingSummary(components: Component[], master: Record<string, MasterCell>, outputs: Record<string, ResultCell>, upstream: UpstreamMap = {}): { source_key: string; team: string; count: number }[] {
   const tally: Record<string, { team: string; count: number }> = {};
   for (const c of components) {
     for (const p of c.prereqs) {

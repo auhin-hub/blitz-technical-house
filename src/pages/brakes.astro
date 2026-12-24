@@ -94,7 +94,7 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
             <div class="ct-stats">
               <div class="ct-stat"><span class="annot">Achieved front bias</span><div class="val"><span data-out="achievedFrontBias">—</span></div></div>
               <div class="ct-stat"><span class="annot">Optimal @ target</span><div class="val"><span data-out="optimalBiasTarget">—</span></div></div>
-              <div class="ct-stat"><span class="annot">Recommended front MC Ø</span><div class="val"><span data-out="recommendedMcDia">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> mm</span></div><span class="ct-ref">sizing aid</span></div>
+              <div class="ct-stat"><span class="annot">Recommended front MC Ø</span><div class="val"><span data-out="recommendedMcDia">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> mm</span></div><span class="ct-ref ct-note">sizing aid</span></div>
               <div class="ct-stat"><span class="annot">Dyn load F / R</span><div class="val" style="font-size:var(--fs-500)"><span data-out="dynFront">—</span> / <span data-out="dynRear">—</span></div></div>
             </div>
             <h3 class="ct-h3">Outputs</h3>
@@ -118,7 +118,7 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
         <div class="ct-stat" style="margin:0.5rem 0;max-width:360px;">
           <span class="annot">Recommended bias @ target decel</span>
           <div class="val"><span id="bias-reco">—</span></div>
-          <span class="ct-ref" id="bias-reco-note"></span>
+          <span class="ct-ref ct-note" id="bias-reco-note"></span>
         </div>
         <div style="height:300px;position:relative;margin-top:0.5rem;"><canvas id="bias-chart"></canvas></div>
       </div>
@@ -192,7 +192,7 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
   import type { BrakeSide } from '../lib/calc/vd-brakes';
   import { loadMaster, fmt } from '../lib/store';
   import { teamDoc } from '../lib/team-doc';
-  import { publishOutputs, outNum } from '../lib/publish';
+  import { contributeButton, outNum } from '../lib/publish';
   import { numVal, setNum, toNum } from '../lib/fields';
   import { decorateLinkedCells, watchShared } from '../lib/linked';
   import { applyChartDefaults, palette, watchTheme } from '../lib/chart-theme';
@@ -216,6 +216,7 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
   };
   const put = (k: string, v: number, d = 2) => { const el = document.querySelector(`[data-out="${k}"]`); if (el) el.textContent = v === null || !Number.isFinite(v) ? '—' : fmt(v, d); };
 
+  let checkPublished = () => {};
   function recompute() {
     const targetDecel = targetDecelNow();
     const m: BrakeSystemMaster = {
@@ -239,6 +240,7 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
     put('dynFront', r.dynFront as number, 0);
     put('dynRear', r.dynRear as number, 0);
     renderChart(m, r.achievedFrontBias as number);
+    checkPublished();
   }
 
   function renderChart(m: BrakeSystemMaster, achieved: number) {
@@ -293,7 +295,7 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
   }
 
   const doc = teamDoc<Record<string, number>>({
-    tool: TOOL, status: saveStatus,
+    tool: TOOL, status: saveStatus, examplesIn: document,
     read: () => {
       const data: Record<string, number> = { targetDecel: numVal(decelIn) };
       document.querySelectorAll<HTMLInputElement>('[data-in]').forEach((el) => { data[el.dataset.in!] = numVal(el); });
@@ -347,16 +349,14 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
       recompute(); persist();
     });
 
-    document.getElementById('brk-contribute')!.addEventListener('click', () => {
-      void publishOutputs({
-        tool: TOOL, doc, status: document.getElementById('brk-contribute-status'),
-        outputs: [
-          { key: 'brake_torque_front', label: 'Front brake torque / wheel', value: outNum(last.f_brakeTorque, 2), unit: 'N·m' },
-          { key: 'brake_torque_rear', label: 'Rear brake torque / wheel', value: outNum(last.r_brakeTorque, 2), unit: 'N·m' },
-          { key: 'achieved_front_bias', label: 'Achieved front brake bias', value: outNum(last.achievedFrontBias, 4), unit: '-' },
-        ],
-      });
-    });
+    checkPublished = contributeButton({
+      tool: TOOL, doc, button: document.getElementById('brk-contribute'), status: document.getElementById('brk-contribute-status'),
+      outputs: () => [
+        { key: 'brake_torque_front', label: 'Front brake torque / wheel', value: outNum(last.f_brakeTorque, 2), unit: 'N·m' },
+        { key: 'brake_torque_rear', label: 'Rear brake torque / wheel', value: outNum(last.r_brakeTorque, 2), unit: 'N·m' },
+        { key: 'achieved_front_bias', label: 'Achieved front brake bias', value: outNum(last.achievedFrontBias, 4), unit: '-' },
+      ],
+    }).check;
 
     watchTheme(() => { applyChartDefaults(); recompute(); recomputeAdvanced(); });
     mountIterations({ tool: TOOL, contributeSelector: '#brk-contribute' });

@@ -108,7 +108,7 @@ const ltNi = 'width:84px;text-align:right;font-family:var(--font-mono);backgroun
         <p class="ct-ref" style="margin-top:0.4rem;">RC heights from Geometry; whole-axle roll stiffness (springs, bars and tyres) from the Balance card above, once it is contributed.</p>
       </div>
       <div>
-        <div class="ct-stats"><div class="ct-stat"><span class="annot">Achieved TLLTD (front)</span><div class="val"><span class="field field-computed mono" data-out="tlltdFront">—</span></div><span class="ct-ref">typ 0.45–0.55</span></div></div>
+        <div class="ct-stats"><div class="ct-stat"><span class="annot">Achieved TLLTD (front)</span><div class="val"><span class="field field-computed mono" data-out="tlltdFront">—</span></div><span class="ct-ref">0.45–0.55</span></div></div>
         <h3 class="ct-h3" style="margin-top:0.5rem;">Load transfer / corner loads</h3>
         <div class="ct-wrap"><table class="ct-table"><tbody>
           <tr><td>ΔW front / rear</td><td class="ct-num"><span class="field field-computed mono" data-out="dWFront">—</span></td><td class="ct-num"><span class="field field-computed mono" data-out="dWRear">—</span></td><td class="ct-unit">N</td></tr>
@@ -132,7 +132,7 @@ const ltNi = 'width:84px;text-align:right;font-family:var(--font-mono);backgroun
   import { understeer, yawGainCurve, rollDistribution, arbForTarget, type BalanceInput, type BalanceMaster } from '../lib/calc/balance';
   import { fmt } from '../lib/store';
   import { teamDoc } from '../lib/team-doc';
-  import { publishOutputs, outNum } from '../lib/publish';
+  import { contributeButton, outNum } from '../lib/publish';
   import { numVal, setNum } from '../lib/fields';
   import { decorateLinkedCells, loadShared, watchShared, applyInputLinks, isShared } from '../lib/linked';
   import { rollStiffness } from '../lib/calc/sprung';
@@ -151,6 +151,7 @@ const ltNi = 'width:84px;text-align:right;font-family:var(--font-mono);backgroun
   const put = (k: string, v: number, d = 2) => { const el = BR.querySelector(`[data-out="${k}"]`); if (el) el.textContent = Number.isFinite(v) ? fmt(v, d) : '—'; };
   const setText = (k: string, s: string) => { const el = BR.querySelector(`[data-out="${k}"]`); if (el) el.textContent = s; };
 
+  let checkPublished = () => {};
   function recompute() {
     const m: BalanceMaster = { mass: master.mass_total, ff: master.mass_frac_front, wheelbase: master.wheelbase };
     const inp: BalanceInput = { caF: gi('caF'), caR: gi('caR') };
@@ -181,6 +182,7 @@ const ltNi = 'width:84px;text-align:right;font-family:var(--font-mono);backgroun
     const cfg: any = { type: 'line', data: { labels: speeds.map(String), datasets: [{ label: 'Yaw-rate gain', data: curve.map((c) => Number.isFinite(c.gain) ? +c.gain.toFixed(4) : null), borderColor: p.sky, backgroundColor: p.sky, pointRadius: 0, tension: 0.2 }] },
       options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: 'speed (km/h)' } }, y: { title: { display: true, text: 'yaw gain (1/s)' } } } } };
     if (chart) { chart.data = cfg.data; chart.update(); } else { const cv = document.getElementById('yaw-chart') as HTMLCanvasElement | null; if (cv) chart = new Chart(cv, cfg); }
+    checkPublished();
   }
 
   // Axle cornering stiffness seeds from 2×(tyre Cα in the Master), but a team may
@@ -191,7 +193,7 @@ const ltNi = 'width:84px;text-align:right;font-family:var(--font-mono);backgroun
   let caAuto = true;
 
   const doc = teamDoc<Record<string, number>>({
-    tool: TOOL, status: saveStatus,
+    tool: TOOL, status: saveStatus, examplesIn: BR,
     read: () => {
       const data: Record<string, number> = { caAuto: caAuto ? 1 : 0 };
       BR.querySelectorAll<HTMLInputElement>('[data-in]').forEach((el) => { if (!isShared(el)) data[el.dataset.in!] = numVal(el); });
@@ -228,18 +230,16 @@ const ltNi = 'width:84px;text-align:right;font-family:var(--font-mono);backgroun
     });
     BR.querySelectorAll('[data-in]').forEach((el) => el.addEventListener('input', () => { recompute(); persist(); }));
 
-    document.getElementById('bal-contribute')!.addEventListener('click', () => {
-      void publishOutputs({
-        tool: TOOL, doc, status: document.getElementById('bal-contribute-status'),
-        outputs: [
-          { key: 'understeer_gradient', label: 'Understeer gradient', value: outNum(last.K), unit: 'deg/g' },
-          { key: 'static_margin', label: 'Static margin', value: outNum(last.SM), unit: '-' },
-          { key: 'roll_stiff_front', label: 'Front axle roll stiffness (springs, bar, tyres)', value: outNum(last.roll.kTotalFront, 1), unit: 'N·m/deg' },
-          { key: 'roll_stiff_rear', label: 'Rear axle roll stiffness (springs, bar, tyres)', value: outNum(last.roll.kTotalRear, 1), unit: 'N·m/deg' },
-          { key: 'arb_front_needed', label: 'Front ARB needed (for target TLLTD)', value: outNum(last.arbNeeded), unit: 'N·m/deg' },
-        ],
-      });
-    });
+    checkPublished = contributeButton({
+      tool: TOOL, doc, button: document.getElementById('bal-contribute'), status: document.getElementById('bal-contribute-status'),
+      outputs: () => [
+        { key: 'understeer_gradient', label: 'Understeer gradient', value: outNum(last.K), unit: 'deg/g' },
+        { key: 'static_margin', label: 'Static margin', value: outNum(last.SM), unit: '-' },
+        { key: 'roll_stiff_front', label: 'Front axle roll stiffness (springs, bar, tyres)', value: outNum(last.roll.kTotalFront, 1), unit: 'N·m/deg' },
+        { key: 'roll_stiff_rear', label: 'Rear axle roll stiffness (springs, bar, tyres)', value: outNum(last.roll.kTotalRear, 1), unit: 'N·m/deg' },
+        { key: 'arb_front_needed', label: 'Front ARB needed (for target TLLTD)', value: outNum(last.arbNeeded), unit: 'N·m/deg' },
+      ],
+    }).check;
 
     watchTheme(() => { applyChartDefaults(); recompute(); });
     mountIterations({ tool: TOOL, contributeSelector: '#bal-contribute', scope: BR });

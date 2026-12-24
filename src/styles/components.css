@@ -179,6 +179,12 @@
   border: 1px dashed var(--amber); border-radius: var(--radius-sm);
   padding: 0.05em 0.4em;
 }
+/* A contributed result whose own inputs moved since (lib/stale.ts). */
+.linked-stale { border: 1px dashed var(--amber); }
+.stale-note { font-family: var(--font-mono); font-size: var(--fs-200); color: var(--amber-text); margin-left: 0.4em; white-space: nowrap; }
+.publish-note { margin-top: 0.5rem; font-size: var(--fs-200); color: var(--amber-text); max-width: 60ch; }
+/* This tool still shows its example inputs (lib/team-doc.ts). */
+.example-note { margin: 0.4rem 0 0.7rem; padding: 0.4rem 0.7rem; border-left: 3px solid var(--amber); background: var(--surface-2); font-size: var(--fs-300); color: var(--amber-text); }
 
 /* ---- Badges / pills ------------------------------------------------------ */
 .badge {
