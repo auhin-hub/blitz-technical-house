@@ -80,7 +80,7 @@ const SOURCING: Record<string, string> = {
   </div>
 
   <div style="overflow-x:auto;margin-top:1rem;">
-    <table style="width:100%;border-collapse:collapse;font-size:var(--fs-300);min-width:760px;">
+    <table class="pin-table vs-table" style="width:100%;border-collapse:collapse;font-size:var(--fs-300);min-width:760px;">
       <thead>
         <tr style="text-align:left;border-bottom:1px solid var(--rule-strong);">
           <th style={td} class="annot">Parameter</th>
@@ -449,3 +449,11 @@ const SOURCING: Record<string, string> = {
     });
   })();
 </script>
+
+<style>
+  /* Phone: name, value, unit and typical first; symbol and source move to the far end. */
+  @media (max-width: 860px) {
+    .vs-table { --pin-bg: var(--bg); --pin-cols: 110px 80px 46px 96px 132px 48px 64px 190px; }
+    .vs-table :is(th, td):nth-child(2), .vs-table :is(th, td):nth-child(6) { order: 1; }
+  }
+</style>

@@ -163,9 +163,24 @@
   /* Key-output tiles read better two-up than stretched full width. */
   .ct-stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr)); }
 
-  /* A wide table that scrolls needs to say so. */
+  /* Names and typical values wrap, numbers do not: the numbers and the input boxes stay
+     on the screen. A table with many number columns still scrolls inside its own box.
+     (Page scripts set input widths inline, hence !important.) */
   .ct-wrap { position: relative; }
-  .ct-table { min-width: max-content; }
+  .ct-table :is(td, th) { padding-inline: 0.3rem; }
+  .ct-table td.ct-num { white-space: nowrap; }
+  .ct-table .ct-ref { white-space: normal; }
+  .ct-table input[type='number'] { width: 66px !important; padding-inline: 0.3rem !important; }
+
+  /* A table too wide for any phone (.pin-table): the first column stays put while the
+     rest scrolls, and each page puts the columns people type in straight after it.
+     The page sets --pin-cols (the column widths) and the order of the cells. */
+  .pin-table { display: block; min-width: 0 !important; width: max-content !important; }
+  .pin-table :is(thead, tbody) { display: block; }
+  .pin-table tr:not([hidden]) { display: grid; grid-template-columns: var(--pin-cols); align-items: center; }
+  .pin-table :is(th, td) { padding: 0.25rem 0.25rem !important; min-width: 0 !important; }
+  .pin-table :is(th, td):first-child { position: sticky; left: 0; z-index: 1; align-self: stretch; display: flex; align-items: center; flex-wrap: wrap; background: var(--pin-bg, var(--surface)); }
+  .pin-table input:not([type='checkbox']) { width: 100% !important; padding-inline: 0.3rem !important; }
 }
 
 /* Touch has no hover, so the typical-value annotation's source tooltip is
