@@ -9,14 +9,19 @@ security comes from **row-level security**, never key secrecy (BRIEF §J). The
 Project URL: `https://sfunpylcbaorbmgvlxpz.supabase.co`
 
 ## 1. Create the tables (one time)
-Dashboard → **SQL Editor** → **New query** → paste and **Run** each migration in
-order: `0001_master_store.sql`, `0002_storage_workbooks.sql`,
-`0003_tool_state.sql`, `0004_freeze_and_log.sql`, `0005_tyre_storage.sql`,
-`0006_resources.sql`, `0007_vehicle_spec_blank.sql`.
+Dashboard → **SQL Editor** → **New query** → paste and **Run** each file in
+`migrations/`, once, in number order, from `0001` to the highest.
+
+> **Never re-run an old migration on the live database.** Later ones replace parts
+> of earlier ones, so running an old one again undoes that (re-running `0001`, for
+> example, lets every member sign off gates). If it happens, run
+> **`0016_access_and_history.sql`** again. It is safe to repeat, changes no values
+> and restores the current rules. It ends with a small table: every line should say
+> `true`.
 
 - `0001` creates `vehicle_spec`, `change_log`, `gates`, `tyre_results`, turns on
   RLS for all four, adds member-only policies, and seeds the 14 TOOL_SPECS §0
-  parameters and the G0–G9 gates. Re-running is safe — the seed upserts.
+  parameters and the G0–G9 gates.
 - `0002` creates the **private `workbooks` storage bucket** and a members-only
   read policy.
 - `0003` creates `tool_state` (each tool's shared inputs) and `tool_outputs`
@@ -33,9 +38,9 @@ order: `0001_master_store.sql`, `0002_storage_workbooks.sql`,
   `resources` bucket, and seeds one folder per discipline.
 - `0007` **resets Vehicle Spec to the full blank parameter set** (MASTER_BUILD_PLAN
   §0/§4) — ~25 params, names/units/source only, no values. ⚠️ One-time: it clears
-  any values currently in `vehicle_spec` (the team enters the new car in-app).
+  `vehicle_spec`, so it refuses to run a second time.
 
-Verify: **Table editor → vehicle_spec** shows 14 rows; **gates** shows 10;
+Verify: **Table editor → vehicle_spec** shows the parameters; **gates** shows 10;
 **Storage** lists a `workbooks` bucket marked *private*.
 
 ## 1b. Upload the workbooks (member-only downloads)
@@ -80,7 +85,7 @@ move domains (base-aware paths mean no code change).
 
 ## 5. Migrations added after the first release
 
-Run them in order; each is idempotent and safe to re-run.
+What each one adds. Run them once, in order (see the warning in section 1).
 
 | Migration | What it adds | If you skip it |
 |---|---|---|
@@ -91,14 +96,24 @@ Run them in order; each is idempotent and safe to re-run.
 | `0011_roles` | `members`, `is_lead()`, lead-only gates/freezes | governance stays advisory: anyone can freeze or sign off |
 | `0012_snapshots` | `spec_snapshots` | `/snapshots` cannot save a baseline |
 | `0013_taskmap` | the Task Map tables (buckets, phases, loops, activities, dependencies) | `/taskmap` says the tables are missing and offers nothing else |
+| `0014_rpc_lockdown` | `edit_param*` closed to signed-out callers | **anyone with the public key can change unfrozen Vehicle Spec values** |
+| `0015_derived_keys` | weight, axle loads and average track computed in the database | they go stale when mass or track changes |
+| `0016_access_and_history` | gate sign-off really is lead-only; the last lead can't step down; every Vehicle Spec change is logged, by the database only | any member can sign off a gate; the change log covers frozen values only |
+
+`tests/access.test.ts` runs all of these in an in-memory Postgres and tries the
+rules as a visitor, a member and a lead (`npm test`).
 
 **After `0011`:** sign in and set yourself to **lead** on **Gates → Members**.
 While no lead exists every member has lead rights, so nothing is locked out — but
-nothing is protected either.
+nothing is protected either. From `0016` on, the last lead cannot step down.
+
+**When someone leaves the team:** Authentication → **Users** → delete the user.
+Their login stops and they drop off the roster; what they contributed stays. Any
+signed-in account can read and edit, so removing the roster row alone is not enough.
 
 ## Freeze enforcement (BRIEF §E5) — done
 
 `0004` added the guard trigger and `edit_param()`; `0008` extended both to text
 values; `0011` restricted a frozen edit to leads. A frozen `vehicle_spec` value
-can only change through `edit_param`/`edit_param_text`, which require a reason and
-write a `change_log` row — any other path raises.
+can only change through `edit_param`/`edit_param_text`, which require a reason; any
+other path raises. Since `0016` a trigger logs every value change, frozen or not.

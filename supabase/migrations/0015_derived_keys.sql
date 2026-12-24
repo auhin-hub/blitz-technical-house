@@ -21,7 +21,9 @@
 -- Nulls propagate (a missing input leaves the derived value null → the UI shows
 -- "—"). No recursion: the derived keys are not in the trigger's WHEN set.
 --
--- HOW TO RUN: SQL Editor → paste → Run (after 0001–0014). Re-runnable.
+-- HOW TO RUN: SQL Editor → paste → Run (after 0001–0014).
+-- DO NOT RE-RUN on the live database: later migrations replaced parts of this file.
+-- If it happened anyway, run 0016 again; it restores the current rules.
 -- ============================================================================
 
 create or replace function public.recompute_derived()

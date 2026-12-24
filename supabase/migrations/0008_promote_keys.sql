@@ -8,6 +8,8 @@
 -- text_value change too, so text keys freeze exactly like numeric ones.
 --
 -- HOW TO RUN: SQL Editor → paste → Run (after 0001–0007).
+-- DO NOT RE-RUN on the live database: later migrations replaced parts of this file.
+-- If it happened anyway, run 0016 again; it restores the current rules.
 -- ============================================================================
 
 alter table public.vehicle_spec add column if not exists text_value text;

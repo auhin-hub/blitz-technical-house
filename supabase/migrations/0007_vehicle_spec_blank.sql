@@ -6,9 +6,19 @@
 -- team fills in the new car in-app. Mass/ff/CoG/Izz are written by MassBudget;
 -- weight, avg track and axle loads are computed in the Vehicle Spec UI.
 --
--- ⚠️ ONE-TIME RESET: this clears every current value in vehicle_spec. Run once.
+-- ⚠️ ONE-TIME RESET: this clears every current value in vehicle_spec. It refuses
+-- to run a second time (the check just below), because that would erase the car.
 -- HOW TO RUN: SQL Editor → paste → Run (after 0001–0006).
 -- ============================================================================
+
+do $$
+begin
+  -- avg_track is a parameter this file introduced: if it exists, this has been run.
+  if exists (select 1 from public.vehicle_spec where key = 'avg_track') then
+    raise exception 'Stopped, nothing changed: 0007 has already been run here, and running it again would erase every Vehicle Spec value.';
+  end if;
+end;
+$$;
 
 -- Clear last year's leftovers + the old param set (change_log FK is ON DELETE
 -- SET NULL, so the audit history is preserved).

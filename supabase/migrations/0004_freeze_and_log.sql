@@ -7,6 +7,8 @@
 -- trigger blocks any other path, so this is enforced, not convention.
 --
 -- HOW TO RUN: SQL Editor → paste → Run (after 0001–0003).
+-- DO NOT RE-RUN on the live database: later migrations replaced parts of this file.
+-- If it happened anyway, run 0016 again; it restores the current rules.
 -- ============================================================================
 
 -- Capture a human actor on each log row / sign-off for display.

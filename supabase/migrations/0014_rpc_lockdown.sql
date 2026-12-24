@@ -23,7 +23,9 @@
 -- real session (the website) — or edit `vehicle_spec` directly in SQL, which
 -- bypasses the function entirely.
 --
--- HOW TO RUN: SQL Editor → paste → Run (after 0001–0013). Re-runnable.
+-- HOW TO RUN: SQL Editor → paste → Run (after 0001–0013).
+-- DO NOT RE-RUN on the live database: later migrations replaced parts of this file.
+-- If it happened anyway, run 0016 again; it restores the current rules.
 --
 -- RE-VERIFY (anonymous, with the public anon key):
 --   POST /rest/v1/rpc/edit_param  {"p_key":"mass_total","p_value":1,"p_reason":"x"}
