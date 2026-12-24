@@ -425,7 +425,7 @@ export async function mountStudio(): Promise<void> {
   }
 
   const pill = (s: Check['status']) => `<span class="st-pill st-${s}">${s}</span>`;
-  const row = (c: Check) => `<tr><td>${esc(c.label)}${c.note ? `<br><span class="ct-unit">${esc(c.note)}</span>` : ''}</td>
+  const row = (c: Check) => `<tr><td>${esc(c.label)}${c.note ? `<span class="ct-hint">${esc(c.note)}</span>` : ''}</td>
     <td class="ct-num mono">${Number.isFinite(c.value) ? fmt(c.value, 1) : '—'} <span class="ct-unit">${esc(c.unit)}</span></td>
     <td class="mono">${esc(c.limit)}</td><td>${pill(c.status)}</td><td class="ct-unit">${esc(c.ref)}</td></tr>`;
 
@@ -434,13 +434,13 @@ export async function mountStudio(): Promise<void> {
     if (!el || !lastPercy) return;
     const sel = lastPosed.find((q) => q.d.id === state.driverId);
     const head = '<thead><tr><th>Check</th><th class="ct-num">Value</th><th>Limit</th><th>Status</th><th>Rule</th></tr></thead>';
-    let html = `<h3 class="ct-h3">Percy — 95th-percentile template</h3><div class="ct-wrap"><table class="ct-table">${head}<tbody>${lastPercy.checks.map(row).join('')}</tbody></table></div>`;
+    let html = `<h3 class="ct-h3">Percy — 95th-percentile template</h3><div class="ct-wrap"><table class="ct-table st-checks">${head}<tbody>${lastPercy.checks.map(row).join('')}</tbody></table></div>`;
     if (sel) {
       html += `<h3 class="ct-h3">${esc(sel.d.name || 'Driver')}</h3>`;
       if (!sel.pose) html += '<p class="ct-sub">Enter at least the height in the roster — the rest can be estimated.</p>';
       else {
         if (sel.estimated.length) html += `<p class="ct-sub">Estimated from height (measure for accuracy): ${sel.estimated.map((k) => esc(MEASUREMENTS.find((m) => m.key === k)?.label ?? k)).join(', ')}.</p>`;
-        html += `<div class="ct-wrap"><table class="ct-table">${head}<tbody>${sel.checks.map(row).join('')}</tbody></table></div>`;
+        html += `<div class="ct-wrap"><table class="ct-table st-checks">${head}<tbody>${sel.checks.map(row).join('')}</tbody></table></div>`;
         html += cogHtml(sel) + sightHtml(sel);
       }
     }
