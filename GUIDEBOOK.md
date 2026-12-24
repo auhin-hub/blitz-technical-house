@@ -156,7 +156,7 @@ See [supabase/README.md](supabase/README.md) for setup and for what each migrati
   `src/lib/ergo/rules.ts`.
 
 ### 3.5 Run, check, deploy
-- **Node 24** (`.nvmrc`). `npm install`, `npm run dev`, then `npm run check`, `npm test` and
+- **Node 26** (`.nvmrc`). `npm install`, `npm run dev`, then `npm run check`, `npm test` and
   `npm run build` before committing. The local site uses the **live** database.
 - Open a pull request: GitHub runs the same checks. Merging to `main` publishes, only if they pass.
 - If the live site looks old, start **one** new "Run workflow" on `main`. Re-running an old run publishes
