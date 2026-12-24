@@ -47,7 +47,7 @@ const SYNTH = [
   { key: 'upperInnerLong', label: 'Upper inner fore-aft span', val: 400 }, { key: 'upperInnerFwd', label: 'Upper inner fwd of CP', val: 75 },
   { key: 'pushrodLowerY', label: 'Pushrod lower Y', val: 45 }, { key: 'pushrodLowerZ', label: 'Pushrod lower Z', val: 135 },
   { key: 'pushrodUpperY', label: 'Pushrod upper Y', val: 412 }, { key: 'pushrodUpperZ', label: 'Pushrod upper Z', val: 343 },
-  { key: 'tyreRadius', label: 'Tyre loaded radius', val: 228 }, { key: 'track', label: 'Front track', val: 1600 },
+  { key: 'tyreRadius', label: 'Tyre loaded radius', val: 228 }, { key: 'track', label: 'Track (this axle)', val: 1600 },
 ];
 ---
 <Base title="Suspension geometry">
@@ -79,6 +79,12 @@ const SYNTH = [
   </div>
 
   <div class="card">
+    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;margin-bottom:0.8rem;" role="group" aria-label="Which corner">
+      <button class="btn btn-ghost" type="button" data-corner="front" aria-pressed="true">Front corner</button>
+      <button class="btn btn-ghost" type="button" data-corner="rear" aria-pressed="false">Rear corner</button>
+      <button class="btn btn-ghost" type="button" id="geo-copy-front" hidden>Copy the front corner here</button>
+      <span id="geo-corner-note" style="font-size:var(--fs-300);color:var(--ink-2);"></span>
+    </div>
     <div class="ct-body">
       <div class="ct-col">
         <details class="synth" open style="margin-bottom:0.8rem;border:1px solid var(--rule);border-radius:var(--radius);padding:0.6rem;">
@@ -94,7 +100,7 @@ const SYNTH = [
           <span class="mono" id="geo-generate-status" style="margin-left:0.6rem;font-size:var(--fs-200);color:var(--ink-3);"></span>
         </details>
 
-        <h3 class="ct-h3">Hardpoints — one corner (freeze at G3)</h3>
+        <h3 class="ct-h3">Hardpoints: <span data-corner-name>front corner</span> (freeze at G3)</h3>
         <div class="ct-wrap"><table class="ct-table"><thead><tr><th>Point</th><th class="ct-num">x (mm)</th><th class="ct-num">y (mm)</th><th class="ct-num">z (mm)</th></tr></thead>
           <tbody>{HP.map((p) => (
             <tr><td>{p.label}</td>
@@ -105,7 +111,7 @@ const SYNTH = [
         <div style="display:flex;gap:0.6rem;flex-wrap:wrap;margin-top:0.5rem;">
           <button class="btn btn-ghost" type="button" id="geo-export" style="font-size:var(--fs-200);">Export hardpoints (CSV → SolidWorks)</button>
         </div>
-        <p class="ct-ref" style="margin-top:0.3rem;">Origin = front-axle centre on the ground · x rearward · y right · z up.</p>
+        <p class="ct-ref" style="margin-top:0.3rem;">Origin = <span data-axle-name>front axle</span> centre on the ground · x rearward · y right · z up.</p>
 
         <h3 class="ct-h3" style="margin-top:1rem;">Front view (live)</h3>
         <div id="geo-front-svg" style="border:1px solid var(--rule);border-radius:var(--radius);background:var(--surface-2);margin-top:0.3rem;overflow:hidden;"></div>
@@ -150,8 +156,8 @@ const SYNTH = [
       <div class="ct-col">
         <div class="ct-stats">
           <div class="ct-stat"><span class="annot">Static RC height</span><div class="val"><span data-out="staticRc">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> mm</span></div></div>
-          <div class="ct-stat"><span class="annot">Camber gain / bump</span><div class="val"><span data-out="camberGain">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> °/10mm</span></div><span class="ct-ref">&lt;0.5</span></div>
-          <div class="ct-stat"><span class="annot">RC migration (seen from the body)</span><div class="val"><span data-out="rcMig">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> mm</span></div><span class="ct-ref">&lt;60</span></div>
+          <div class="ct-stat"><span class="annot">Camber gain / bump</span><div class="val"><span data-out="camberGain">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> °/10mm</span></div><span class="ct-ref ct-note">&lt;0.5</span></div>
+          <div class="ct-stat"><span class="annot">RC migration (seen from the body)</span><div class="val"><span data-out="rcMig">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> mm</span></div><span class="ct-ref ct-note">&lt;60</span></div>
           <div class="ct-stat"><span class="annot">Scrub @ bump</span><div class="val"><span data-out="scrubBump">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> mm</span></div></div>
           <div class="ct-stat"><span class="annot">Kingpin inclination</span><div class="val"><span data-out="kpi">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> deg</span></div></div>
         </div>
@@ -166,11 +172,12 @@ const SYNTH = [
         <div style="height:190px;position:relative;"><canvas id="rc-chart"></canvas></div>
         <h3 class="ct-h3">Camber change &amp; scrub vs heave</h3>
         <div style="height:190px;position:relative;"><canvas id="cam-chart"></canvas></div>
-        <p style="margin-top:0.6rem;"><button class="btn btn-heritage" type="button" id="geo-contribute">Contribute to Master</button>
+        <p style="margin-top:0.6rem;"><button class="btn btn-heritage" type="button" id="geo-contribute">Contribute front corner to Master</button>
           <span class="mono" id="geo-contribute-status" style="margin-left:0.6rem;font-size:var(--fs-200);color:var(--ink-3);"></span></p>
-        <p style="margin-top:0.4rem;font-size:var(--fs-300);">Rear roll-centre height <input type="number" step="any" id="geo-rear-rc" style={ni} placeholder="mm" /> mm
+        <p style="margin-top:0.4rem;font-size:var(--fs-300);">Rear roll-centre height <input type="number" step="any" id="geo-rear-rc" style={ni} placeholder="mm" aria-label="Rear roll-centre height" /> mm
           <button class="btn btn-ghost" type="button" id="geo-rear-rc-write" style="font-size:var(--fs-200);margin-left:0.4rem;">Write rear_rc_height → Master</button>
-          <span class="mono" id="geo-rear-rc-status" style="margin-left:0.4rem;font-size:var(--fs-200);color:var(--ink-3);"></span></p>
+          <span class="mono" id="geo-rear-rc-status" style="margin-left:0.4rem;font-size:var(--fs-200);color:var(--ink-3);"></span>
+          <span id="geo-rear-rc-from" style="display:block;font-size:var(--fs-200);color:var(--ink-3);">Fill in the rear corner to have it worked out, or type a known value.</span></p>
       </div>
     </div>
     <p class="mono" data-save-status style="margin-top:0.7rem;font-size:var(--fs-200);color:var(--ink-3);"></p>
@@ -192,7 +199,7 @@ const SYNTH = [
   import { synthesize, solvedScrub, type SynthInput } from '../lib/calc/geometry-synth';
   import { loadMaster, fmt } from '../lib/store';
   import { teamDoc } from '../lib/team-doc';
-  import { publishOutputs, outNum } from '../lib/publish';
+  import { contributeButton, outNum } from '../lib/publish';
   import { numVal, setNum, toNum } from '../lib/fields';
   import { contributeMaster } from '../lib/master-write';
   import { toCsv, downloadText } from '../lib/csv';
@@ -205,20 +212,31 @@ const SYNTH = [
   let master: Record<string, number> = {};
   const charts = new Map<string, Chart>();
   let last: any = {};
-  const gh = (k: string) => numVal(document.querySelector(`[data-hp="${k}"]`));
   const gi = (k: string) => numVal(document.querySelector(`#geo-main [data-in="${k}"]`));
-  const gsy = (k: string) => numVal(document.querySelector(`[data-synth="${k}"]`));
   const put = (k: string, v: number, d = 1) => { const el = document.querySelector(`[data-out="${k}"]`); if (el) el.textContent = Number.isFinite(v) ? fmt(v, d) : '—'; };
   const setText = (k: string, s: string) => { const el = document.querySelector(`[data-out="${k}"]`); if (el) el.textContent = s; };
+  // Two corners, one set of boxes: `sets` holds both, the boxes show `corner`. Each is
+  // measured from its own axle. The rear starts blank: it is not the front one.
+  type Corner = 'front' | 'rear';
+  type Targets = { rcHeight: number; scrub: number; kpi: number };
+  let corner: Corner = 'front';
+  const sets: Record<Corner, Record<string, number>> = { front: {}, rear: {} };
   // Retained synthesis targets (survive hand-edits), for target-vs-achieved.
-  let targets: { rcHeight: number; scrub: number; kpi: number } | null = null;
+  const targets: Record<Corner, Targets | null> = { front: null, rear: null };
+  const cornerBoxes = () => Array.from(document.querySelectorAll<HTMLInputElement>('#geo-main [data-hp], #geo-main [data-synth]'));
+  const boxKey = (el: HTMLInputElement) => el.dataset.hp ?? `sy_${el.dataset.synth}`;
+  const stash = () => { for (const el of cornerBoxes()) sets[corner][boxKey(el)] = numVal(el); };
+  const fill = () => { for (const el of cornerBoxes()) { const v = sets[corner][boxKey(el)]; el.value = Number.isFinite(v) ? String(v) : ''; } };
 
-  function hardpoints(): Hardpoints {
-    const p = (k: string) => ({ y: gh(`${k}_y`), z: gh(`${k}_z`) });
+  const gsy = (k: string) => sets[corner][`sy_${k}`];
+  function hardpoints(c: Corner = corner): Hardpoints {
+    const p = (k: string) => ({ y: sets[c][`${k}_y`], z: sets[c][`${k}_z`] });
     return { lip: p('lip'), uip: p('uip'), lbj: p('lbj'), ubj: p('ubj'), wc: p('wc'), cp: p('cp') };
   }
   const KEYS = ['lip', 'uip', 'lbj', 'ubj', 'wc', 'cp'] as const;
-  const hp3d = () => Object.fromEntries(KEYS.map((k) => [k, { x: gh(`${k}_x`), y: gh(`${k}_y`), z: gh(`${k}_z`) }])) as Record<string, { x: number; y: number; z: number }>;
+  const complete = (hp: Hardpoints) => KEYS.every((k) => Number.isFinite(hp[k].y) && Number.isFinite(hp[k].z));
+  const hp3d = () => Object.fromEntries(KEYS.map((k) => [k, { x: sets[corner][`${k}_x`], y: sets[corner][`${k}_y`], z: sets[corner][`${k}_z`] }])) as Record<string, { x: number; y: number; z: number }>;
+  const needsPoints = (name: string) => `<svg viewBox="0 0 360 60" width="100%" style="display:block;height:auto;" role="img" aria-label="${name}"><text x="12" y="34" fill="var(--ink-3)" font-size="12">Fill in every y and z of this corner to see the ${name}.</text></svg>`;
 
   function render3d() {
     const el = document.getElementById('geo-3d-svg');
@@ -338,7 +356,7 @@ const SYNTH = [
     return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;height:auto;" role="img" aria-label="Rotatable 3D view of the suspension hardpoints">${el}</svg>`;
   }
 
-  function buildSide(hp: Record<string, { x: number; y: number; z: number }>, svsaDeg: number, antiPct: number, wheelbase: number): string {
+  function buildSide(hp: Record<string, { x: number; y: number; z: number }>, svsaDeg: number, antiPct: number, wheelbase: number, dir: 1 | -1): string {
     // Clip the view to a car-scaled window around the wheel (not a runaway SVSA
     // circle): x window = ±~¼ wheelbase (fallback 450 mm). The side-view swing arm
     // is drawn as a direction clipped to the right edge; its IC usually lies well
@@ -350,9 +368,10 @@ const SYNTH = [
     const W = 360, s = W / (maxX - minX), H = Math.max(140, (maxZ - minZ) * s);
     const X = (x: number) => ((x - minX) * s).toFixed(1), Y = (z: number) => ((maxZ - z) * s).toFixed(1);
     const th = (svsaDeg * Math.PI) / 180;
-    // SVSA line from the contact patch, clipped to the right window edge.
+    // SVSA line from the contact patch to the window edge, toward the other axle
+    // (rearward from the front corner, forward from the rear one).
     const dx = maxX - hp.cp.x;
-    const endX = hp.cp.x + dx, endZ = hp.cp.z + dx * Math.tan(th);
+    const endX = hp.cp.x + dir * dx, endZ = hp.cp.z + dx * Math.tan(th);
     let el = `<line x1="0" y1="${Y(0)}" x2="${W}" y2="${Y(0)}" stroke="var(--rule-strong)" stroke-width="1"/>`;
     el += `<rect x="${X(hp.wc.x - 90)}" y="${Y(hp.wc.z * 2)}" width="${(180 * s).toFixed(1)}" height="${(hp.wc.z * 2 * s).toFixed(1)}" fill="none" stroke="var(--rule-strong)" stroke-width="1"/>`;
     el += `<circle cx="${X(hp.wc.x)}" cy="${Y(hp.wc.z)}" r="${(r * s).toFixed(1)}" fill="none" stroke="var(--ink-3)" stroke-width="1.5"/>`;
@@ -368,12 +387,16 @@ const SYNTH = [
     else { const cv = document.getElementById(id) as HTMLCanvasElement | null; if (cv) charts.set(id, new Chart(cv, cfg)); }
   }
 
+  let checkPublished = () => {};
   function recompute() {
     const hp = hardpoints();
     const sweep = geometrySweep(hp, 30);
     const sum = geometrySummary(hp, 30);
-    const axisAtGround = solvedScrub(hp.lbj, hp.ubj);           // steering-axis Y at z = 0
-    last = { sum, sweep, kingpinDist: 2 * axisAtGround, scrubRadius: hp.cp.y - axisAtGround };   // scrub + = axis lands inboard of the tyre centre
+    // What gets contributed is the front corner, whichever one is on screen.
+    const front = hardpoints('front');
+    const axisAtGround = solvedScrub(front.lbj, front.ubj);     // steering-axis Y at z = 0
+    last = { sum: geometrySummary(front, 30), kingpinDist: 2 * axisAtGround, scrubRadius: front.cp.y - axisAtGround };   // scrub + = axis lands inboard of the tyre centre
+    showRearRc(geometrySummary(hardpoints('rear'), 30).staticRc as number);
     put('staticRc', sum.staticRc as number, 1);
     put('camberGain', sum.camberGainBump as number, 3);
     put('rcMig', sum.rcMigration as number, 1);
@@ -388,22 +411,26 @@ const SYNTH = [
 
     // Live diagrams.
     const { ic, rc } = frontViewConstruction(hp);
-    const frontEl = document.getElementById('geo-front-svg'); if (frontEl) frontEl.innerHTML = buildFront(hp, ic, rc.z);
-    const sideEl = document.getElementById('geo-side-svg'); if (sideEl) sideEl.innerHTML = buildSide(hp3d(), gi('f_svsa'), Number.isFinite(fAnti) ? fAnti : 0, master.wheelbase);
+    const frontEl = document.getElementById('geo-front-svg'); if (frontEl) frontEl.innerHTML = complete(hp) ? buildFront(hp, ic, rc.z) : needsPoints('front view');
+    const sideEl = document.getElementById('geo-side-svg'); const anti = corner === 'front' ? fAnti : rAnti;
+    if (sideEl) sideEl.innerHTML = complete(hp) && [hp3d().wc.x, hp3d().cp.x].every(Number.isFinite)
+      ? buildSide(hp3d(), gi(corner === 'front' ? 'f_svsa' : 'r_svsa'), Number.isFinite(anti) ? anti : 0, master.wheelbase, corner === 'front' ? 1 : -1)
+      : needsPoints('side view');
     render3d();
 
     // Target vs achieved (retained synthesis targets vs the solved geometry).
     // Solver frame: Y=0 centreline, contact patch outboard. Scrub = distance from
     // the contact patch to where the kingpin axis (lbj→ubj) meets the ground; KPI
     // is its lean magnitude from vertical.
-    const solScrub = Math.abs(last.scrubRadius);
+    const solScrub = Math.abs(hp.cp.y - solvedScrub(hp.lbj, hp.ubj));
     const solKpi = Math.abs(kingpinInclination(hp));
     put('solRc', sum.staticRc as number, 1);
     put('solScrub', solScrub, 1);
     put('solKpi', solKpi, 2);
-    setText('tgtRc', targets ? fmt(targets.rcHeight, 1) : '—');
-    setText('tgtScrub', targets ? fmt(targets.scrub, 1) : '—');
-    setText('tgtKpi', targets ? fmt(targets.kpi, 2) : '—');
+    const tgt = targets[corner];
+    setText('tgtRc', tgt ? fmt(tgt.rcHeight, 1) : '—');
+    setText('tgtScrub', tgt ? fmt(tgt.scrub, 1) : '—');
+    setText('tgtKpi', tgt ? fmt(tgt.kpi, 2) : '—');
 
     const p = palette();
     const labels = sweep.map((s) => s.heave.toFixed(0));
@@ -414,20 +441,50 @@ const SYNTH = [
       { label: 'Scrub (mm)', data: sweep.map((s) => +s.scrub.toFixed(2)), borderColor: p.maroon, backgroundColor: p.maroon, pointRadius: 0, yAxisID: 'y1' },
     ] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { usePointStyle: true } } },
       scales: { x: { title: { display: true, text: 'wheel heave (mm)' } }, y: { position: 'left', title: { display: true, text: 'camber change °' } }, y1: { position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'scrub mm' } } } } });
+    checkPublished();
   }
 
   const doc = teamDoc<Record<string, any>>({
-    tool: TOOL, status: saveStatus,
+    tool: TOOL, status: saveStatus, examplesIn: document,
     read: () => {
       const data: Record<string, any> = {};
-      document.querySelectorAll<HTMLInputElement>('[data-hp]').forEach((el) => { data[el.dataset.hp!] = numVal(el); });
       document.querySelectorAll<HTMLInputElement>('#geo-main [data-in]').forEach((el) => { data['in_' + el.dataset.in!] = numVal(el); });
-      document.querySelectorAll<HTMLInputElement>('[data-synth]').forEach((el) => { data['sy_' + el.dataset.synth!] = numVal(el); });
-      if (targets) data.targets = targets;
+      Object.assign(data, sets.front);                          // the front corner keeps its old names
+      if (targets.front) data.targets = targets.front;
+      if (Object.values(sets.rear).some(Number.isFinite)) for (const [k, v] of Object.entries(sets.rear)) data[`rear_${k}`] = v;
+      if (targets.rear) data.rear_targets = targets.rear;
       return data;
     },
   });
   const persist = doc.save;
+
+  /** The rear roll centre: worked out from the rear corner, or typed while that is blank. */
+  function showRearRc(rc: number) {
+    const box = document.getElementById('geo-rear-rc') as HTMLInputElement;
+    const solved = Number.isFinite(rc);
+    if (solved) box.value = rc.toFixed(1);
+    else if (box.readOnly) box.value = '';
+    box.readOnly = solved;
+    document.getElementById('geo-rear-rc-from')!.textContent = solved
+      ? 'Worked out from the rear corner.' : 'Fill in the rear corner to have it worked out, or type a known value.';
+  }
+
+  function showCorner(c: Corner) {
+    corner = c;
+    fill();
+    document.querySelectorAll<HTMLButtonElement>('[data-corner]').forEach((b) => {
+      const on = b.dataset.corner === c;
+      b.setAttribute('aria-pressed', String(on)); b.classList.toggle('btn-halftone', on); b.classList.toggle('btn-ghost', !on);
+    });
+    document.querySelector('[data-corner-name]')!.textContent = `${c} corner`;
+    document.querySelector('[data-axle-name]')!.textContent = `${c} axle`;
+    const blank = c === 'rear' && !Object.values(sets.rear).some(Number.isFinite);
+    (document.getElementById('geo-copy-front') as HTMLElement).hidden = !blank;
+    document.getElementById('geo-corner-note')!.textContent = blank
+      ? 'Nothing entered yet. Type the rear points, or start from a copy of the front.'
+      : c === 'rear' ? 'x is measured from the rear axle.' : '';
+    recompute();
+  }
 
   function readSynth(): SynthInput {
     const k = (x: string) => gsy(x);
@@ -442,6 +499,8 @@ const SYNTH = [
   }
   function generate() {
     const inp = readSynth();
+    const st = document.getElementById('geo-generate-status')!;
+    if (!Object.values(inp).every(Number.isFinite)) { st.textContent = 'Fill in every target first.'; st.style.color = 'var(--heritage)'; return; }
     const r = synthesize(inp);
     // Frame map: synthesis measures Y from the contact patch toward the centreline
     // (RC at Y = track/2); the solver has Y = 0 at the car centreline, +Y outboard.
@@ -449,12 +508,12 @@ const SYNTH = [
     const half = inp.track / 2;
     const setHp = (key: string, pt: { x: number; y: number; z: number }) => {
       const coords: Record<string, number> = { x: pt.x, y: half - pt.y, z: pt.z };
-      for (const f of ['x', 'y', 'z'] as const) { const el = document.querySelector(`[data-hp="${key}_${f}"]`) as HTMLInputElement | null; if (el) el.value = String(+coords[f].toFixed(2)); }
+      for (const f of ['x', 'y', 'z'] as const) sets[corner][`${key}_${f}`] = +coords[f].toFixed(2);
     };
     setHp('lip', r.hp.lip); setHp('uip', r.hp.uip); setHp('lbj', r.hp.lbj); setHp('ubj', r.hp.ubj); setHp('wc', r.hp.wc); setHp('cp', r.hp.cp);
-    targets = { rcHeight: inp.rcHeight, scrub: inp.scrub, kpi: inp.kpi };
-    const st = document.getElementById('geo-generate-status'); if (st) { st.textContent = 'hardpoints generated ✓'; st.style.color = 'var(--state-linked)'; }
-    recompute(); persist();
+    targets[corner] = { rcHeight: inp.rcHeight, scrub: inp.scrub, kpi: inp.kpi };
+    st.textContent = 'hardpoints generated ✓'; st.style.color = 'var(--state-linked)';
+    showCorner(corner); persist();
   }
 
   (async () => {
@@ -463,12 +522,17 @@ const SYNTH = [
     master = Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, toNum(v.value)]));
     decorateLinkedCells(document, rows);
     const saved = await doc.load();
+    stash();                                                    // the example front corner
     for (const [k, v] of Object.entries(saved ?? {})) {
-      if (k === 'targets') { targets = v ?? null; continue; }
-      setNum(document.querySelector(k.startsWith('in_') ? `#geo-main [data-in="${k.slice(3)}"]`
-        : k.startsWith('sy_') ? `[data-synth="${k.slice(3)}"]` : `[data-hp="${k}"]`), v);
+      if (k === 'targets') targets.front = v ?? null;
+      else if (k === 'rear_targets') targets.rear = v ?? null;
+      else if (k.startsWith('in_')) setNum(document.querySelector(`#geo-main [data-in="${k.slice(3)}"]`), v);
+      else if (k.startsWith('rear_')) sets.rear[k.slice(5)] = toNum(v);
+      else sets.front[k] = toNum(v);
     }
-    recompute();
+    showCorner('front');
+    document.querySelectorAll<HTMLButtonElement>('[data-corner]').forEach((b) => b.addEventListener('click', () => showCorner(b.dataset.corner as Corner)));
+    document.getElementById('geo-copy-front')!.addEventListener('click', () => { sets.rear = { ...sets.front }; targets.rear = targets.front; showCorner('rear'); persist(); });
     watchShared(TOOL, document, (now) => { master = now; recompute(); });
     // ---- 3D view controls (feature review Tier 4 #11) ----
     const yawEl = document.getElementById('geo-yaw') as HTMLInputElement | null;
@@ -509,8 +573,8 @@ const SYNTH = [
       svg3d.addEventListener('pointercancel', stop);
     }
 
-    document.querySelectorAll('#geo-main [data-hp], #geo-main [data-in]').forEach((el) => el.addEventListener('input', () => { recompute(); persist(); }));
-    document.querySelectorAll('[data-synth]').forEach((el) => el.addEventListener('input', persist));
+    document.querySelectorAll('#geo-main [data-hp], #geo-main [data-in]').forEach((el) => el.addEventListener('input', () => { stash(); recompute(); persist(); }));
+    document.querySelectorAll('[data-synth]').forEach((el) => el.addEventListener('input', () => { stash(); persist(); }));
     document.getElementById('geo-generate')!.addEventListener('click', generate);
 
     // Rear roll-centre height → Master (freeze-aware), for the rear corner.
@@ -529,22 +593,20 @@ const SYNTH = [
       const labels: Record<string, string> = { lip: 'Lower inner pivot', uip: 'Upper inner pivot', lbj: 'Lower outer ball joint', ubj: 'Upper outer ball joint', wc: 'Wheel centre', cp: 'Contact patch' };
       const rows = KEYS.map((k) => [k, labels[k], hp[k].x, hp[k].y, hp[k].z]);
       const header = toCsv(['point', 'name', 'x_mm', 'y_mm', 'z_mm'], rows);
-      const note = '# MIST Blitz suspension hardpoints (one corner)\r\n# Origin = front-axle centre on the ground; x = rearward, y = right, z = up; mm.\r\n';
-      downloadText('hardpoints.csv', note + header);
+      const note = `# MIST Blitz suspension hardpoints (${corner} corner)\r\n# Origin = ${corner}-axle centre on the ground; x = rearward, y = right, z = up; mm.\r\n`;
+      downloadText(`hardpoints_${corner}.csv`, note + header);
     });
 
-    document.getElementById('geo-contribute')!.addEventListener('click', () => {
-      void publishOutputs({
-        tool: TOOL, doc, status: document.getElementById('geo-contribute-status'),
-        outputs: [
-          { key: 'rc_height_static', label: 'Static roll-centre height', value: outNum(last.sum?.staticRc, 2), unit: 'mm' },
-          { key: 'rc_migration', label: 'RC migration over travel', value: outNum(last.sum?.rcMigration, 2), unit: 'mm' },
-          { key: 'kingpin_distance', label: 'Distance between the steering axes at the ground', value: outNum(last.kingpinDist, 1), unit: 'mm' },
-          { key: 'scrub_radius', label: 'Scrub radius (+ = axis inboard of the tyre centre)', value: outNum(last.scrubRadius, 1), unit: 'mm' },
-          { key: 'camber_gain_bump', label: 'Camber gain per 10 mm bump', value: outNum(last.sum?.camberGainBump, 2), unit: 'deg' },
-        ],
-      });
-    });
+    checkPublished = contributeButton({
+      tool: TOOL, doc, button: document.getElementById('geo-contribute'), status: document.getElementById('geo-contribute-status'),
+      outputs: () => [
+        { key: 'rc_height_static', label: 'Static roll-centre height', value: outNum(last.sum?.staticRc, 2), unit: 'mm' },
+        { key: 'rc_migration', label: 'RC migration over travel', value: outNum(last.sum?.rcMigration, 2), unit: 'mm' },
+        { key: 'kingpin_distance', label: 'Distance between the steering axes at the ground', value: outNum(last.kingpinDist, 1), unit: 'mm' },
+        { key: 'scrub_radius', label: 'Scrub radius (+ = axis inboard of the tyre centre)', value: outNum(last.scrubRadius, 1), unit: 'mm' },
+        { key: 'camber_gain_bump', label: 'Camber gain per 10 mm bump', value: outNum(last.sum?.camberGainBump, 2), unit: 'deg' },
+      ],
+    }).check;
 
     watchTheme(() => { applyChartDefaults(); recompute(); });
   })();

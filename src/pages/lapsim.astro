@@ -39,9 +39,9 @@ const PARAMS = [
   <div style="display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:1.25rem;align-items:start;margin-top:1rem;" class="ls-grid">
     <div class="card">
       <h2 style="font-size:var(--fs-600);">Car parameters</h2>
-      <div class="ct-wrap"><table class="ct-table" style="margin-top:0.4rem;"><tbody>
+      <div class="ct-wrap" data-example-here><table class="ct-table" style="margin-top:0.4rem;"><tbody>
         {PARAMS.map((p) => (
-          <tr><td>{p.label} {p.ref && <span class="ct-ref">({p.ref})</span>}</td>
+          <tr><td>{p.label} {p.ref && <span class:list={["ct-ref", { "ct-note": !/^\d/.test(p.ref) }]}>({p.ref})</span>}</td>
             <td class="ct-num"><input type="number" step="any" data-in={p.key} value={p.val} style={ni} aria-label={p.label} /></td>
             <td class="ct-unit">{p.unit}</td></tr>
         ))}
@@ -98,7 +98,7 @@ const PARAMS = [
   import Chart from 'chart.js/auto';
   import { simulateLap, SEED_TRACK, type Segment, type LapParams } from '../lib/calc/lapsim';
   import { teamDoc } from '../lib/team-doc';
-  import { publishOutputs, outNum } from '../lib/publish';
+  import { contributeButton, outNum } from '../lib/publish';
   import { numVal, setNum } from '../lib/fields';
   import { decorateLinkedCells, loadShared, watchShared, applyInputLinks, isShared } from '../lib/linked';
   import { mountListControls } from '../lib/list-controls';
@@ -121,7 +121,7 @@ const PARAMS = [
   });
 
   const doc = teamDoc<any>({
-    tool: TOOL, status: saveEl,
+    tool: TOOL, status: saveEl, examplesIn: document,
     read: () => {
       const p: Record<string, number> = {};
       // Never save a private copy of a value that is linked from the shared store
@@ -155,6 +155,7 @@ const PARAMS = [
   }
 
   let lastLap = NaN;
+  let checkPublished = () => {};
   function recompute() {
     const r = simulateLap(params(), track);
     lastLap = r.lapTime;
@@ -169,6 +170,7 @@ const PARAMS = [
       options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: 'distance (m)' } }, y: { title: { display: true, text: 'km/h' } } } } };
     if (chart) { chart.data = cfg.data; chart.options = cfg.options; chart.update(); }
     else { const cv = document.getElementById('ls-chart') as HTMLCanvasElement | null; if (cv) chart = new Chart(cv, cfg); }
+    checkPublished();
   }
 
   // CSV + presets for the track.
@@ -208,15 +210,13 @@ const PARAMS = [
     document.querySelectorAll('[data-in]').forEach((el) => el.addEventListener('input', () => { recompute(); persist(); }));
     lapsEl.addEventListener('input', () => { recompute(); persist(); });
     fuelEl.addEventListener('input', persist);
-    document.getElementById('ls-contribute')!.addEventListener('click', () => {
-      void publishOutputs({
-        tool: TOOL, doc, status: document.getElementById('ls-contribute-status'),
-        outputs: [
-          { key: 'lap_time_s', label: 'Lap time', value: outNum(lastLap), unit: 's' },
-          { key: 'endurance_fuel_l', label: 'Endurance fuel (laps × L/lap)', value: outNum(numVal(fuelEl) * numVal(lapsEl), 2), unit: 'L' },
-        ],
-      });
-    });
+    checkPublished = contributeButton({
+      tool: TOOL, doc, button: document.getElementById('ls-contribute'), status: document.getElementById('ls-contribute-status'),
+      outputs: () => [
+        { key: 'lap_time_s', label: 'Lap time', value: outNum(lastLap), unit: 's' },
+        { key: 'endurance_fuel_l', label: 'Endurance fuel (laps × L/lap)', value: outNum(numVal(fuelEl) * numVal(lapsEl), 2), unit: 'L' },
+      ],
+    }).check;
     document.getElementById('ls-add-straight')!.addEventListener('click', () => { track.push({ kind: 'straight', length: 40, radius: 0 }); renderTrack(); recompute(); persist(); });
     document.getElementById('ls-add-corner')!.addEventListener('click', () => { track.push({ kind: 'corner', length: 20, radius: 15 }); renderTrack(); recompute(); persist(); });
     document.getElementById('ls-reset')!.addEventListener('click', () => { if (!confirm('Replace the track with the default loop?')) return; track = SEED_TRACK.map((s) => ({ ...s })); renderTrack(); recompute(); persist(); });

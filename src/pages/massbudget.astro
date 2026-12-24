@@ -19,7 +19,9 @@ const LINKED = [
       yaw inertia and front fraction, then contributes them to the Master. Rows are
       fully editable — rename, regroup, add or delete — and grouped into
       <strong>assemblies</strong> (with a sub-assembly tier) for subtotals. Shared
-      with the team. <strong>Coordinates:</strong> x from the front axle (0 → wheelbase),
+      with the team. The <strong>Driver</strong> and <strong>Battery</strong> rows take the
+      numbers contributed in Ergonomics and Electronics while their own boxes are blank.
+      <strong>Coordinates:</strong> x from the front axle (0 → wheelbase),
       y from centreline (+ right), z from ground — all mm.
     </p>
   </header>
@@ -75,11 +77,11 @@ const LINKED = [
     <div>
       <div class="ct-stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:0.5rem;">
         <div class="ct-stat"><span class="annot">Total mass</span><div class="val"><span data-out="total">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> kg</span></div></div>
-        <div class="ct-stat"><span class="annot">Front fraction</span><div class="val"><span data-out="ff">—</span></div><span class="ct-ref">typ 0.45–0.50</span></div>
-        <div class="ct-stat"><span class="annot">CoG height (z)</span><div class="val"><span data-out="zcg">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> mm</span></div><span class="ct-ref">typ 250–320</span></div>
+        <div class="ct-stat"><span class="annot">Front fraction</span><div class="val"><span data-out="ff">—</span></div><span class="ct-ref">0.45–0.50</span></div>
+        <div class="ct-stat"><span class="annot">CoG height (z)</span><div class="val"><span data-out="zcg">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> mm</span></div><span class="ct-ref">250–320</span></div>
         <div class="ct-stat"><span class="annot">Yaw inertia</span><div class="val"><span data-out="izz">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> kg·m²</span></div></div>
         <div class="ct-stat"><span class="annot">x_cg (from front)</span><div class="val"><span data-out="xcg">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> mm</span></div></div>
-        <div class="ct-stat"><span class="annot">y_cg (from centreline)</span><div class="val"><span data-out="ycg">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> mm</span></div><span class="ct-ref">0 = balanced L/R</span></div>
+        <div class="ct-stat"><span class="annot">y_cg (from centreline)</span><div class="val"><span data-out="ycg">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> mm</span></div><span class="ct-ref ct-note">0 = balanced L/R</span></div>
         <div class="ct-stat"><span class="annot">Sprung / unsprung</span><div class="val" style="font-size:var(--fs-500)"><span data-out="sprung">—</span> / <span data-out="unsprung">—</span></div></div>
       </div>
 
@@ -113,11 +115,17 @@ const LINKED = [
 </Base>
 
 <style>@media (max-width: 860px) { .mb-grid { grid-template-columns: 1fr !important; } }</style>
+<!-- Global: the rows are built in script. !important beats their inline box style. -->
+<style is:global>
+  #mb-body .field-linked { background: var(--state-linked-fill) !important; border-color: color-mix(in srgb, var(--state-linked) 45%, transparent) !important; }
+  #mb-body .field-linked::placeholder { color: var(--state-linked); opacity: 1; }
+</style>
 
 <script>
   import Chart from 'chart.js/auto';
-  import { massBudget, massBudgetGaps, MB_COMPONENTS, type MbRow } from '../lib/calc/massbudget';
-  import { loadMaster, fmt } from '../lib/store';
+  import { massBudget, massBudgetGaps, sharedRow, withShared, SHARED_ROW_KEYS, MB_COMPONENTS, type MbRow, type SharedMasses } from '../lib/calc/massbudget';
+  import { loadMaster, loadToolOutputsMap, fmt } from '../lib/store';
+  import { subscribeLive } from '../lib/realtime';
   import { teamDoc } from '../lib/team-doc';
   import { contributeMaster } from '../lib/master-write';
   import { decorateLinkedCells, watchShared } from '../lib/linked';
@@ -138,10 +146,12 @@ const LINKED = [
   interface Row { name: string; assembly: string; subassembly: string; unsprung: boolean; mass: number | null; x: number | null; y: number | null; z: number | null; localIzz: number | null; }
   const NUMF = ['mass', 'x', 'y', 'z', 'localIzz'] as const;
   let rows: Row[] = [];
+  // Contributed by other tools: the Driver and Battery rows follow them while their own boxes are blank.
+  let shared: SharedMasses = {};
 
   const seedRows = (): Row[] => MB_COMPONENTS.map((c) => ({ name: c.name, assembly: c.subsystem, subassembly: '', unsprung: c.unsprung, mass: null, x: null, y: null, z: null, localIzz: null }));
   const emptyRow = (): Row => ({ name: '', assembly: '', subassembly: '', unsprung: false, mass: null, x: null, y: null, z: null, localIzz: null });
-  const toMbRows = (): MbRow[] => rows.map((r) => ({
+  const toMbRows = (): MbRow[] => withShared(rows, shared).map((r) => ({
     mass: r.mass == null ? NaN : r.mass, x: r.x == null ? NaN : r.x, y: r.y == null ? NaN : r.y, z: r.z == null ? NaN : r.z,
     unsprung: r.unsprung, subsystem: r.assembly || '—', localIzz: r.localIzz == null ? undefined : r.localIzz,
   }));
@@ -180,6 +190,31 @@ const LINKED = [
       b.addEventListener('click', () => { rows.splice(+b.dataset.del!, 1); if (!rows.length) rows = [emptyRow()]; renderRows(); recompute(); persist(); }));
   }
 
+  /** Show another tool's number in the blank boxes of a row it owns, without saving it as ours. */
+  function showShared() {
+    body.querySelectorAll('.follow-note').forEach((b) => b.remove());
+    rows.forEach((r, i) => {
+      const theirs = sharedRow(r.name, shared);
+      for (const [k, unit] of [['mass', 'kg'], ['z', 'mm']] as const) {
+        const box = body.querySelector<HTMLInputElement>(`input[data-i="${i}"][data-k="${k}"]`);
+        if (!box) continue;
+        const v = theirs?.[k] ?? null;
+        const follows = v !== null && r[k] === null;
+        box.placeholder = follows ? fmt(v, 1) : '';
+        box.classList.toggle('field-linked', follows);
+        box.title = follows ? `From ${theirs!.from}. Type to use another number here.` : '';
+        box.setAttribute('aria-label', follows ? `${k}, ${fmt(v, 1)} ${unit} from ${theirs!.from}` : k);
+        if (v === null || r[k] === null || Math.abs(r[k]! - v) < 0.05) continue;
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'follow-note';
+        b.textContent = `${theirs!.from}: ${fmt(v, 1)} ↺`;
+        b.setAttribute('aria-label', `Use the ${r.name} ${k} from ${theirs!.from}, ${fmt(v, 1)} ${unit}`);
+        b.addEventListener('click', () => { r[k] = null; box.value = ''; recompute(); persist(); });
+        box.after(b);
+      }
+    });
+  }
+
   function put(id: string, v: number) {
     const el = document.querySelector(`[data-out="${id}"]`);
     if (el) el.textContent = v === null || !Number.isFinite(v) ? '—' : fmt(v, id === 'ff' ? 3 : id === 'izz' ? 1 : 0);
@@ -187,7 +222,7 @@ const LINKED = [
 
   function renderSubtotals() {
     const by: Record<string, { mass: number; mx: number; my: number; mz: number }> = {};
-    for (const r of rows) {
+    for (const r of withShared(rows, shared)) {
       if (!(typeof r.mass === 'number' && r.mass > 0)) continue;
       const a = r.assembly || '—';
       (by[a] ||= { mass: 0, mx: 0, my: 0, mz: 0 });
@@ -247,6 +282,7 @@ const LINKED = [
     put('izz', r.izz); put('xcg', r.xCg); put('ycg', r.yCg); put('sprung', r.sprung); put('unsprung', r.unsprung);
     renderSubtotals();
     renderCharts(r);
+    showShared();
   }
 
   const doc = teamDoc<any>({ tool: TOOL, status: rowStatus, read: () => ({ components: rows }) });
@@ -255,7 +291,7 @@ const LINKED = [
   // ---- CSV + presets (P1.5) ----
   const MB_CSV_COLS = ['name', 'assembly', 'subassembly', 'unsprung', 'mass_kg', 'x_mm', 'y_mm', 'z_mm', 'local_izz_kgm2'];
   function mbGetCsv(): string {
-    return toCsv(MB_CSV_COLS, rows.map((r) => [r.name, r.assembly, r.subassembly, r.unsprung ? 'yes' : 'no', r.mass ?? '', r.x ?? '', r.y ?? '', r.z ?? '', r.localIzz ?? '']));
+    return toCsv(MB_CSV_COLS, withShared(rows, shared).map((r) => [r.name, r.assembly, r.subassembly, r.unsprung ? 'yes' : 'no', r.mass ?? '', r.x ?? '', r.y ?? '', r.z ?? '', r.localIzz ?? '']));
   }
   const yes = (s: string) => /^(y|yes|true|1|unsprung)$/i.test((s ?? '').trim());
   const nnum = (s: string) => { const v = (s ?? '').trim(); return v === '' ? null : Number(v); };
@@ -294,6 +330,15 @@ const LINKED = [
     }
     if (!rows.length) rows = seedRows();
 
+    const pullShared = async () => {
+      const outs = await loadToolOutputsMap();
+      shared = Object.fromEntries(SHARED_ROW_KEYS.map((k) => [k, outs[k]?.value ?? null]));
+    };
+    await pullShared();
+    subscribeLive({ name: 'massbudget-shared', tables: ['tool_outputs'], onChange: (events) => {
+      if (events.some((e) => SHARED_ROW_KEYS.includes((e.row?.key ?? e.old?.key) as string))) void pullShared().then(recompute);
+    } });
+
     renderRows();
     recompute();
     watchShared(TOOL, document, (now) => { master = now; recompute(); });
@@ -312,7 +357,7 @@ const LINKED = [
     document.getElementById('mb-contribute')!.addEventListener('click', async () => {
       if (!Number.isFinite(last.total) || last.total <= 0) { saveStatus.textContent = 'Enter component masses first.'; saveStatus.style.color = 'var(--heritage)'; return; }
       if (doc.loadFailed) { saveStatus.textContent = 'Not contributed: the saved rows did not load. Reload the page first.'; saveStatus.style.color = 'var(--heritage)'; return; }
-      const ask = massBudgetGaps(rows);
+      const ask = massBudgetGaps(withShared(rows, shared));
       if (ask && !confirm(`${ask}\n\nWrite ${fmt(last.total, 1)} kg to the Master for the whole team anyway?`)) {
         saveStatus.textContent = 'Not contributed.'; saveStatus.style.color = 'var(--ink-3)'; return;
       }

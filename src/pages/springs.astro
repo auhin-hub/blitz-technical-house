@@ -71,7 +71,7 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
               <td class="ct-num"><input type="number" step="any" style={ni} data-in={`f_${i.key}`} value={i.f} aria-label={`${i.label} front`} /></td>
               <td class="ct-num"><input type="number" step="any" style={ni} data-in={`r_${i.key}`} value={i.r} aria-label={`${i.label} rear`} /></td>
               <td class="ct-unit">{i.unit}</td>
-              <td>{i.ref && <span class="ct-ref">{i.ref}</span>}</td></tr>
+              <td>{i.ref && <span class:list={["ct-ref", { "ct-note": !/^\d/.test(i.ref) }]}>{i.ref}</span>}</td></tr>
           ))}</tbody></table></div>
 
         <h3 class="ct-h3">Motion ratio from rocker geometry</h3>
@@ -121,7 +121,7 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
   import { springsCompute, mrFromGeometry, DAMPER_PRESETS, type SpringSide, type SpringsMaster } from '../lib/calc/springs';
   import { fmt } from '../lib/store';
   import { teamDoc } from '../lib/team-doc';
-  import { publishOutputs, outNum } from '../lib/publish';
+  import { contributeButton, outNum } from '../lib/publish';
   import { numVal, setNum } from '../lib/fields';
   import { decorateLinkedCells, loadShared, watchShared, applyInputLinks, isShared } from '../lib/linked';
   import { applyChartDefaults, palette, watchTheme } from '../lib/chart-theme';
@@ -141,6 +141,7 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
     chosenSpringRate: gi(`${p}_chosenSpringRate`), bump: gi(`${p}_bump`), droop: gi(`${p}_droop`), dampingRatio: gi(`${p}_dampingRatio`),
   });
 
+  let checkPublished = () => {};
   function recompute() {
     const m: SpringsMaster = { mass: master.mass_total, ff: master.mass_frac_front, kt: master.tyre_vert_stiffness,
       cogHeight: master.cog_height, trackFront: master.track_front, trackRear: master.track_rear,
@@ -156,6 +157,7 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
       { label: 'Spring rate (N/mm)', data: [r.f_springRate, r.r_springRate], backgroundColor: p.amber },
     ] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { title: { display: true, text: 'N/mm' } } } } };
     if (chart) { chart.data = cfg.data; chart.update(); } else { const cv = document.getElementById('rate-chart') as HTMLCanvasElement | null; if (cv) chart = new Chart(cv, cfg); }
+    checkPublished();
   }
 
   function recomputeMr() {
@@ -167,7 +169,7 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
   }
 
   const doc = teamDoc<Record<string, number>>({
-    tool: TOOL, status: saveStatus,
+    tool: TOOL, status: saveStatus, examplesIn: document,
     read: () => {
       const data: Record<string, number> = {};
       document.querySelectorAll<HTMLInputElement>('[data-in]').forEach((el) => { if (!isShared(el)) data[el.dataset.in!] = numVal(el); });
@@ -206,19 +208,17 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
       note.textContent = `eye ${d.eye} mm · travel ${d.travel} mm · needs ~${fmt(need, 1)} mm${need > d.travel ? ' ⚠ exceeds travel' : ' ✓'}`;
     });
 
-    document.getElementById('spr-contribute')!.addEventListener('click', () => {
-      void publishOutputs({
-        tool: TOOL, doc, status: document.getElementById('spr-contribute-status'),
-        outputs: [
-          { key: 'spring_rate_front', label: 'Front spring rate', value: outNum(last.f_springRate), unit: 'N/mm' },
-          { key: 'spring_rate_rear', label: 'Rear spring rate', value: outNum(last.r_springRate), unit: 'N/mm' },
-          { key: 'roll_gradient', label: 'Roll gradient (springs + tyres, no bars)', value: outNum(last.rollGradient), unit: 'deg/g' },
-          { key: 'roll_gradient_dampers', label: 'Roll gradient seen by the front dampers', value: outNum(last.rollGradientDampers), unit: 'deg/g' },
-          { key: 'roll_stiff_springs_front', label: 'Front roll stiffness from springs, at the wheels', value: outNum(last.f_rollSprings, 1), unit: 'N·m/deg' },
-          { key: 'roll_stiff_springs_rear', label: 'Rear roll stiffness from springs, at the wheels', value: outNum(last.r_rollSprings, 1), unit: 'N·m/deg' },
-        ],
-      });
-    });
+    checkPublished = contributeButton({
+      tool: TOOL, doc, button: document.getElementById('spr-contribute'), status: document.getElementById('spr-contribute-status'),
+      outputs: () => [
+        { key: 'spring_rate_front', label: 'Front spring rate', value: outNum(last.f_springRate), unit: 'N/mm' },
+        { key: 'spring_rate_rear', label: 'Rear spring rate', value: outNum(last.r_springRate), unit: 'N/mm' },
+        { key: 'roll_gradient', label: 'Roll gradient (springs + tyres, no bars)', value: outNum(last.rollGradient), unit: 'deg/g' },
+        { key: 'roll_gradient_dampers', label: 'Roll gradient seen by the front dampers', value: outNum(last.rollGradientDampers), unit: 'deg/g' },
+        { key: 'roll_stiff_springs_front', label: 'Front roll stiffness from springs, at the wheels', value: outNum(last.f_rollSprings, 1), unit: 'N·m/deg' },
+        { key: 'roll_stiff_springs_rear', label: 'Rear roll stiffness from springs, at the wheels', value: outNum(last.r_rollSprings, 1), unit: 'N·m/deg' },
+      ],
+    }).check;
 
     watchTheme(() => { applyChartDefaults(); recompute(); });
     mountIterations({ tool: TOOL, contributeSelector: '#spr-contribute' });

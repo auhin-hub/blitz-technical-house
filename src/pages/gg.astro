@@ -53,7 +53,7 @@ const ni = 'width:84px;text-align:right;font-family:var(--font-mono);background:
             <tr><td>{i.label}</td>
               <td class="ct-num"><input type="number" step="any" style={ni} data-in={i.key} value={i.val} aria-label={i.label} /></td>
               <td class="ct-unit">{i.unit}</td>
-              <td>{i.ref && <span class="ct-ref">{i.ref}</span>}</td></tr>
+              <td>{i.ref && <span class:list={["ct-ref", { "ct-note": !/^\d/.test(i.ref) }]}>{i.ref}</span>}</td></tr>
           ))}
         </tbody></table></div>
 
@@ -132,7 +132,7 @@ const ni = 'width:84px;text-align:right;font-family:var(--font-mono);background:
   }
 
   const doc = teamDoc<Record<string, number>>({
-    tool: TOOL, status: saveStatus,
+    tool: TOOL, status: saveStatus, examplesIn: document,
     read: () => {
       const data: Record<string, number> = { speed: numVal(speedEl) };
       // Don't save a private copy of a value that is linked from the Master (P1-5).

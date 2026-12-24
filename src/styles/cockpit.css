@@ -174,5 +174,5 @@
 
 /* A whole sentence set in the annotation style is a note, not a typical value:
    let it wrap, and drop the "typ" prefix. */
-p.ct-ref { white-space: normal; cursor: auto; text-decoration: none; }
-p.ct-ref::before { content: none; }
+p.ct-ref, .ct-ref.ct-note { white-space: normal; cursor: auto; text-decoration: none; }
+p.ct-ref::before, .ct-ref.ct-note::before { content: none; }

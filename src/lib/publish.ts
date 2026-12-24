@@ -6,7 +6,8 @@
  * Powertrain page could hand the lap sim a 32 kW engine). Every Contribute button
  * now goes through here and asks before publishing something that looks wrong.
  */
-import { saveToolOutputs, isOffline, OFFLINE_WRITE, type ToolOutput } from './store';
+import { saveToolOutputs, loadToolOutputsMap, isOffline, OFFLINE_WRITE, type ToolOutput, type OutputsMap } from './store';
+import { subscribeLive } from './realtime';
 import type { TeamDoc } from './team-doc';
 
 /** Fired on `window` after a successful Contribute, with the keys as `detail`. */
@@ -40,6 +41,62 @@ export async function publishOutputs(o: {
   // Other tools on this same page shouldn't have to wait for the round trip.
   if (!err) window.dispatchEvent(new CustomEvent<string[]>(PUBLISHED, { detail: o.outputs.map((x) => x.key) }));
   return !err;
+}
+
+/**
+ * The results on this page that are not what the team sees: something here (or an
+ * input it reads) changed after the last Contribute. A blank here is not compared.
+ */
+export function unpublished(here: Pick<ToolOutput, 'key' | 'label' | 'value'>[], published: OutputsMap): string[] {
+  return here.filter((o) => {
+    const p = published[o.key]?.value;
+    if (o.value === null || p === null || p === undefined) return false;
+    return Math.abs(o.value - Number(p)) > 1e-6 * Math.max(1, Math.abs(o.value));
+  }).map((o) => o.label);
+}
+
+// One copy of what is published for the whole page, however many tools are on it.
+let published: OutputsMap = {};
+const checks: (() => void)[] = [];
+let watching = false;
+function watchPublished(check: () => void): void {
+  checks.push(check);
+  if (watching) return;
+  watching = true;
+  const pull = async () => { published = await loadToolOutputsMap(); checks.forEach((c) => c()); };
+  window.addEventListener(PUBLISHED, () => void pull());
+  subscribeLive({ name: 'published', tables: ['tool_outputs'], onChange: () => void pull() });
+  void pull();
+}
+
+/**
+ * A Contribute button. While the page shows something else than what is published,
+ * a note under it says so; call `check` whenever the results change.
+ */
+export function contributeButton(o: {
+  tool: string;
+  button: HTMLElement | null;
+  status?: HTMLElement | null;
+  doc?: Pick<TeamDoc<unknown>, 'loadFailed' | 'neverSaved'>;
+  outputs: () => ToolOutput[];
+}): { check: () => void } {
+  if (!o.button) return { check: () => {} };
+  o.button.addEventListener('click', () => void publishOutputs({ tool: o.tool, outputs: o.outputs(), status: o.status, doc: o.doc }));
+  let note: HTMLElement | null = null;
+  const check = () => {
+    // Example numbers nobody has entered are not "changes waiting to be published".
+    const differs = o.doc?.neverSaved || o.doc?.loadFailed ? [] : unpublished(o.outputs(), published);
+    if (!differs.length) { note?.remove(); note = null; return; }
+    if (!note) {
+      note = document.createElement('p');
+      note.className = 'publish-note';
+      (o.button!.closest('p') ?? o.button!).after(note);
+    }
+    const text = `The team still sees older numbers for: ${differs.join(', ')}. Contribute again to update them.`;
+    if (note.textContent !== text) note.textContent = text;
+  };
+  watchPublished(check);
+  return { check };
 }
 
 /** Round for publishing; anything that is not a finite number is published as blank. */

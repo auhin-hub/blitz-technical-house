@@ -1,20 +1,24 @@
 /**
  * Spec snapshots (feature review Tier 2 #4).
  *
- * A snapshot is the whole shared design state at one moment: every Master row
- * (value, text, frozen flag and gate) plus every contributed tool output. Three
- * jobs:
- *   1. a backup, because the free tier has no automatic ones (BRIEF §J);
+ * A snapshot is the whole shared state at one moment: every Master row (value,
+ * text, frozen flag and gate), every contributed result, what the team has entered
+ * in every tool, and the gates, Task Map and library lists. Three jobs:
+ *   1. a backup, because the free tier has no automatic ones (BRIEF §J). One is
+ *      taken by itself each week, by whoever opens the home page first;
  *   2. a gate baseline — "this is the car we signed off at G3";
  *   3. a diff, so you can see what has moved since then.
  *
  * Restoring is deliberately narrow: it walks the differences and writes each one
  * through the normal freeze-aware path, so a restore shows up in the Change Log
  * key by key with a reason, exactly like any other edit. There is no silent
- * bulk overwrite.
+ * bulk overwrite. A tool's inputs are restored one tool at a time, and the state
+ * they replace is kept as a snapshot of its own first.
  */
 import { supabase } from './supabase';
-import { loadMaster, editFrozenParam, editFrozenText } from './store';
+import { loadMaster, editFrozenParam, editFrozenText, isOffline } from './store';
+import { mutateToolRow } from './team-doc';
+import { toolName } from './tool-names';
 import type { SpecRow } from './master';
 
 export interface SnapshotSpecRow {
@@ -23,7 +27,17 @@ export interface SnapshotSpecRow {
   frozen: boolean; frozen_gate: string | null; source: string | null;
 }
 export interface SnapshotOutputRow { tool: string; key: string; label: string | null; value: number | null; unit: string | null; }
-export interface SnapshotPayload { spec: SnapshotSpecRow[]; outputs: SnapshotOutputRow[]; version: 1; }
+export interface SnapshotToolRow { tool: string; data: unknown; }
+export interface SnapshotPayload {
+  spec: SnapshotSpecRow[];
+  outputs: SnapshotOutputRow[];
+  /** What the team entered in each tool. Missing in snapshots from before 24 December 2026. */
+  tools?: SnapshotToolRow[];
+  /** Other shared tables, whole. Kept in the JSON download; not restored from the page. */
+  tables?: Record<string, unknown[]>;
+  version: 1;
+}
+const OTHER_TABLES = ['gates', 'taskmap_activities', 'taskmap_dependencies', 'taskmap_buckets', 'taskmap_phases', 'taskmap_loops', 'tyre_results', 'resource_folders', 'resources'];
 
 export interface SnapshotMeta {
   id: string; label: string; note: string | null; gate: string | null;
@@ -31,33 +45,70 @@ export interface SnapshotMeta {
 }
 export interface Snapshot extends SnapshotMeta { payload: SnapshotPayload; }
 
-/** Capture the current shared state (no write). */
-export async function captureState(): Promise<SnapshotPayload> {
-  const rows = await loadMaster();
+/**
+ * Capture the current shared state (no write). A backup with a hole in it is worse
+ * than none, so a part that cannot be read is an error, not an empty list.
+ */
+export async function captureState(): Promise<{ payload: SnapshotPayload | null; error: string | null }> {
+  const fail = (error: string) => ({ payload: null, error });
+  if (isOffline()) return fail('No connection: a snapshot needs the live data.');
+  const [rows, outs, tools, ...rest] = await Promise.all([
+    loadMaster(),
+    supabase.from('tool_outputs').select('tool,key,label,value,unit'),
+    supabase.from('tool_state').select('tool,data').order('tool'),
+    ...OTHER_TABLES.map((t) => supabase.from(t).select('*')),
+  ]);
+  if (!Object.keys(rows).length) return fail('Nothing to snapshot — the Master did not load.');
+  if (outs.error) return fail(`The contributed results did not load: ${outs.error.message}`);
+  if (tools.error) return fail(`The tools' saved inputs did not load: ${tools.error.message}`);
   const spec: SnapshotSpecRow[] = Object.values(rows).map((r: SpecRow & any) => ({
     key: r.key, label: r.label ?? null, unit: r.unit ?? null,
     value: r.value === undefined ? null : (r.value as number | null),
     text_value: (r as any).text_value ?? null,
     frozen: !!r.frozen, frozen_gate: r.frozen_gate ?? null, source: (r as any).source ?? null,
   }));
-  const { data } = await supabase.from('tool_outputs').select('tool,key,label,value,unit');
-  const outputs: SnapshotOutputRow[] = ((data ?? []) as any[]).map((o) => ({
+  const outputs: SnapshotOutputRow[] = ((outs.data ?? []) as any[]).map((o) => ({
     tool: o.tool, key: o.key, label: o.label ?? null,
     value: o.value === null || o.value === undefined ? null : Number(o.value), unit: o.unit ?? null,
   }));
-  return { spec, outputs, version: 1 };
+  const tables: Record<string, unknown[]> = {};
+  // A table whose migration was never run is simply not there; the rest still counts.
+  OTHER_TABLES.forEach((t, i) => { if (!rest[i].error) tables[t] = rest[i].data ?? []; });
+  return { payload: { spec, outputs, tools: (tools.data ?? []) as SnapshotToolRow[], tables, version: 1 }, error: null };
 }
 
 /** Take and store a snapshot. Returns its id, or an error message. */
 export async function takeSnapshot(label: string, note?: string, gate?: string): Promise<{ id: string | null; error: string | null }> {
-  const payload = await captureState();
-  if (!payload.spec.length) return { id: null, error: 'Nothing to snapshot — the Master did not load.' };
+  const { payload, error: failed } = await captureState();
+  if (!payload) return { id: null, error: failed };
   const { data, error } = await supabase
     .from('spec_snapshots')
     .insert({ label, note: note ?? null, gate: gate ?? null, payload })
     .select('id')
     .maybeSingle();
   return { id: (data as any)?.id ?? null, error: error ? error.message : null };
+}
+
+export const WEEKLY_LABEL = 'Weekly backup (automatic)';
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+/** Is it time for a backup? `last` = when the newest snapshot of any kind was taken. */
+export const backupDue = (last: string | null, now = Date.now()): boolean => !last || now - Date.parse(last) >= WEEK_MS;
+
+/**
+ * Take the weekly backup if none was taken in the last seven days. There is no
+ * server to run a timer on, so the first member to open the home page does it.
+ * A failed check never counts as "there is none", or a bad connection would fill
+ * the list. Returns when the newest snapshot was taken.
+ */
+export async function weeklyBackup(): Promise<{ last: string | null; error: string | null }> {
+  if (isOffline()) return { last: null, error: 'offline' };
+  const { data, error } = await supabase
+    .from('spec_snapshots').select('taken_at').order('taken_at', { ascending: false }).limit(1);
+  if (error) return { last: null, error: error.message };
+  const last = ((data?.[0] as { taken_at?: string } | undefined)?.taken_at) ?? null;
+  if (!backupDue(last)) return { last, error: null };
+  const res = await takeSnapshot(WEEKLY_LABEL);
+  return res.error ? { last, error: res.error } : { last: new Date().toISOString(), error: null };
 }
 
 /** Snapshot list, newest first (metadata only — payloads can be large). */
@@ -113,6 +164,35 @@ export async function diffAgainstNow(snap: SnapshotPayload): Promise<DiffRow[]> 
     if (!nowRows[key]) out.push({ key, label: t.label ?? key, kind: 'removed', then: t.text_value ?? (t.value ?? null), now: null, frozenNow: false });
   }
   return out.sort((a, b) => a.key.localeCompare(b.key));
+}
+
+/** Same content, whatever order the keys come in. */
+export function sameData(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null || Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a), kb = Object.keys(b);
+  return ka.length === kb.length && ka.every((k) => Object.prototype.hasOwnProperty.call(b, k) && sameData((a as any)[k], (b as any)[k]));
+}
+
+export interface ToolDiff { tool: string; name: string; gone: boolean; }
+/** Tools whose saved inputs are not what they were. `null` = this snapshot is too old to hold them. */
+export async function toolsMovedSince(snap: SnapshotPayload): Promise<{ moved: ToolDiff[] | null; error: string | null }> {
+  if (!snap.tools) return { moved: null, error: null };
+  const { data, error } = await supabase.from('tool_state').select('tool,data');
+  if (error) return { moved: [], error: error.message };
+  const now = new Map((data as SnapshotToolRow[]).map((r) => [r.tool, r.data]));
+  const moved = snap.tools.filter((t) => !now.has(t.tool) || !sameData(now.get(t.tool), t.data))
+    .map((t) => ({ tool: t.tool, name: toolName(t.tool), gone: !now.has(t.tool) }));
+  return { moved: moved.sort((a, b) => a.name.localeCompare(b.name)), error: null };
+}
+
+/** Put one tool's inputs back as they were. What they are now is snapshotted first. */
+export async function restoreTool(snap: Snapshot, tool: string): Promise<string | null> {
+  const row = snap.payload.tools?.find((t) => t.tool === tool);
+  if (!row) return 'this snapshot does not hold that tool';
+  const before = await takeSnapshot(`Before restoring ${toolName(tool)}`, `Restored from "${snap.label}"`);
+  if (before.error) return `nothing was changed, because today's state could not be saved first (${before.error})`;
+  return mutateToolRow<unknown>(tool, () => row.data);
 }
 
 /**

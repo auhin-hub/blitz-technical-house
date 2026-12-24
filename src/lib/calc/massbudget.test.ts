@@ -1,6 +1,6 @@
 /** MassBudget maths vs hand-computed values (MASTER_BUILD_PLAN §6.2). */
 import { describe, it, expect } from 'vitest';
-import { massBudget, massBudgetGaps, type MbRow } from './massbudget';
+import { massBudget, massBudgetGaps, withShared, type MbRow } from './massbudget';
 
 describe('MassBudget · CG / Izz / front fraction', () => {
   // 120 kg at the front axle (x=0), 80 kg at the rear axle (x=1500), L=1500.
@@ -51,4 +51,19 @@ describe('massBudgetGaps', () => {
   });
   it('names the rows with no mass', () => { expect(massBudgetGaps([row('Engine', 60), row('Driver', null)])).toMatch(/1 of 2 rows have no mass.*Driver/); });
   it('names the rows with a mass but no position', () => { expect(massBudgetGaps([row('Engine', 60, 1100, 0, null)])).toMatch(/no full position.*Engine/); });
+});
+
+describe('rows another tool owns', () => {
+  const row = (name: string, mass: number | null, z: number | null = null) => ({ name, mass, z });
+  const shared = { driver_mass: 72, driver_cog_height: 404, battery_mass: null };
+  it('fills the blank boxes of the Driver row only', () => {
+    expect(withShared([row('Driver', null), row('Engine', null)], shared)).toEqual([row('Driver', 72, 404), row('Engine', null)]);
+  });
+  it('a typed number wins, box by box', () => {
+    expect(withShared([row(' driver ', 68)], shared)).toEqual([row(' driver ', 68, 404)]);
+  });
+  it('nothing contributed leaves the row blank', () => {
+    expect(withShared([row('Battery', null)], shared)).toEqual([row('Battery', null)]);
+    expect(withShared([row('Driver', null)], {})).toEqual([row('Driver', null)]);
+  });
 });

@@ -16,9 +16,9 @@
 import Chart from 'chart.js/auto';
 import { loadMaster, loadToolOutputsMap, fmt } from '../store';
 import { teamDoc } from '../team-doc';
-import { publishOutputs, outNum, PUBLISHED } from '../publish';
+import { contributeButton, outNum, PUBLISHED } from '../publish';
 import { numVal, setNum, toNum } from '../fields';
-import { decorateLinkedCells, applyInputLinks, isShared } from '../linked';
+import { decorateLinkedCells, applyInputLinks, isShared, noteOutOfDate, markOutOfDate } from '../linked';
 import { linksOf } from '../input-links';
 import { subscribeLive, liveToast, describeBurst } from '../realtime';
 import { mountIterations } from '../iterations';
@@ -90,6 +90,7 @@ export async function mountCalculator(spec: CalcSpec): Promise<CalcHandle | unde
     decorateLinkedCells(scope!, loaded);
     if (watchedOutputs.size) {
       const outs = await loadToolOutputsMap();
+      noteOutOfDate(loaded, outs);
       for (const k of linkedResults) shared[k] = toNum(outs[k]?.value);
       for (const el of outputCells) {
         const k = el.dataset.output!;
@@ -101,6 +102,7 @@ export async function mountCalculator(spec: CalcSpec): Promise<CalcHandle | unde
         el.title = has
           ? `Contributed result (${k}).`
           : `Not contributed yet — ${el.dataset.outputHint ?? 'press Contribute in the tool that produces it'}.`;
+        markOutOfDate(el, k);
       }
     }
   }
@@ -127,6 +129,7 @@ export async function mountCalculator(spec: CalcSpec): Promise<CalcHandle | unde
   const doc = teamDoc<Record<string, number | null>>({
     tool: spec.tool,
     status: saveStatus,
+    examplesIn: inputs.length ? scope : undefined,
     read: readOwn,
     apply: (state) => { applyState(state); applyInputLinks(spec.tool, scope!, shared); recompute(); },
   });
@@ -136,6 +139,7 @@ export async function mountCalculator(spec: CalcSpec): Promise<CalcHandle | unde
 
   const charts = new Map<string, Chart>();
   let lastOut: Out = {};
+  let checkPublished = () => {};
 
   function recompute(): Out {
     const inp = readInp();
@@ -169,6 +173,7 @@ export async function mountCalculator(spec: CalcSpec): Promise<CalcHandle | unde
         }
       }
     }
+    checkPublished();
     return out;
   }
 
@@ -181,16 +186,13 @@ export async function mountCalculator(spec: CalcSpec): Promise<CalcHandle | unde
 
   inputs.forEach((i) => i.addEventListener('input', () => { recompute(); doc.save(); }));
 
-  const contributeBtn = scope.querySelector<HTMLButtonElement>('[data-contribute]');
-  if (contributeBtn && spec.toMaster) {
-    const status = scope.querySelector<HTMLElement>('[data-contribute-status]');
-    contributeBtn.addEventListener('click', () => {
-      recompute();
-      void publishOutputs({
-        tool: spec.tool, status, doc,
-        outputs: spec.toMaster!.map((m) => ({ key: m.key, label: m.label, unit: m.unit, value: outNum(lastOut[m.from], 4) })),
-      });
-    });
+  if (spec.toMaster) {
+    checkPublished = contributeButton({
+      tool: spec.tool, doc,
+      button: scope.querySelector<HTMLButtonElement>('[data-contribute]'),
+      status: scope.querySelector<HTMLElement>('[data-contribute-status]'),
+      outputs: () => spec.toMaster!.map((m) => ({ key: m.key, label: m.label, unit: m.unit, value: outNum(lastOut[m.from], 4) })),
+    }).check;
   }
 
   recompute();

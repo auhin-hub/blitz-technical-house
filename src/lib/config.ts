@@ -239,8 +239,11 @@ const ROLL_KEYS = [...SPRING_KEYS, 'ride_freq_front', 'ride_freq_rear', 'track_f
  * standing on numbers that can still move" (audit P2.4). An empty/absent list
  * means the output comes only from that tool's own inputs, so contributing it is
  * genuinely green.
+ *
+ * `results` lists the other contributed results it is worked out from. With
+ * `upstream` it decides when a result is out of date (stale.ts).
  */
-export const TOOL_OUTPUT_KEYS: { key: string; label: string; team: string; upstream?: string[] }[] = [
+export const TOOL_OUTPUT_KEYS: { key: string; label: string; team: string; upstream?: string[]; results?: string[] }[] = [
   { key: 'cl_a', label: 'Cl·A (downforce)', team: 'Aero' },
   { key: 'cd_a', label: 'Cd·A (drag)', team: 'Aero' },
   // Computed from per-element positions relative to the wheelbase (aero-balance.ts).
@@ -265,11 +268,11 @@ export const TOOL_OUTPUT_KEYS: { key: string; label: string; team: string; upstr
   { key: 'spring_rate_rear', label: 'Rear spring rate', team: 'VD', upstream: [...SPRING_KEYS, 'ride_freq_rear'] },
   { key: 'roll_stiff_springs_front', label: 'Front roll stiffness from springs, at the wheels', team: 'VD', upstream: [...SPRING_KEYS, 'ride_freq_front', 'track_front'] },
   { key: 'roll_stiff_springs_rear', label: 'Rear roll stiffness from springs, at the wheels', team: 'VD', upstream: [...SPRING_KEYS, 'ride_freq_rear', 'track_rear'] },
-  { key: 'roll_gradient', label: 'Roll gradient (springs + tyres, no bars)', team: 'VD', upstream: ROLL_KEYS },
-  { key: 'roll_gradient_dampers', label: 'Roll gradient at the front dampers', team: 'VD', upstream: ROLL_KEYS },
-  { key: 'roll_stiff_front', label: 'Front axle roll stiffness (springs, bar, tyres)', team: 'VD', upstream: [...SPRING_KEYS, 'ride_freq_front', 'track_front'] },
-  { key: 'roll_stiff_rear', label: 'Rear axle roll stiffness (springs, bar, tyres)', team: 'VD', upstream: [...SPRING_KEYS, 'ride_freq_rear', 'track_rear'] },
-  { key: 'tlltd_achieved', label: 'Achieved front TLLTD', team: 'VD', upstream: ROLL_KEYS },
+  { key: 'roll_gradient', label: 'Roll gradient (springs + tyres, no bars)', team: 'VD', upstream: ROLL_KEYS, results: ['rc_height_static'] },
+  { key: 'roll_gradient_dampers', label: 'Roll gradient at the front dampers', team: 'VD', upstream: ROLL_KEYS, results: ['rc_height_static'] },
+  { key: 'roll_stiff_front', label: 'Front axle roll stiffness (springs, bar, tyres)', team: 'VD', upstream: [...SPRING_KEYS, 'ride_freq_front', 'track_front'], results: ['roll_stiff_springs_front'] },
+  { key: 'roll_stiff_rear', label: 'Rear axle roll stiffness (springs, bar, tyres)', team: 'VD', upstream: [...SPRING_KEYS, 'ride_freq_rear', 'track_rear'], results: ['roll_stiff_springs_rear'] },
+  { key: 'tlltd_achieved', label: 'Achieved front TLLTD', team: 'VD', upstream: ROLL_KEYS, results: ['roll_stiff_front', 'roll_stiff_rear', 'rc_height_static'] },
   { key: 'scrub_radius', label: 'Scrub radius', team: 'VD' },
   { key: 'kingpin_distance', label: 'Distance between the steering axes at the ground', team: 'VD' },
   { key: 'rc_height_static', label: 'Static roll-centre height', team: 'VD' },
@@ -277,7 +280,7 @@ export const TOOL_OUTPUT_KEYS: { key: string; label: string; team: string; upstr
   { key: 'camber_gain_bump', label: 'Camber gain per 10 mm bump', team: 'VD' },
   { key: 'understeer_gradient', label: 'Understeer gradient', team: 'VD', upstream: ['mass_total', 'mass_frac_front', 'wheelbase', 'corner_stiffness'] },
   { key: 'static_margin', label: 'Static margin', team: 'VD', upstream: ['mass_total', 'mass_frac_front', 'wheelbase', 'corner_stiffness'] },
-  { key: 'arb_front_needed', label: 'Front ARB needed', team: 'VD', upstream: ['tlltd_front', 'tyre_vert_stiffness', 'track_front', 'track_rear'] },
+  { key: 'arb_front_needed', label: 'Front ARB needed', team: 'VD', upstream: ['tlltd_front', 'tyre_vert_stiffness', 'track_front', 'track_rear'], results: ['roll_stiff_springs_front', 'roll_stiff_springs_rear'] },
   // tlltd_front is NOT a tool_output — it's the TARGET in the Master (tlltd_achieved is the result),
   // so it stays selectable in the Readiness picker under "Master", not here, where
   // it could never go green (audit P1-7).
@@ -288,15 +291,14 @@ export const TOOL_OUTPUT_KEYS: { key: string; label: string; team: string; upstr
   { key: 'ackermann_split', label: 'Ackermann split', team: 'VD', upstream: ['wheelbase', 'track_front'] },
   { key: 'steering_wheel_torque', label: 'Steering-wheel torque', team: 'VD', upstream: ['mu_lat_peak', 'mass_total', 'mass_frac_front', 'rolling_radius'] },
   { key: 'rack_force', label: 'Rack force', team: 'VD', upstream: ['mu_lat_peak', 'mass_total', 'mass_frac_front', 'rolling_radius'] },
-  { key: 'lap_time_s', label: 'Lap time', team: 'VD', upstream: ['mass_total', 'mu_lat_peak', 'mu_long_peak'] },
+  { key: 'lap_time_s', label: 'Lap time', team: 'VD', upstream: ['mass_total', 'mu_lat_peak', 'mu_long_peak'], results: ['engine_peak_power', 'cl_a', 'cd_a'] },
   { key: 'endurance_fuel_l', label: 'Endurance fuel', team: 'Powertrain' },
   // Cooling analysis (native tool, src/lib/calc/cooling.ts). Upstream: the tyre Ø behind the vehicle speed
-  // (hence ram air) is 2 × rolling_radius; the final drive is a tool output, which `upstream` (Master keys only)
-  // cannot name — see TOOL_SPECS BRIEF §E2.
-  { key: 'heat_rejection_kw', label: 'Radiator heat rejection', team: 'Powertrain', upstream: ['rolling_radius'] },
+  // (hence ram air) is 2 × rolling_radius, and the final drive is Drivetrain's contributed one.
+  { key: 'heat_rejection_kw', label: 'Radiator heat rejection', team: 'Powertrain', upstream: ['rolling_radius'], results: ['final_drive'] },
   { key: 'radiator_area', label: 'Radiator core frontal area', team: 'Powertrain' },
-  { key: 'coolant_tout_peak', label: 'Coolant outlet temp (peak rpm)', team: 'Powertrain', upstream: ['rolling_radius'] },
-  { key: 'coolant_margin', label: 'Coolant margin below 110 °C', team: 'Powertrain', upstream: ['rolling_radius'] },
+  { key: 'coolant_tout_peak', label: 'Coolant outlet temp (peak rpm)', team: 'Powertrain', upstream: ['rolling_radius'], results: ['final_drive'] },
+  { key: 'coolant_margin', label: 'Coolant margin below 110 °C', team: 'Powertrain', upstream: ['rolling_radius'], results: ['final_drive'] },
 ];
 
 /**

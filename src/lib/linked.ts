@@ -13,6 +13,7 @@ import { linksOf, hasResultLinks } from './input-links';
 import { toNum } from './fields';
 import { subscribeLive, liveToast, describeBurst } from './realtime';
 import { PUBLISHED } from './publish';
+import { movedSince, movedText, type StampedOutput } from './stale';
 
 /**
  * If the Master failed to load (or loaded degraded — e.g. migration 0008 not run),
@@ -59,9 +60,28 @@ export function decorateLinkedCells(
   });
 }
 
+// Contributed results whose own inputs moved since, as of the last load: key → what moved.
+let outOfDate: Record<string, string[]> = {};
+export function noteOutOfDate(rows: Record<string, SpecRow>, outs: Record<string, StampedOutput>): void {
+  outOfDate = Object.fromEntries(Object.keys(outs).map((k) => [k, movedSince(k, outs, rows)] as const).filter(([, moved]) => moved.length));
+}
+
+/** Say next to a linked result that it is out of date, or take that note away again. */
+export function markOutOfDate(el: HTMLElement, key: string): void {
+  const moved = outOfDate[key];
+  el.classList.toggle('linked-stale', !!moved);
+  const next = el.nextElementSibling;
+  let note = next?.classList.contains('stale-note') ? (next as HTMLElement) : null;
+  if (!moved) { note?.remove(); return; }
+  if (!note) { note = document.createElement('span'); note.className = 'stale-note'; el.after(note); }
+  note.textContent = 'out of date';
+  note.title = `${movedText(moved)}. Open the tool it comes from and contribute again.`;
+}
+
 /** Vehicle Spec values and contributed results in one flat map; anything unset is NaN. */
 export async function loadShared(tool: string): Promise<{ rows: Record<string, SpecRow>; shared: Record<string, number> }> {
   const [rows, outs] = await Promise.all([loadMaster(), hasResultLinks(tool) ? loadToolOutputsMap() : Promise.resolve({})]);
+  noteOutOfDate(rows, outs);
   const shared: Record<string, number> = {};
   for (const [k, v] of Object.entries(rows)) shared[k] = toNum(v.value);
   for (const [k, v] of Object.entries(outs)) shared[k] = toNum((v as { value: number | null }).value);
@@ -123,6 +143,7 @@ export function applyInputLinks(tool: string, scope: ParentNode, shared: Record<
     el.classList.toggle('field-linked', has);
     if (has) { el.dataset.shared = '1'; el.title = `Linked from ${link.where}. Set it there, not here.`; }
     else { delete el.dataset.shared; el.title = `Not shared yet (${link.where}), so this is a local value.`; }
+    if (link.from === 'result') markOutOfDate(el, link.key);
   }
 }
 

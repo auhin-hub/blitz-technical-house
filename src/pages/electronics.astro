@@ -167,7 +167,7 @@ const POWER_OUTPUTS = [{ key: 'total', label: 'Total current = SUM(loads)', unit
   import { batteryCompute, wireDropCompute } from '../lib/calc/extras';
   import { DAQ_PLAN_SEED, DAQ_COLS, channelBusLoad, type DaqChannel } from '../lib/calc/daq-plan';
   import { teamDoc } from '../lib/team-doc';
-  import { publishOutputs, outNum } from '../lib/publish';
+  import { contributeButton, outNum } from '../lib/publish';
   import { numVal } from '../lib/fields';
   import { esc } from '../lib/html';
   import { mountListControls } from '../lib/list-controls';
@@ -273,6 +273,7 @@ const POWER_OUTPUTS = [{ key: 'total', label: 'Total current = SUM(loads)', unit
   const daqDoc = teamDoc<any>({ tool: 'daq', status: daqSave, read: () => ({ channels }) });
   const daqSaveDeb = daqDoc.save;
 
+  let checkPublished = () => {};
   function daqRecompute() {
     let total = 0;
     channels.forEach((c, i) => {
@@ -291,6 +292,7 @@ const POWER_OUTPUTS = [{ key: 'total', label: 'Total current = SUM(loads)', unit
       options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: 'bit/s' } } } } };
     if (daqChart) { daqChart.data = cfg.data; daqChart.options = cfg.options; daqChart.update(); }
     else { const cv = document.getElementById('daq-chart') as HTMLCanvasElement | null; if (cv) daqChart = new Chart(cv, cfg); }
+    checkPublished();
   }
 
   function renderDaq() {
@@ -345,14 +347,14 @@ const POWER_OUTPUTS = [{ key: 'total', label: 'Total current = SUM(loads)', unit
   document.getElementById('daq-reset')!.addEventListener('click', () => { if (!confirm('Replace all channels with the default plan?')) return; channels = DAQ_PLAN_SEED.map((c) => ({ ...c })); renderDaq(); daqRecompute(); daqSaveDeb(); });
   capEl().addEventListener('input', daqRecompute);
 
-  document.getElementById('daq-contribute')!.addEventListener('click', () => {
-    const total = channels.reduce((s, c) => s + channelBusLoad(c), 0);
-    const cap = numVal(capEl());
-    void publishOutputs({
-      tool: 'daq', doc: daqDoc, status: document.getElementById('daq-contribute-status'),
-      outputs: [{ key: 'bus_utilisation', label: 'CAN bus utilisation', value: cap > 0 ? outNum((total / cap) * 100, 2) : null, unit: '%' }],
-    });
-  });
+  checkPublished = contributeButton({
+    tool: 'daq', doc: daqDoc, button: document.getElementById('daq-contribute'), status: document.getElementById('daq-contribute-status'),
+    outputs: () => {
+      const total = channels.reduce((s, c) => s + channelBusLoad(c), 0);
+      const cap = numVal(capEl());
+      return [{ key: 'bus_utilisation', label: 'CAN bus utilisation', value: cap > 0 && channels.length ? outNum((total / cap) * 100, 2) : null, unit: '%' }];
+    },
+  }).check;
 
   mountListControls({
     container: document.getElementById('daq-ctrls')!,

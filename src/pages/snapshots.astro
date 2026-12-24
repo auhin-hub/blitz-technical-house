@@ -9,12 +9,13 @@ import { url } from '../lib/config';
     <p class="annot annot-tick">Cross-cutting · governance</p>
     <h1 style="margin-top:0.4rem;">Snapshots</h1>
     <p style="color:var(--ink-2);margin-top:0.5rem;max-width:74ch;">
-      A snapshot is the whole shared design state at one moment — every
-      <a href={url('vehicle-spec')}>Vehicle Spec</a> row with its frozen flag, plus
-      every contributed tool output. Take one at each <a href={url('gates')}>gate</a>
-      and you have a design baseline you can diff against later; download it and
-      you have the backup the free tier does not give you (the Excel Master stays
-      the authoritative archive).
+      A snapshot is everything the team shares at one moment: every
+      <a href={url('vehicle-spec')}>Vehicle Spec</a> row with its frozen flag, every
+      contributed result, and what has been entered in every tool. Take one at each
+      <a href={url('gates')}>gate</a> and you have a design baseline to compare
+      against later. One is also taken by itself every week, when somebody opens
+      the home page. They live in the same database as the data, so download the
+      JSON now and then: that copy survives even if the database is lost.
     </p>
   </header>
 
@@ -57,11 +58,18 @@ import { url } from '../lib/config';
       </div>
       <p class="mono" id="sn-diff-status" style="margin-top:0.6rem;font-size:var(--fs-200);color:var(--ink-3);"></p>
     </div>
+    <div class="card" style="margin-top:1rem;">
+      <h2 style="font-size:var(--fs-500);">What was entered in the tools</h2>
+      <p style="font-size:var(--fs-300);color:var(--ink-2);margin:0.3rem 0 0.6rem;" id="sn-tools-summary"></p>
+      <ul id="sn-tools" style="list-style:none;margin:0;padding:0;"></ul>
+      <p class="mono" id="sn-tools-status" role="status" style="margin-top:0.6rem;font-size:var(--fs-200);color:var(--ink-3);"></p>
+    </div>
   </section>
 </Base>
 
 <script>
-  import { takeSnapshot, loadSnapshots, loadSnapshot, deleteSnapshot, diffAgainstNow, restoreSnapshot, snapshotCsv, type Snapshot, type DiffRow } from '../lib/snapshots';
+  import { takeSnapshot, loadSnapshots, loadSnapshot, deleteSnapshot, diffAgainstNow, restoreSnapshot, toolsMovedSince, restoreTool, snapshotCsv, type Snapshot, type DiffRow } from '../lib/snapshots';
+  import { toolName } from '../lib/tool-names';
   import { myRole } from '../lib/roles';
   import { downloadText } from '../lib/csv';
   import { esc } from '../lib/html';
@@ -133,7 +141,32 @@ import { url } from '../lib/config';
       }));
   }
 
-  async function openDiff(id: string) {
+  const toolsStatus = document.getElementById('sn-tools-status')!;
+  async function renderTools() {
+    const list = document.getElementById('sn-tools')!, summary = document.getElementById('sn-tools-summary')!;
+    list.innerHTML = '';
+    const { moved, error } = await toolsMovedSince(current!.payload);
+    if (error) { summary.textContent = `Could not compare: ${error}`; return; }
+    if (!moved) { summary.textContent = 'This snapshot was taken before snapshots kept the tools\' inputs, so there is nothing to compare.'; return; }
+    summary.textContent = moved.length
+      ? 'These tools hold something else now. Restoring one puts its inputs back for the whole team; what is there now is saved as a new snapshot first.'
+      : 'Every tool still holds what it held then.';
+    list.innerHTML = moved.map((t) => `<li style="display:flex;gap:0.8rem;align-items:center;justify-content:space-between;border-top:1px solid var(--rule);padding:0.35rem 0;">
+      <span>${esc(t.name)}${t.gone ? ' <span class="badge">deleted since</span>' : ''}</span>
+      <button class="btn btn-ghost" type="button" data-tool="${esc(t.tool)}" style="font-size:var(--fs-200);" aria-label="Restore ${esc(t.name)}">Restore</button></li>`).join('');
+    list.querySelectorAll<HTMLButtonElement>('[data-tool]').forEach((b) => b.addEventListener('click', async () => {
+      const name = toolName(b.dataset.tool!);
+      if (!confirm(`Put ${name} back as it was in "${current!.label}"? This replaces what the team has there now.`)) return;
+      b.disabled = true;
+      say(toolsStatus, `Restoring ${name}…`);
+      const err = await restoreTool(current!, b.dataset.tool!);
+      say(toolsStatus, err ? `${name} was not restored: ${err}` : `${name} restored ✓`, !err);
+      await renderList();
+      await openDiff(current!.id, false);
+    }));
+  }
+
+  async function openDiff(id: string, scroll = true) {
     current = await loadSnapshot(id);
     if (!current) return;
     currentDiff = await diffAgainstNow(current.payload);
@@ -158,8 +191,10 @@ import { url } from '../lib/config';
       <td style="padding:0.35rem 0.6rem;text-align:right;" class="mono">${show(d.now)}</td>
       <td style="padding:0.35rem 0.6rem;">${KIND[d.kind]}</td></tr>`).join('')
       || '<tr><td colspan="5" class="mono" style="padding:0.4rem 0.6rem;color:var(--state-linked);">Identical to the live spec.</td></tr>';
+    await renderTools();
     diffWrap.hidden = false;
-    diffStatus.textContent = '';
+    if (scroll) { diffStatus.textContent = ''; toolsStatus.textContent = ''; }
+    if (!scroll) return;
     diffWrap.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   }
 
@@ -183,7 +218,7 @@ import { url } from '../lib/config';
     } else {
       say(diffStatus, `${res.applied} value${res.applied === 1 ? '' : 's'} restored ✓`);
     }
-    await openDiff(current.id);
+    await openDiff(current.id, false);
   });
 
   (document.getElementById('sn-form') as HTMLFormElement).addEventListener('submit', async (e) => {
@@ -207,6 +242,6 @@ import { url } from '../lib/config';
     lead = (await myRole()).role === 'lead';
     await renderList();
     // Someone else taking a baseline should appear here without a reload.
-    subscribeLive({ name: 'snapshots', tables: ['vehicle_spec'], onChange: () => { if (current) openDiff(current.id); } });
+    subscribeLive({ name: 'snapshots', tables: ['vehicle_spec'], onChange: () => { if (current) openDiff(current.id, false); } });
   })();
 </script>
