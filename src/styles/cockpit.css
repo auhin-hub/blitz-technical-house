@@ -70,6 +70,9 @@
 .ct-table thead tr { border-bottom: 1px solid var(--rule-strong); }
 .ct-num { text-align: right; font-family: var(--font-mono); }
 .ct-unit { font-family: var(--font-mono); color: var(--ink-3); }
+/* A note under an input's name. Zero width + full min-width: it fills its cell and wraps
+   there, instead of stretching the table and pushing the input off a phone's screen. */
+.ct-hint { display: block; width: 0; min-width: 100%; font-size: var(--fs-200); color: var(--ink-3); }
 .ct-input { width: var(--ct-input-w); text-align: right; font-family: var(--font-mono); }
 
 /* Reference "typical" annotation — muted, mono; source in the title tooltip. */

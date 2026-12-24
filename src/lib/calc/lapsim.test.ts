@@ -24,3 +24,20 @@ it('downforce raises corner speed', () => {
 it('corner speed with no aero = sqrt(mu*g*R)', () => {
   expect(cornerSpeed({ ...base, clA: 0 }, 20)).toBeCloseTo(Math.sqrt(1.5 * 9.81 * 20), 3);
 });
+
+it('average engine power on a steady circle is drag × speed', () => {
+  const v = cornerSpeed(base, 15), r = simulateLap(base, [{ kind: 'corner', length: 94, radius: 15 }]);
+  expect(r.avgPower).toBeCloseTo(0.5 * base.rho * v ** 3 * base.cdA, 3);
+});
+
+it('over a lap the engine delivers what drag and braking take out', () => {
+  // Energy check on the real profile: work done = drag loss + kinetic energy thrown away under braking.
+  const r = simulateLap(base, SEED_TRACK), ds = 2;
+  let drag = 0, braked = 0;
+  r.v.forEach((v, i) => {
+    const n = r.v[(i + 1) % r.v.length], d = 0.5 * base.rho * ((v + n) / 2) ** 2 * base.cdA * ds, dE = base.mass * (n * n - v * v) / 2;
+    drag += d; if (dE + d < 0) braked -= dE + d;
+  });
+  expect(r.avgPower * r.lapTime / (drag + braked)).toBeCloseTo(1, 1);
+  expect(r.avgPower).toBeGreaterThan(0.1 * base.power); expect(r.avgPower).toBeLessThan(base.power);
+});

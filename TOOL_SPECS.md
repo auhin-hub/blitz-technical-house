@@ -302,38 +302,52 @@ brake-torque target; achieved brake bias; spring rate F/R.
 
 ---
 
-## Cooling Dyno Analyzer  (BRIEF §E2 — native, ported from `reference/Cooling Cacl.html`)
-Two Powertrain rail tools (no iframe; `public/tools/cooling.html` deleted):
-- **Cooling — dyno & pump data** (`#cooling-data`, tool_state `cool_data`, team-shared, last save wins):
-  dyno table (rpm, kW, N·m optional), CSV paste (`parseDynoCsv` = original `parseCsv` rules), KTM 390 RC sample
-  (13 pts), pump curve table (KTM 390 default, reset / sort / clear), power-torque and pump charts.
-- **Cooling — radiator analysis** (`#cooling`, tool `pt_cooling`): all scalar inputs (radiator geometry, fin wave
-  pitch + literature correction, max safe T / ambient / ram β, sprockets / tyre / primary / 6 gear ratios, fan CFM +
-  trigger, η and heat-to-coolant %), live results (T_out, margin, Q rejected, Q peak, UA, ε, NTU, h_air, Re,
-  regime, pump flow, fan state), 4 charts (T_out vs rpm, vs speed, Q_rad vs speed, all gears), gear table and the
-  3-scenario EDR table. It recalculates live (the original had a Run button); nothing else about the maths changed.
-- **Physics** (`src/lib/calc/cooling.ts`): exact port of lerp, getPumpFlow, getGearRatios, calcSpeed, getGearSpeeds,
-  calcRad (NTU-ε, cross-flow unmixed; rho_c 961.5, Cp_c 4212, h_c 3500, kf 205, tf 8e-5; Ismael et al. 2016 factor
-  (P/2.5)^-0.63), solveSSTemp/bisect (tol 0.5 W, 80 iterations, fan OFF solve then ON if T_in > trigger) and the
-  runAnalysis number-crunching. `cooling.test.ts` evaluates the ORIGINAL source text and asserts identical results
-  for 5 input sets (defaults + sample + KTM pump, hot day + literature correction, bigger core, custom dyno/pump,
-  5 gears + empty pump), plus parseCsv cases and physical constraints (energy balance, ε in (0,1), more air ⇒ cooler).
-- **Quirks kept from the original:** the KPI margin / PASS are against a fixed 110 °C while the scenario table uses
-  the "max safe coolant temp" input; at 0 km/h with the fan off the air flow is zero and the result is NaN (gap in the
-  chart); runAnalysis' `||` fallbacks (blank sprocket → 14/42, tyre → 520, primary → 3.071, limit → 110, trigger → 96).
-  The "Sustained endurance (avg load)" scenario uses a fixed 20 kW heat load, not the dyno data (labelled so on the page).
-  Changing either is a model decision for the Powertrain lead, not a port fix.
-- **Links to the rest of the site** (golden rule): tyre Ø used = 2 × Vehicle Spec `rolling_radius` when set (same
-  quantity: effective rolling diameter, mm), else the tool's own tyre Ø (data-master). Final drive used = Drivetrain &
-  traction's contributed `final_drive` when present (same meaning: overall ratio after the gearbox, rear ÷ front
-  sprocket), else the sprockets (data-output). Engine peak power (`engine_peak_power`) is shown only as a cross-check
-  against the dyno peak — the dyno is measured data and is not overwritten. NOT linked, kept as own inputs: primary
-  reduction and gear ratios (Drivetrain & traction does not contribute them, and its 1st gear / primary are workbook
-  placeholders), ambient T, fan, radiator geometry (no shared equivalent).
-- **ToMaster** (tool_outputs `pt_cooling`): `heat_rejection_kw` (radiator Q at peak rpm, top gear), `radiator_area`
-  (core frontal area W·H as modelled, m² — the original has no "required area" calculation, so none is invented),
-  `coolant_tout_peak`, `coolant_margin` (against 110 °C). Upstream for the temperature results and heat rejection:
-  `rolling_radius`; `final_drive` is a tool output and `upstream` only names Master keys, so it is not listed.
+## Cooling  (BRIEF §E2 — native, started from `reference/Cooling Cacl.html`)
+Two Powertrain rail tools:
+- **Cooling — dyno & pump data** (`#cooling-data`, tool_state `cool_data`): dyno table (rpm, kW, N·m optional), CSV
+  paste (`parseDynoCsv` = original `parseCsv` rules), KTM 390 RC sample (13 points), pump curve (KTM 390 default).
+- **Cooling — radiator analysis** (`#cooling`, tool `pt_cooling`): core geometry, air/fan/limits, engine heat, gearing,
+  fin detail → the hottest coolant temperature for an average endurance lap and for full power held; what the radiator
+  can shed vs car speed; hottest coolant vs rpm per gear; gear table.
+
+**Physics** (`src/lib/calc/cooling.ts`, checked in `cooling.test.ts`). Interpolation, pump, gearing and CSV are still the
+original's code, compared with its source text. The radiator was corrected on 2026-12-25 at the owner's request ("as
+technically accurate as possible"):
+
+| Step | Formula | Source |
+|---|---|---|
+| Heat into the coolant | `Q = P·(1/η − 1)·f`; defaults η 26 %, f 35 % → 1.0 kW per kW | Heywood, *ICE Fundamentals*, Table 12.1: 25–28 % of the fuel to the crank, 17–26 % to the coolant |
+| Air at the core | `V_face = R_v·V_car`; or the fan's flow ÷ core area if that is more | RCVD §15.9 (velocity ratio) |
+| Areas | fins `ng·(W/fp)·2·gap·D`, tubes `nt·2·W·D`, free flow `ng·gap·W·(1 − t_f/fp)` | geometry |
+| Air side | `j = Re^−0.49 (θ/90)^0.27 (Fp/Lp)^−0.14 (Fl/Lp)^−0.29 (Td/Lp)^−0.23 (Ll/Lp)^0.68 (Tp/Lp)^−0.28 (δ/Lp)^−0.05`, `h = j·ρ·V_c·cp/Pr^⅔`, Re on louvre pitch and the narrowest passage | Chang & Wang, IJHMT 40 (1997) 533–544; 100 < Re < 3000, ±15 % on 89 % of the data |
+| Fins | `tanh(mL)/mL`, `m = √(2h/k·t)`, L = half the gap | standard |
+| Coolant side | flat tubes, `Dh = 2ab/(a+b)`; Nu 7.54 below Re 2300, Gnielinski above 4000, blended between; water at 95 °C | Incropera & DeWitt |
+| Radiator | `ε = 1 − exp[(NTU^0.22/C)(exp(−C·NTU^0.78) − 1)]`, cross-flow, both unmixed | Kays & London; Incropera & DeWitt |
+| Hottest coolant | `T_hot = T_air + Q/(ε·C_min)`, radiator in = engine out | heat balance |
+| Average lap | `Q = share of peak power × Q_peak` at the lap's average speed, pump flow at mid rpm | Lap sim: `lap_power_share`, `lap_avg_speed` |
+
+**What was wrong in the original, and is different now**
+1. It judged the radiator **outlet**, the coolest water in the loop, against the limit. The engine outlet is 10–15 °C hotter.
+2. The limit in the headline was a fixed 110 °C; it now is the limit typed on the page.
+3. "Sustained endurance" was a fixed 20 kW. It now comes from the Lap sim (or two boxes); blank shows "—".
+4. Fins were counted across the core's depth instead of along the tubes: 8.7 m² of surface instead of 2.3 m² for the
+   default core. The air channel's hydraulic diameter used the depth too. The two errors partly cancelled at high speed.
+5. No louvre correlation (a constant Nu of 4.44, or a smooth-duct j). The optional Ismael et al. (2016) wave-pitch factor
+   is gone: Chang & Wang already contains the louvre pitch.
+6. The "ram blockage" default of 0.85 is out of reach. A Politecnico di Torino FS car (thesis 38079, 2025) gets 0.46 in CFD
+   at 60 km/h **with** its fan running (0.154 kg/s through 140 × 125 mm). The default is now 0.3, to be measured.
+7. Fan flow was added on top of ram air. They act in series through one core, so the larger one counts.
+8. A fan that cools the water below its own trigger switches off again: the water then sits at the trigger.
+9. Heat rejected vs speed used 20 L/min whatever the pump curve said.
+10. Blank boxes quietly became example values (sprockets, tyre, limit, trigger). They are asked for by name now.
+
+- **Links** (golden rule): tyre Ø = 2 × Vehicle Spec `rolling_radius`, final drive = contributed `final_drive`, lap average =
+  contributed `lap_power_share` + `lap_avg_speed`; each falls back to the tool's own box. `engine_peak_power` is only
+  compared with the dyno peak. Own inputs: gear ratios, primary reduction, everything about the radiator.
+- **ToMaster** (`pt_cooling`): `coolant_margin_endurance`, `coolant_margin` (full power held, top gear), `heat_rejection_kw`
+  (what the core can shed at the limit in that case), `radiator_area` (W·H).
+- **Not modelled:** heat radiated by the block, an oil cooler, the thermostat, and the larger coolant share at part throttle
+  (Heywood §12.3).
 
 ## Declutter (what moved / was removed — owner-approved)
 - **Removed:** Points predictor (`/points`, `calc/points.ts`) and Season Gantt

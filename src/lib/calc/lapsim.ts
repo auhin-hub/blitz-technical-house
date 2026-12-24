@@ -16,7 +16,7 @@ export interface LapParams {
   mass: number; muLat: number; muLong: number; launchG: number; brakeG: number;
   clA: number; cdA: number; rho: number; power: number; // power in W
 }
-export interface LapResult { lapTime: number; distance: number; topSpeed: number; minSpeed: number; avgSpeed: number; v: number[]; }
+export interface LapResult { lapTime: number; distance: number; topSpeed: number; minSpeed: number; avgSpeed: number; avgPower: number; v: number[]; }
 
 const kAero = (p: LapParams, v: number) => { const W = p.mass * G; return W > 0 ? (W + 0.5 * p.rho * v * v * p.clA) / W : NaN; };
 
@@ -43,7 +43,7 @@ export function simulateLap(p: LapParams, segments: Segment[], ds = 2): LapResul
     for (let k = 0; k < n; k++) { corner.push(s.kind === 'corner'); vCap.push(cap); }
   }
   const N = corner.length;
-  if (!N) return { lapTime: NaN, distance: 0, topSpeed: NaN, minSpeed: NaN, avgSpeed: NaN, v: [] };
+  if (!N) return { lapTime: NaN, distance: 0, topSpeed: NaN, minSpeed: NaN, avgSpeed: NaN, avgPower: NaN, v: [] };
 
   const v = vCap.slice();
   const gripCeiling = p.muLong > 0 ? p.muLong : Infinity;   // longitudinal grip cap
@@ -68,12 +68,21 @@ export function simulateLap(p: LapParams, segments: Segment[], ds = 2): LapResul
   }
 
   // Something needed is missing: no lap time, rather than the 0 s an empty sum gives.
-  if (!v.every(Number.isFinite)) return { lapTime: NaN, distance: N * ds, topSpeed: NaN, minSpeed: NaN, avgSpeed: NaN, v: [] };
+  if (!v.every(Number.isFinite)) return { lapTime: NaN, distance: N * ds, topSpeed: NaN, minSpeed: NaN, avgSpeed: NaN, avgPower: NaN, v: [] };
 
-  let t = 0;
-  for (let i = 0; i < N; i++) { const ip = (i + 1) % N; const vavg = (v[i] + v[ip]) / 2; if (vavg > 0.1) t += ds / vavg; }
+  // Engine energy: the force that speeds the car up and beats drag, over each step.
+  // Braking and coasting take nothing from the engine.
+  let t = 0, energy = 0;
+  for (let i = 0; i < N; i++) {
+    const ip = (i + 1) % N, vavg = (v[i] + v[ip]) / 2;
+    if (vavg <= 0.1) continue;
+    const dt = ds / vavg;
+    const force = p.mass * (v[ip] * v[ip] - v[i] * v[i]) / (2 * ds) + 0.5 * p.rho * vavg * vavg * p.cdA;
+    t += dt;
+    energy += Math.min(Math.max(0, force * vavg), p.power) * dt;
+  }
   const distance = N * ds;
-  return { lapTime: t, distance, topSpeed: Math.max(...v) * 3.6, minSpeed: Math.min(...v) * 3.6, avgSpeed: (distance / t) * 3.6, v };
+  return { lapTime: t, distance, topSpeed: Math.max(...v) * 3.6, minSpeed: Math.min(...v) * 3.6, avgSpeed: (distance / t) * 3.6, avgPower: energy / t, v };
 }
 
 /** A simple seed track (a small autocross-like loop). */

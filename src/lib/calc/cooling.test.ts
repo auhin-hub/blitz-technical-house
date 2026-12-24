@@ -1,126 +1,56 @@
 /**
- * Cooling Dyno Analyzer port — equivalence with the ORIGINAL JavaScript.
+ * Cooling. Two kinds of checks:
  *
- * The original (`reference/Cooling Cacl.html`) is read as text, its physics /
- * runAnalysis number-crunching / parseCsv are cut out verbatim and evaluated with a
- * stubbed `document`, and every result is compared with src/lib/calc/cooling.ts for
- * several input sets, including the built-in sample dyno data and the KTM pump table.
- * If the port (or the reference file) drifts, these fail. Plus physical-constraint tests.
+ *  - what is still a port of the original tool (interpolation, pump, gearing, CSV) is compared
+ *    with the ORIGINAL JavaScript, cut out of `reference/Cooling Cacl.html` and executed;
+ *  - the radiator, which was corrected, is compared with values worked out separately from the
+ *    published equations, plus the physical rules any radiator has to obey.
  */
 import { describe, it, expect } from 'vitest';
 import {
-  lerp, getPumpFlow, calcSpeed, getGearSpeeds, calcRad, solveSSTemp, parseDynoCsv, runCooling, resolveInputs,
-  KTM_PUMP, SAMPLE_DYNO, DEFAULT_INPUTS, KTM_GEARS,
-  type CoolingInputs, type DynoRow, type PumpRow, type CoolingP,
+  lerp, getPumpFlow, calcSpeed, getGearSpeeds, parseDynoCsv, runCooling, resolveInputs, coreAreas, airAt, louvreJ, tubeNu,
+  crossFlowEps, radiator, steady, capacity, KTM_PUMP, SAMPLE_DYNO, DEFAULT_INPUTS, KTM_GEARS, type Air, type CoolingInputs,
 } from './cooling';
 
 const REF = import.meta.glob('../../../reference/*.html', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const SRC = Object.entries(REF).find(([k]) => k.includes('Cooling'))?.[1] ?? '';
-
 const between = (from: string, to: string): string => {
   const a = SRC.indexOf(from), b = SRC.indexOf(to, a + from.length);
   if (a < 0 || b < 0) throw new Error(`marker not found in reference html: ${from} … ${to}`);
   return SRC.slice(a, b);
 };
 
-// ---- the original, executed ------------------------------------------------------------
-const PHYSICS = between('function lerp(', '// ── Run analysis');                 // lerp, calcRad, solveSSTemp
-const PUMPFN = between('function getPumpFlow(', '// ── Tabs');                    // getPumpFlow
-const GEARFN = between('function getGearRatios()', 'function updateSpeedPreview'); // getGearRatios, calcSpeed, getGearSpeeds
-const RUN = between('function runAnalysis(){', '// colour helpers for chart');   // inputs → numbers
-const CSVFN = between('function parseCsv(){', 'function loadSample');
+describe('the ported parts == the original JavaScript', () => {
+  const PHYSICS = between('function lerp(', '// ── Run analysis');
+  const PUMPFN = between('function getPumpFlow(', '// ── Tabs');
+  const GEARFN = between('function getGearRatios()', 'function updateSpeedPreview');
+  const CSVFN = between('function parseCsv(){', 'function loadSample');
 
-/** DOM values keyed by element id, as the original page would read them. */
-type Dom = Record<string, string | boolean>;
-const stubDocument = (dom: Dom) => ({
-  getElementById: (id: string) => {
-    if (!(id in dom)) throw new Error('original read an unexpected element: ' + id);
-    const v = dom[id];
-    return typeof v === 'boolean' ? { checked: v, value: '' } : { value: v, checked: false };
-  },
-});
-
-function runOriginal(dom: Dom, dynoData: DynoRow[], pumpData: PumpRow[]) {
-  // The body of runAnalysis up to (not including) the chart colours — verbatim — then return the numbers.
-  const body = RUN.replace('function runAnalysis(){', '');
-  const fn = new Function('document', 'alert', 'dynoData', 'pumpData',
-    PUMPFN + PHYSICS + GEARFN + body + `
-    return { P, eta, fc, gears, rpms, powers, rpmRange, Qeng, Ppeak, peakRPM, Qpeak, Qavg, ssByGear, ToutByGear, TcinByGear,
-      ssSolve, ToutSS, TcinSS, QradSS, speedsAtPeak, peakSpeedTopGear, radAtPeak, rad, vRange, ToutV, QradV, margin, midRPM, midSpeed, scens };`);
-  return fn(stubDocument(dom), () => { throw new Error('alert'); }, dynoData, pumpData);
-}
-
-/** The same input set expressed for the original's DOM and for the port. */
-const toDom = (i: CoolingInputs): Dom => ({
-  'p-W': String(i.coreW), 'p-H': String(i.coreH), 'p-D': String(i.coreD), 'p-tp': String(i.tubePitch), 'p-th': String(i.tubeHeight),
-  'p-nt': String(i.nTubes), 'p-ng': String(i.finGaps), 'p-fp': String(i.finPitch), 'p-wavep': String(i.wavePitch), 'p-litcorr': !!i.litCorr,
-  'p-Tcin': String(i.maxSafeT), 'p-Tamb': String(i.tAmb), 'p-beta': String(i.beta),
-  'p-sprF': String(i.sprF), 'p-sprR': String(i.sprR), 'p-tyreDia': String(i.tyreDia), 'p-primRed': String(i.primRed),
-  'gr-1': String(i.g1), 'gr-2': String(i.g2), 'gr-3': String(i.g3), 'gr-4': String(i.g4), 'gr-5': String(i.g5), 'gr-6': String(i.g6),
-  'p-fan': String(i.fanCfm), 'p-ftrig': String(i.fanTrig), 'p-eta': String(i.eta), 'p-fc': String(i.fc),
-});
-
-const INPUT_SETS: { name: string; inp: CoolingInputs; dyno: DynoRow[]; pump: PumpRow[] }[] = [
-  { name: 'defaults + sample dyno + KTM pump', inp: DEFAULT_INPUTS, dyno: SAMPLE_DYNO, pump: KTM_PUMP },
-  { name: 'hot day, literature correction, wave pitch 3.2', inp: { ...DEFAULT_INPUTS, tAmb: 45, litCorr: 1, wavePitch: 3.2 }, dyno: SAMPLE_DYNO, pump: KTM_PUMP },
-  { name: 'bigger core, fewer fan CFM, lower trigger', inp: { ...DEFAULT_INPUTS, coreW: 320, coreH: 200, nTubes: 25, fanCfm: 90, fanTrig: 88, maxSafeT: 105 }, dyno: SAMPLE_DYNO, pump: KTM_PUMP },
-  { name: 'short custom dyno + custom pump', inp: { ...DEFAULT_INPUTS, eta: 28, fc: 45, sprR: 45, tyreDia: 480 },
-    dyno: [{ rpm: 4000, power: 10.5, torque: null }, { rpm: 6500, power: 19, torque: 28 }, { rpm: 9000, power: 30, torque: 31 }],
-    pump: [{ rpm: 2000, lpm: 9 }, { rpm: 6000, lpm: 24 }, { rpm: 10000, lpm: 37 }] },
-  { name: 'five gears (one blank), empty pump table → 20 L/min fallback', inp: { ...DEFAULT_INPUTS, g6: 0, primRed: 2.9 }, dyno: SAMPLE_DYNO, pump: [] },
-];
-
-it('found the original source (guards the glob and the markers)', () => {
-  expect(SRC.length).toBeGreaterThan(50_000);
-  expect(PHYSICS).toContain('function calcRad');
-  expect(PHYSICS).toContain('function solveSSTemp');
-  expect(RUN).toContain('const scens = scenDefs.map');
-});
-
-describe('port == original JavaScript', () => {
-  it('lerp, getPumpFlow', () => {
+  it('interpolation and pump flow', () => {
     const o = new Function('pumpData', PUMPFN + PHYSICS + 'return { lerp, getPumpFlow };')(KTM_PUMP);
+    const xs = KTM_PUMP.map((d) => d.rpm), ys = KTM_PUMP.map((d) => d.lpm);
     for (const x of [0, 500, 1000, 1500, 4321, 9999.5, 11500, 20000]) {
-      expect(lerp(x, KTM_PUMP.map((d) => d.rpm), KTM_PUMP.map((d) => d.lpm))).toBe(o.lerp(x, KTM_PUMP.map((d) => d.rpm), KTM_PUMP.map((d) => d.lpm)));
+      expect(lerp(x, xs, ys)).toBe(o.lerp(x, xs, ys));
       expect(getPumpFlow(KTM_PUMP, x)).toBe(o.getPumpFlow(x));
     }
-    const empty = new Function('pumpData', PUMPFN + PHYSICS + 'return getPumpFlow(5000);')([]);
-    expect(getPumpFlow([], 5000)).toBe(empty);
-    expect(empty).toBe(20);
+    expect(getPumpFlow([], 5000)).toBeNaN();               // the original quietly assumed 20 L/min
   });
 
-  it('calcSpeed, getGearSpeeds (DOM-read in the original)', () => {
-    const dom: Dom = toDom(DEFAULT_INPUTS);
-    const o = new Function('document', 'dynoData', GEARFN + 'return { calcSpeed, getGearSpeeds, getGearRatios };')(stubDocument(dom), []);
+  it('road speed per gear', () => {
+    const i = DEFAULT_INPUTS;
+    const dom: Record<string, number> = {
+      'p-sprF': i.sprF, 'p-sprR': i.sprR, 'p-tyreDia': i.tyreDia, 'p-primRed': i.primRed,
+      'gr-1': i.g1, 'gr-2': i.g2, 'gr-3': i.g3, 'gr-4': i.g4, 'gr-5': i.g5, 'gr-6': i.g6,
+    };
+    const o = new Function('document', 'dynoData', GEARFN + 'return { calcSpeed, getGearSpeeds };')({ getElementById: (id: string) => ({ value: String(dom[id]) }) }, []);
     for (const [rpm, gr] of [[3000, 2.846], [9500, 1.55], [11500, 0.96], [0, 1]] as const)
       expect(calcSpeed(rpm, gr, 3.071, 14, 42, 520)).toBe(o.calcSpeed(rpm, gr, 3.071, 14, 42, 520));
     const d = resolveInputs(DEFAULT_INPUTS).drive;
     for (const rpm of [2000, 9500, 11500]) expect(getGearSpeeds(rpm, d)).toEqual(o.getGearSpeeds(rpm));
-    expect(d.gears).toEqual(o.getGearRatios());
     expect(d.gears).toEqual(KTM_GEARS);
   });
 
-  it('calcRad over a grid of speeds, fan, temperatures and flows', () => {
-    const o = new Function('pumpData', PHYSICS + 'return { calcRad };')(KTM_PUMP);
-    const base: CoolingP = resolveInputs(DEFAULT_INPUTS).P;
-    for (const vspd of [0, 15, 40, 80, 120]) for (const fan of [0, 150]) for (const Tcin of [70, 96, 110, 130]) for (const flow of [undefined, 12, 38]) {
-      const P = { ...base, vspd, fan };
-      expect(calcRad(P, Tcin, flow)).toEqual(o.calcRad(P, Tcin, flow));
-    }
-    const lit = { ...base, vspd: 30, litCorr: true, wavePitch: 3.5 };
-    expect(calcRad(lit)).toEqual(o.calcRad(lit));
-  });
-
-  it('solveSSTemp (bisection + fan logic) at many operating points', () => {
-    const o = new Function('pumpData', PUMPFN + PHYSICS + 'return { solveSSTemp };')(KTM_PUMP);
-    const base = resolveInputs(DEFAULT_INPUTS).P;
-    for (const vspd of [5, 25, 60, 110]) for (const Q of [3000, 12000, 20000, 26000, 60000]) for (const rpm of [3000, 9500, 11500, undefined]) {
-      const P = { ...base, vspd };
-      expect(solveSSTemp(P, Q, rpm, KTM_PUMP)).toEqual(o.solveSSTemp(P, Q, rpm));
-    }
-  });
-
-  it('parseCsv acceptance rules', () => {
+  it('CSV rows', () => {
     const run = (text: string) => new Function('document', 'alert', 'switchTab', 'renderTable',
       'let dynoData=[];' + CSVFN + 'parseCsv(); return dynoData;')(
       { getElementById: () => ({ value: text }) }, () => { throw new Error('alert'); }, () => {}, () => {});
@@ -132,113 +62,139 @@ describe('port == original JavaScript', () => {
     ];
     for (const c of cases) expect(parseDynoCsv(c)).toEqual(run(c));
     expect(parseDynoCsv('nothing,useful')).toBeNull();
-    expect(() => run('nothing,useful')).toThrow('alert');
-  });
-
-  for (const set of INPUT_SETS) {
-    it(`runAnalysis numbers — ${set.name}`, () => {
-      const o = runOriginal(toDom(set.inp), set.dyno, set.pump);
-      const run = runCooling(set.inp, set.dyno, set.pump);
-      expect(run.error).toBeUndefined();
-      const r = run.result!;
-      expect(r.resolved.P).toEqual(o.P);
-      expect(r.resolved.eta).toBe(o.eta); expect(r.resolved.fc).toBe(o.fc);
-      expect(r.resolved.drive.gears).toEqual(o.gears);
-      expect(r.rpmRange).toEqual(o.rpmRange);
-      expect(r.Qeng).toEqual(o.Qeng);
-      expect(r.Ppeak).toBe(o.Ppeak); expect(r.peakRPM).toBe(o.peakRPM);
-      expect(r.Qpeak).toBe(o.Qpeak); expect(r.Qavg).toBe(o.Qavg);
-      expect(r.ssByGear).toEqual(o.ssByGear);
-      expect(r.ToutByGear).toEqual(o.ToutByGear); expect(r.TcinByGear).toEqual(o.TcinByGear);
-      expect(r.ToutSS).toEqual(o.ToutSS); expect(r.TcinSS).toEqual(o.TcinSS); expect(r.QradSS).toEqual(o.QradSS);
-      expect(r.speedsAtPeak).toEqual(o.speedsAtPeak); expect(r.peakSpeedTopGear).toBe(o.peakSpeedTopGear);
-      expect(r.radAtPeak).toEqual(o.radAtPeak);
-      expect(r.vRange).toEqual(o.vRange); expect(r.ToutV).toEqual(o.ToutV); expect(r.QradV).toEqual(o.QradV);
-      expect(r.margin.toFixed(1)).toBe(o.margin);
-      expect(r.midRPM).toBe(o.midRPM); expect(r.midSpeed).toBe(o.midSpeed);
-      expect(r.scens.map(({ n, Q, rpm, vspd, ss, maxSafeT }) => ({ n, Q, rpm, vspd, ss, maxSafeT })))
-        .toEqual(o.scens.map(({ n, Q, rpm, vspd, ss, maxSafeT }: any) => ({ n, Q, rpm, vspd, ss, maxSafeT })));
-    });
-  }
-
-  it('with the site links applied the port equals the original fed the equivalent DOM values', () => {
-    // tyre Ø = 2 × rolling radius; final drive ratio fd ≡ rear sprocket fd over front sprocket 1.
-    const links = { rollingRadius: 255, finalDrive: 3.4 };
-    const r = runCooling(DEFAULT_INPUTS, SAMPLE_DYNO, KTM_PUMP, links).result!;
-    const o = runOriginal({ ...toDom(DEFAULT_INPUTS), 'p-tyreDia': '510', 'p-sprF': '1', 'p-sprR': '3.4' }, SAMPLE_DYNO, KTM_PUMP);
-    expect(r.ToutByGear).toEqual(o.ToutByGear);
-    expect(r.speedsAtPeak).toEqual(o.speedsAtPeak);
-    expect(r.resolved.tyreSource).toBe('Vehicle Spec rolling radius');
-    expect(r.resolved.finalDriveSource).toBe('Drivetrain & traction');
-    expect(r.resolved.finalDriveRatio).toBeCloseTo(3.4, 12);
-    // unset links → the tool's own inputs
-    const own = runCooling(DEFAULT_INPUTS, SAMPLE_DYNO, KTM_PUMP, { rollingRadius: NaN, finalDrive: undefined }).result!;
-    expect(own.resolved.tyreSource).toBe('own input');
-    expect(own.resolved.finalDriveSource).toBe('sprockets');
-    expect(own.resolved.finalDriveRatio).toBeCloseTo(3, 12);
   });
 });
 
-describe('physical constraints', () => {
-  const r0 = runCooling(DEFAULT_INPUTS, SAMPLE_DYNO, KTM_PUMP).result!;
-  const P = resolveInputs(DEFAULT_INPUTS).P;
+const core = resolveInputs(DEFAULT_INPUTS).core;
+const air: Air = { tAmb: 40, ratio: 0.3, fanCfm: 150, fanTrig: 96 };
 
-  it('heat to coolant is P·(1/η−1)·f at the peak (hand-computed)', () => {
-    // 32 kW peak, η = 0.30, f = 0.50 → 32000·(1/0.3 − 1)·0.5 = 37 333.3 W
-    expect(r0.Ppeak).toBe(32000);
-    expect(r0.Qpeak).toBeCloseTo(32000 * (1 / 0.3 - 1) * 0.5, 6);
-    expect(r0.peakRPM).toBe(9500);
+describe('the radiator, against hand-worked values', () => {
+  it('areas: fins are spaced along the tubes', () => {
+    // 20 rows × 280/1.2 fins × 2 sides × 7 mm × 30 mm; 19 tubes × 2 × 280 × 30 mm; gaps minus the fins' own thickness
+    const a = coreAreas(core);
+    expect(a.face).toBeCloseTo(0.042, 9);
+    expect(a.fin).toBeCloseTo(1.96, 9);
+    expect(a.tube).toBeCloseTo(0.3192, 9);
+    expect(a.free).toBeCloseTo(20 * 0.007 * 0.28 * (1 - 0.08 / 1.2), 9);
+    // Real louvred cores have 1000–2000 m² of surface per m³. (The original tool had 6900.)
+    const perVolume = a.air / (0.28 * 0.15 * 0.03);
+    expect(perVolume).toBeGreaterThan(1000); expect(perVolume).toBeLessThan(2000);
   });
-  it('road speed at 9500 rpm in 1st gear (hand-computed)', () => {
-    // 9500 / (2.846 · 3.071 · 3) · π·0.52 · 60/1000 = 35.5 km/h
-    const v = calcSpeed(9500, 2.846, 3.071, 14, 42, 520);
-    expect(v).toBeCloseTo(9500 / (2.846 * 3.071 * 3) * Math.PI * 0.52 * 60 / 1000, 9);
-    expect(v).toBeGreaterThan(30); expect(v).toBeLessThan(45);
+  it('air at 40 °C', () => {
+    expect(airAt(40).rho).toBeCloseTo(1.127, 3);
+    expect(airAt(40).mu / airAt(40).rho).toBeCloseTo(1.692e-5, 8);
   });
-  it('the converged solve balances heat: Q_rad = Q_engine within the 0.5 W tolerance', () => {
-    for (const g of r0.ssByGear) g.forEach((s, i) => { if (s.converged) expect(Math.abs(s.Q_rad - r0.Qeng[i])).toBeLessThan(0.5); });
-    expect(r0.radAtPeak.converged).toBe(true);
-    expect(Math.abs(r0.radAtPeak.Q_rad - r0.Qpeak)).toBeLessThan(0.5);
+  it('Chang & Wang j-factor, tube-side Nusselt number, cross-flow effectiveness', () => {
+    expect(louvreJ(500, core)).toBeCloseTo(0.019774, 6);
+    expect(tubeNu(1000)).toBe(7.54);
+    expect(tubeNu(10000)).toBeCloseTo(46.668, 2);
+    expect(tubeNu(3150)).toBeCloseTo((7.54 + tubeNu(4000)) / 2, 9);
+    expect(crossFlowEps(1, 0)).toBeCloseTo(1 - Math.exp(-1), 12);
+    expect(crossFlowEps(1, 1)).toBeCloseTo(1 - Math.exp(Math.exp(-1) - 1), 12);
   });
-  it('outlet is below inlet, effectiveness is in (0,1), temperatures sit above ambient', () => {
-    for (const g of r0.ssByGear) for (const s of g) {
-      expect(s.Tout).toBeLessThan(s.Tcin);
-      expect(s.eps).toBeGreaterThan(0); expect(s.eps).toBeLessThan(1);
-      expect(s.Tout).toBeGreaterThan(P.Tamb);
+  it('one whole operating point: 8 m/s of 40 °C air, 37 L/min of coolant', () => {
+    const r = radiator(core, 40, 8, 37);
+    expect(r.Re).toBeCloseTo(651.2, 1);
+    expect(r.ha).toBeCloseTo(228.4, 1);
+    expect(r.finEff).toBeCloseTo(0.8999, 4);
+    expect(r.hc).toBeCloseTo(23394, 0);
+    expect(r.UA).toBeCloseTo(446.52, 2);
+    expect(r.eps).toBeCloseTo(0.65878, 5);
+    expect(r.perDeg).toBeCloseTo(251.256, 3);
+  });
+  it('the example heat split lies inside Heywood, Table 12.1', () => {
+    const { eta, fc } = DEFAULT_INPUTS;
+    expect(eta).toBeGreaterThanOrEqual(25); expect(eta).toBeLessThanOrEqual(28);
+    const coolantShareOfFuel = (100 - eta) * fc / 100;
+    expect(coolantShareOfFuel).toBeGreaterThanOrEqual(17); expect(coolantShareOfFuel).toBeLessThanOrEqual(26);
+    expect(resolveInputs(DEFAULT_INPUTS).heatRatio).toBeCloseTo((1 / 0.26 - 1) * 0.35, 12);
+  });
+});
+
+describe('where the coolant settles', () => {
+  it('heat out = heat in, and the return is cooler by Q / (m·cp)', () => {
+    const s = steady(core, air, 11000, 90, 30);
+    expect(s.perDeg * (s.Thot - 40)).toBeCloseTo(11000, 6);
+    expect(s.Thot - s.Tout).toBeCloseTo(11000 / (961.5 * 30 / 60000 * 4212), 9);
+  });
+  it('fan: off while cool, on and off at its trigger, always on when that is not enough', () => {
+    const cool = steady(core, air, 5000, 80, 30), mid = steady(core, { ...air, fanCfm: 600 }, 9000, 15, 30), hot = steady(core, air, 20000, 10, 30);
+    expect(cool.fan).toBe('off'); expect(cool.Thot).toBeLessThan(96);
+    expect(mid.fan).toBe('cycling'); expect(mid.Thot).toBe(96);
+    expect(hot.fan).toBe('on'); expect(hot.Thot).toBeGreaterThan(96);
+  });
+  it('fan and ram air do not add up: past the fan\'s own airflow it changes nothing', () => {
+    const noFan = { ...air, fanCfm: 0 };                         // 150 CFM = 1.69 m/s at this core = 20 km/h
+    expect(steady(core, air, 20000, 60, 30).Thot).toBeCloseTo(steady(core, noFan, 20000, 60, 30).Thot, 9);
+    expect(steady(core, air, 9000, 10, 30).Thot).toBeLessThan(steady(core, noFan, 9000, 10, 30).Thot);
+  });
+  it('no air at all: no answer to give, not a number', () => {
+    expect(steady(core, { ...air, fanCfm: 0 }, 5000, 0, 30).Thot).toBe(Infinity);
+    expect(capacity(core, { ...air, fanCfm: 0 }, 110, 0, 30)).toBe(0);
+  });
+  it('capacity is the heat that puts the coolant exactly at the limit', () => {
+    const q = capacity(core, air, 110, 70, 30);
+    expect(steady(core, air, q, 70, 30).Thot).toBeCloseTo(110, 9);
+  });
+  it('more air, more coolant flow, a deeper or bigger core and a cooler day all help', () => {
+    const cap = (o: { c?: object; t?: number; v?: number; f?: number }) => capacity({ ...core, ...o.c }, { ...air, tAmb: o.t ?? 40 }, 110, o.v ?? 60, o.f ?? 30);
+    const base = cap({});
+    for (const better of [{ v: 80 }, { f: 36 }, { c: { D: 40 } }, { c: { W: 340 } }, { c: { H: 190, nt: 24, ng: 25 } }, { t: 30 }]) expect(cap(better)).toBeGreaterThan(base);
+  });
+});
+
+describe('the analysis', () => {
+  const run = (i: Partial<CoolingInputs> = {}, links = {}) => runCooling({ ...DEFAULT_INPUTS, ...i }, SAMPLE_DYNO, KTM_PUMP, links);
+  const ok = (i: Partial<CoolingInputs> = {}, links = {}) => { const r = run(i, links); expect(r.error).toBeUndefined(); return r.result!; };
+
+  it('heat at full power: 32 kW × (1/0.26 − 1) × 0.35 = 31.9 kW', () => {
+    const r = ok();
+    expect(r.Ppeak).toBe(32000); expect(r.peakRPM).toBe(9500);
+    expect(r.Qpeak).toBeCloseTo(31876.92, 2);
+    expect(r.top.speed).toBeCloseTo(9500 / (0.96 * 3.071 * 3) * Math.PI * 0.52 * 60 / 1000, 9);
+  });
+  it('the margin is taken from the hottest coolant and the chosen limit', () => {
+    const r = ok({ maxSafeT: 104 });
+    expect(r.marginPeak).toBeCloseTo(104 - r.top.at.Thot, 12);
+    expect(r.top.at.Thot).toBeGreaterThan(r.top.at.Tout + 5);
+  });
+  it('an average lap: a share of peak power at the lap\'s average speed', () => {
+    const r = ok({ endShare: 35, endSpeed: 55 });
+    expect(r.Qend).toBeCloseTo(0.35 * r.Qpeak, 6);
+    expect(r.endurance!.faceV).toBeCloseTo(55 / 3.6 * 0.3, 9);
+    expect(r.marginEnd).toBeCloseTo(110 - r.endurance!.Thot, 12);
+    expect(r.endurance!.Thot).toBeLessThan(r.top.at.Thot);
+  });
+  it('until the lap is known there is no endurance answer', () => {
+    for (const i of [{}, { endShare: 35 }, { endSpeed: 55 }, { endShare: 0, endSpeed: 55 }]) {
+      const r = ok(i);
+      expect(r.endurance).toBeNull(); expect(r.marginEnd).toBeNaN();
     }
   });
-  it('more ram air (higher gear → faster) never raises the outlet temperature at a given rpm, fan state held equal', () => {
-    // The on/off fan thermostat is discontinuous (low gear → fan on → can be cooler than the next gear with the
-    // fan off), so compare only neighbouring gears that share a fan state.
-    let compared = 0;
-    for (let i = 0; i < r0.rpmRange.length; i++)
-      for (let g = 1; g < r0.ssByGear.length; g++) {
-        const a = r0.ssByGear[g - 1][i], b = r0.ssByGear[g][i];
-        if (a.fanActivated !== b.fanActivated || !Number.isFinite(a.Tout) || !Number.isFinite(b.Tout)) continue;
-        expect(b.Tout).toBeLessThanOrEqual(a.Tout + 1e-9); compared++;
-      }
-    expect(compared).toBeGreaterThan(50);
+  it('a blank box is asked for by name, never replaced by an example value', () => {
+    expect(run({ coreW: NaN, finPitch: NaN }).error).toBe('Fill in: core width, fin pitch.');
+    expect(run({ sprF: NaN }).error).toMatch(/final drive/);
+    expect(run({ eta: NaN }).error).toMatch(/engine efficiency/);
+    expect(run({ tAmb: NaN }).error).toMatch(/outside temperature/);
+    expect(run({ fanCfm: 0 }).error).toBeUndefined();                              // no fan is an answer
   });
-  it('a hotter day raises the outlet temperature; more airspeed lowers it (fan off)', () => {
-    const hot = runCooling({ ...DEFAULT_INPUTS, tAmb: 50 }, SAMPLE_DYNO, KTM_PUMP).result!;
-    expect(hot.radAtPeak.Tout).toBeGreaterThan(r0.radAtPeak.Tout);
-    // Fan-off, constant heat: faster car → more ram air → lower T_out. (The fan-off state at 0 km/h has zero air flow,
-    // so the model is undefined there: NaN, exactly as in the original — skipped.)
-    const cool = [10, 20, 40, 80, 120].map((v) => solveSSTemp({ ...P, vspd: v, fanTrig: 999 }, 8000, 7000, KTM_PUMP).Tout);
-    for (let i = 1; i < cool.length; i++) expect(cool[i]).toBeLessThan(cool[i - 1]);
-    expect(Number.isNaN(r0.ToutV[0])).toBe(true);   // documents the 0 km/h quirk
-  });
-  it('heat capacity rates: with a bigger heat load the steady-state temperature is higher', () => {
-    const a = solveSSTemp({ ...P, vspd: 40 }, 10000, 8000, KTM_PUMP), b = solveSSTemp({ ...P, vspd: 40 }, 25000, 8000, KTM_PUMP);
-    expect(b.Tcin).toBeGreaterThan(a.Tcin);
-  });
-  it('the fan switches on only when the fan-off inlet temperature exceeds the trigger', () => {
-    const cool = solveSSTemp({ ...P, vspd: 100 }, 3000, 5000, KTM_PUMP);
-    const hot = solveSSTemp({ ...P, vspd: 3 }, 30000, 9500, KTM_PUMP);
-    expect(cool.fanActivated).toBe(false); expect(hot.fanActivated).toBe(true);
-  });
-  it('does not run on fewer than 2 dyno points or without a gear ratio', () => {
+  it('impossible cores are refused in words', () => {
+    expect(run({ tubePitch: 1 }).error).toMatch(/tube pitch/);
+    expect(run({ tubeWall: 0.5 }).error).toMatch(/two tube walls/);
+    expect(run({ tAmb: 120 }).error).toMatch(/above the outside/);
+    expect(run({ g1: 0, g2: 0, g3: 0, g4: 0, g5: 0, g6: NaN }).error).toMatch(/gear/);
     expect(runCooling(DEFAULT_INPUTS, [SAMPLE_DYNO[0]], KTM_PUMP).error).toMatch(/2 dyno/);
-    expect(runCooling({ ...DEFAULT_INPUTS, g1: 0, g2: 0, g3: 0, g4: 0, g5: 0, g6: 0 }, SAMPLE_DYNO, KTM_PUMP).error).toMatch(/gear/);
+    expect(runCooling(DEFAULT_INPUTS, SAMPLE_DYNO, []).error).toMatch(/pump curve/);
+  });
+  it('a higher gear is faster, so never hotter at the same rpm', () => {
+    const r = ok();
+    for (let g = 1; g < r.ThotByGear.length; g++) r.ThotByGear[g].forEach((T, i) => expect(T).toBeLessThanOrEqual(r.ThotByGear[g - 1][i] + 1e-9));
+  });
+  it('uses the shared rolling radius and final drive when they are set', () => {
+    const r = ok({}, { rollingRadius: 255, finalDrive: 3.4 });
+    expect(r.top.speed).toBeCloseTo(calcSpeed(9500, 0.96, 3.071, 1, 3.4, 510), 9);
+    expect(r.resolved.tyreSource).toBe('Vehicle Spec rolling radius'); expect(r.resolved.finalDriveSource).toBe('Drivetrain & traction');
+    const own = ok({}, { rollingRadius: NaN });
+    expect(own.resolved.tyreSource).toBe('own input'); expect(own.resolved.finalDriveRatio).toBeCloseTo(3, 12);
   });
 });

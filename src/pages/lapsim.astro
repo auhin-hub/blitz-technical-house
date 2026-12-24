@@ -77,6 +77,7 @@ const PARAMS = [
         <div class="ct-stat"><span class="annot">Top speed</span><div class="val"><span id="ls-top">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> km/h</span></div></div>
         <div class="ct-stat"><span class="annot">Min speed</span><div class="val"><span id="ls-min">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> km/h</span></div></div>
         <div class="ct-stat"><span class="annot">Avg speed</span><div class="val"><span id="ls-avg">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> km/h</span></div></div>
+        <div class="ct-stat"><span class="annot">Avg engine power</span><div class="val"><span id="ls-share">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> % of peak</span></div></div>
         <div class="ct-stat"><span class="annot">Lap distance</span><div class="val"><span id="ls-dist">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> m</span></div></div>
       </div>
       <div style="display:flex;gap:0.6rem;align-items:center;margin-top:0.7rem;font-size:var(--fs-300);">
@@ -166,13 +167,13 @@ const PARAMS = [
       b.addEventListener('click', () => { track.splice(+b.dataset.del!, 1); if (!track.length) track = [{ kind: 'straight', length: 50, radius: 0 }]; renderTrack(); recompute(); persist(); }));
   }
 
-  let lastLap = NaN;
+  let lastLap = NaN, avgSpeed = NaN, powerShare = NaN;
   let checkPublished = () => {};
   function recompute() {
     const r = simulateLap(params(), track);
-    lastLap = r.lapTime;
+    lastLap = r.lapTime; avgSpeed = r.avgSpeed; powerShare = r.avgPower / params().power * 100;
     const put = (id: string, v: number, d = 1) => { const el = document.getElementById(id)!; el.textContent = Number.isFinite(v) ? v.toFixed(d) : '—'; };
-    put('ls-lap', r.lapTime, 2); put('ls-top', r.topSpeed, 0); put('ls-min', r.minSpeed, 0); put('ls-avg', r.avgSpeed, 0); put('ls-dist', r.distance, 0);
+    put('ls-lap', r.lapTime, 2); put('ls-top', r.topSpeed, 0); put('ls-min', r.minSpeed, 0); put('ls-avg', r.avgSpeed, 0); put('ls-dist', r.distance, 0); put('ls-share', powerShare, 0);
     const end = r.lapTime * numVal(lapsEl);
     document.getElementById('ls-endurance')!.textContent = Number.isFinite(end) && end > 0 ? `${Math.floor(end / 60)}m ${(end % 60).toFixed(0)}s endurance` : '—';
     // speed profile
@@ -226,6 +227,8 @@ const PARAMS = [
       tool: TOOL, doc, button: document.getElementById('ls-contribute'), status: document.getElementById('ls-contribute-status'),
       outputs: () => [
         { key: 'lap_time_s', label: 'Lap time', value: outNum(lastLap), unit: 's' },
+        { key: 'lap_avg_speed', label: 'Average speed over a lap', value: outNum(avgSpeed, 1), unit: 'km/h' },
+        { key: 'lap_power_share', label: 'Average engine power over a lap', value: outNum(powerShare, 1), unit: '% of peak' },
         { key: 'endurance_fuel_l', label: 'Endurance fuel (laps × L/lap)', value: outNum(numVal(fuelEl) * numVal(lapsEl), 2), unit: 'L' },
       ],
     }).check;

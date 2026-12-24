@@ -1,11 +1,9 @@
 ---
 /**
- * Cooling Dyno Analyzer as two native cockpit tools on the Powertrain page:
+ * Cooling as two native cockpit tools on the Powertrain page:
  *   #cooling-data — dyno curve + pump curve tables, CSV paste, sample data, curve charts
- *   #cooling      — radiator / operating / gearing / fan / heat-load inputs, results, charts,
- *                   scenario + gear tables, Contribute to Master
- * Physics: src/lib/calc/cooling.ts (ported exactly from reference/Cooling Cacl.html).
- * Browser wiring: src/lib/calc/cooling-ui.ts. Markup only here.
+ *   #cooling      — radiator / air / gearing / fan / heat inputs, verdicts, charts, gear table, Contribute
+ * Physics and sources: src/lib/calc/cooling.ts. Browser wiring: src/lib/calc/cooling-ui.ts. Markup only here.
  */
 import { PARAM_SEED } from '../lib/master';
 import { DEFAULT_INPUTS, type CoolingInputs } from '../lib/calc/cooling';
@@ -16,63 +14,64 @@ type Row = { key: keyof CoolingInputs; label: string; unit: string; note?: strin
 interface Group { title: string; open?: boolean; intro?: string; rows: Row[]; }
 
 const GROUPS: Group[] = [
-  { title: 'Radiator geometry', open: true, rows: [
+  { title: 'Radiator core', open: true, intro: 'Measure the core itself, without the tanks. The tubes run across the width.', rows: [
     { key: 'coreW', label: 'Core width', unit: 'mm' },
     { key: 'coreH', label: 'Core height', unit: 'mm' },
     { key: 'coreD', label: 'Core depth', unit: 'mm' },
-    { key: 'tubePitch', label: 'Tube pitch', unit: 'mm' },
-    { key: 'tubeHeight', label: 'Tube height', unit: 'mm' },
     { key: 'nTubes', label: 'Number of tubes', unit: '-' },
-    { key: 'finGaps', label: 'Fin gaps', unit: '-' },
-    { key: 'finPitch', label: 'Fin pitch', unit: 'mm' },
-    { key: 'wavePitch', label: 'Fin wave (louver) pitch', unit: 'mm', step: '0.05', note: 'Ismael et al. (2016): the fine corrugation pitch inside each fin, distinct from the fin pitch above, has a strong, independently measured effect on heat rejection.' },
+    { key: 'tubePitch', label: 'Tube pitch (centre to centre)', unit: 'mm' },
+    { key: 'tubeHeight', label: 'Tube height (outside)', unit: 'mm' },
+    { key: 'finGaps', label: 'Rows of fins', unit: '-' },
+    { key: 'finPitch', label: 'Fin pitch (along the tube)', unit: 'mm' },
   ] },
-  { title: 'Operating conditions', open: true, rows: [
-    { key: 'maxSafeT', label: 'Max safe coolant temperature', unit: '°C', note: 'The solver upper bound and the scenario pass/fail threshold. KTM 390 limit = 110 °C.' },
-    { key: 'tAmb', label: 'Ambient temperature', unit: '°C' },
-    { key: 'beta', label: 'Ram blockage β', unit: '-', step: '0.01' },
+  { title: 'Air, fan and limits', open: true, rows: [
+    { key: 'maxSafeT', label: 'Highest safe coolant temperature', unit: '°C', note: 'Where the coolant leaves the engine. Take it from the engine manual.' },
+    { key: 'tAmb', label: 'Outside temperature', unit: '°C', note: 'Design for the hottest race day.' },
+    { key: 'airRatio', label: 'Air speed at the core ÷ car speed', unit: '-', step: '0.01', note: 'The least certain number here, and it matters most. 0.2–0.45 is usual behind a duct; measure it on the car with an anemometer.' },
+    { key: 'fanCfm', label: 'Fan airflow through the core', unit: 'CFM', note: 'Installed, not the free-air figure on the box. 0 = no fan.' },
+    { key: 'fanTrig', label: 'Fan switches on at', unit: '°C' },
   ] },
-  { title: 'Drivetrain — speed from rpm', open: true,
-    intro: 'Vehicle speed is calculated from rpm, gear ratios, final drive and tyre size, and sets the ram air. The analysis runs across all gears at every rpm point. The tyre Ø and rear sprocket are used only while the linked site values above are not set.',
-    rows: [
-    { key: 'sprF', label: 'Front sprocket', unit: 'teeth' },
-    { key: 'sprR', label: 'Rear sprocket (fallback — see links)', unit: 'teeth' },
-    { key: 'tyreDia', label: 'Tyre diameter (fallback — see links)', unit: 'mm' },
-    { key: 'primRed', label: 'Primary reduction', unit: '-', step: '0.001', note: 'Own input: Drivetrain & traction does not contribute its primary reduction to the shared results.' },
+  { title: 'Heat from the engine', open: true, rows: [
+    { key: 'eta', label: 'Engine efficiency at full power', unit: '%', note: 'Petrol engines: 25–28 %.' },
+    { key: 'fc', label: 'Share of the lost heat that goes into the coolant', unit: '%', note: '35 % gives about 1 kW of coolant heat per kW of power, the top of the textbook range.' },
+    { key: 'endShare', label: 'Average engine power over a lap', unit: '% of peak' },
+    { key: 'endSpeed', label: 'Average speed over a lap', unit: 'km/h' },
+  ] },
+  { title: 'Gearing (road speed from rpm)', rows: [
+    { key: 'primRed', label: 'Primary reduction', unit: '-', step: '0.001' },
     { key: 'g1', label: 'Gear ratio — 1st', unit: '-', step: '0.001' },
     { key: 'g2', label: 'Gear ratio — 2nd', unit: '-', step: '0.001' },
     { key: 'g3', label: 'Gear ratio — 3rd', unit: '-', step: '0.001' },
     { key: 'g4', label: 'Gear ratio — 4th', unit: '-', step: '0.001' },
     { key: 'g5', label: 'Gear ratio — 5th', unit: '-', step: '0.001' },
-    { key: 'g6', label: 'Gear ratio — 6th', unit: '-', step: '0.001', note: 'Leave a gear at 0 to drop it (KTM 390 RC stock shown).' },
+    { key: 'g6', label: 'Gear ratio — 6th', unit: '-', step: '0.001', note: '0 or blank drops a gear.' },
+    { key: 'sprF', label: 'Front sprocket (until the final drive is linked)', unit: 'teeth' },
+    { key: 'sprR', label: 'Rear sprocket (until the final drive is linked)', unit: 'teeth' },
+    { key: 'tyreDia', label: 'Tyre diameter (until the rolling radius is set)', unit: 'mm' },
   ] },
-  { title: 'Fan model', open: true,
-    intro: 'On/off thermostat: the fan is OFF below the trigger temperature and ON at full airflow above it (stock KTM behaviour). Fan state is solved automatically — if the no-fan steady-state temperature exceeds the trigger, the fan switches on and the system re-solves.',
-    rows: [
-    { key: 'fanCfm', label: 'Fan airflow (full speed)', unit: 'CFM' },
-    { key: 'fanTrig', label: 'Fan trigger temperature', unit: '°C' },
-  ] },
-  { title: 'Heat-load assumptions', rows: [
-    { key: 'eta', label: 'Thermal efficiency', unit: '%', note: 'Q = P_brake × (1/η − 1) × f_coolant' },
-    { key: 'fc', label: 'Heat to coolant', unit: '%' },
+  { title: 'Fin and tube detail', intro: 'Typical values. Measure them once on an old core with calipers; together they move the result by about 5 %.', rows: [
+    { key: 'louvrePitch', label: 'Louvre pitch', unit: 'mm', step: '0.05' },
+    { key: 'louvreAngle', label: 'Louvre angle', unit: '°' },
+    { key: 'louvreLen', label: 'Louvre length', unit: 'mm' },
+    { key: 'finThick', label: 'Fin thickness', unit: 'mm', step: '0.01' },
+    { key: 'tubeWall', label: 'Tube wall thickness', unit: 'mm', step: '0.01' },
   ] },
 ];
 
-const STATS = [
-  { key: 'tout', label: 'Steady-state T_out (peak rpm, top gear)', unit: '°C' },
-  { key: 'margin', label: 'Margin below 110 °C', unit: '°C' },
-  { key: 'qRejected', label: 'Q rejected', unit: 'kW' },
-  { key: 'qPeak', label: 'Peak engine Q load', unit: 'kW' },
+const DETAILS = [
+  { key: 'heatRatio', label: 'Heat into the coolant per kW of engine power', unit: 'kW' },
+  { key: 'faceV', label: 'Air speed at the core', unit: 'm/s' },
+  { key: 'pumpLPM', label: 'Coolant flow', unit: 'L/min' },
+  { key: 'dT', label: 'Coolant drop across the radiator', unit: '°C' },
   { key: 'UA', label: 'Overall conductance UA', unit: 'W/K' },
   { key: 'epsPct', label: 'Effectiveness', unit: '%' },
-];
-const MINI = [
   { key: 'ntu', label: 'NTU', unit: '-' },
-  { key: 'ha', label: 'h_air', unit: 'W/m²K' },
-  { key: 'Re', label: 'Reynolds number', unit: '-' },
-  { key: 'regime', label: 'Flow regime', unit: '' },
-  { key: 'pumpLPM', label: 'Pump flow @ peak rpm', unit: 'L/min' },
-  { key: 'fanState', label: 'Fan state', unit: '' },
+  { key: 'ha', label: 'Heat transfer, air side', unit: 'W/m²K' },
+  { key: 'hc', label: 'Heat transfer, coolant side', unit: 'W/m²K' },
+  { key: 'finEff', label: 'Fin efficiency', unit: '%' },
+  { key: 'Re', label: 'Louvre Reynolds number (valid 100–3000)', unit: '-' },
+  { key: 'coreArea', label: 'Core frontal area', unit: 'm²' },
+  { key: 'airArea', label: 'Cooling surface on the air side', unit: 'm²' },
 ];
 ---
 
@@ -158,13 +157,39 @@ const MINI = [
 
 <!-- ===================== Cooling — radiator analysis ===================== -->
 <section id="cooling" class="ct">
-  <header class="ct-head"><h2>Cooling — radiator analysis</h2><span class="badge">BRIEF §E2</span></header>
+  <header class="ct-head"><h2>Cooling — radiator analysis</h2></header>
   <p class="ct-sub">
-    Engine heat load from the dyno data → radiator performance by the NTU–effectiveness method, solved to the
-    steady-state coolant temperature where heat rejected = heat produced, for every gear and rpm. Physics ported
-    unchanged from the original Dyno Thermal Analyzer; it recalculates live as you edit.
+    Will the engine stay cool? Finds the temperature the coolant settles at, for an average endurance lap and with
+    full power held, and how much heat the radiator can get rid of.
   </p>
   <p class="cool-msg" data-cool-msg role="status"></p>
+
+  <div class="ct-stats">
+    <div class="ct-stat">
+      <span class="annot">Average endurance lap</span>
+      <div class="val"><span data-out="endT">—</span></div>
+      <span class="ct-ref ct-note" data-out="endNote"></span>
+    </div>
+    <div class="ct-stat">
+      <span class="annot">Full power held, top gear</span>
+      <div class="val"><span data-out="peakT">—</span></div>
+      <span class="ct-ref ct-note" data-out="peakNote"></span>
+    </div>
+    <div class="ct-stat">
+      <span class="annot">Radiator can shed</span>
+      <div class="val"><span data-out="cap">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> kW</span></div>
+      <span class="ct-ref ct-note" data-out="capNote"></span>
+    </div>
+    <div class="ct-stat">
+      <span class="annot">Engine puts in at full power</span>
+      <div class="val"><span data-out="qPeak">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> kW</span></div>
+      <span class="ct-ref ct-note" data-out="qNote"></span>
+    </div>
+  </div>
+  <p class="ct-sub">
+    Size the radiator for the endurance lap: it has to end below the limit with some margin. Full power is only held for a
+    few seconds on track, so that case may run over; it shows how much is in reserve.
+  </p>
 
   <div class="ct-body">
     <!-- LEFT: links + inputs -->
@@ -183,24 +208,13 @@ const MINI = [
             <td class="ct-unit">-</td>
           </tr>
           <tr>
-            <td>Engine peak power <span class="ct-unit">(Drivetrain &amp; traction — cross-check only)</span></td>
+            <td>Engine peak power <span class="ct-unit">(Drivetrain &amp; traction, only compared)</span></td>
             <td class="ct-num"><span class="field field-linked mono" data-output="engine_peak_power" data-output-hint="press Contribute in Drivetrain & traction">—</span></td>
             <td class="ct-unit">kW</td>
           </tr>
         </tbody></table>
       </div>
-      <p class="ct-sub">
-        Tyre Ø used = 2 × the Vehicle Spec rolling radius when it is set, else the tyre diameter below. Final
-        drive used = the Drivetrain &amp; traction result when contributed, else rear ÷ front sprocket. The dyno peak
-        is measured data and is only compared with the engine peak power, never overwritten by it.
-      </p>
-      <div class="ct-wrap">
-        <table class="ct-table"><tbody>
-          <tr><td>Tyre Ø used</td><td class="ct-num"><span class="field field-computed mono" data-out="tyreUsed">—</span></td><td class="ct-unit">mm</td><td class="ct-unit" data-out="tyreSrc"></td></tr>
-          <tr><td>Final drive used</td><td class="ct-num"><span class="field field-computed mono" data-out="fdUsed">—</span></td><td class="ct-unit">-</td><td class="ct-unit" data-out="fdSrc"></td></tr>
-          <tr><td>Dyno peak vs engine peak power</td><td class="ct-num" colspan="3"><span class="mono" data-out="peakNote">—</span></td></tr>
-        </tbody></table>
-      </div>
+      <p class="ct-sub" data-out="usedNote"></p>
 
       {GROUPS.map((g) => (
         <details class="cool-group" open={g.open}>
@@ -210,18 +224,11 @@ const MINI = [
             <table class="ct-table"><tbody>
               {g.rows.map((r) => (
                 <tr>
-                  <td>{r.label}{r.note && <span class="ct-unit"> · {r.note}</span>}</td>
-                  <td class="ct-num"><input type="number" step={r.step ?? 'any'} class="field field-input ct-input" data-in={r.key} value={DEFAULT_INPUTS[r.key]} aria-label={r.label} /></td>
+                  <td>{r.label}{r.note && <span class="ct-hint">{r.note}</span>}</td>
+                  <td class="ct-num"><input type="number" step={r.step ?? 'any'} class="field field-input ct-input" data-in={r.key} value={Number.isFinite(DEFAULT_INPUTS[r.key]) ? DEFAULT_INPUTS[r.key] : ''} aria-label={r.label} /></td>
                   <td class="ct-unit">{r.unit}</td>
                 </tr>
               ))}
-              {g.title === 'Radiator geometry' && (
-                <tr>
-                  <td>Apply literature correction to h_air <span class="ct-unit"> · h_air × (wave pitch ÷ 2.5)<sup>−0.63</sup>, fit R² = 0.89 to Tables 1–5 of Ismael, Yun &amp; Ulugbek (2016), J. Electronics Cooling &amp; Thermal Control 6, 88–96</span></td>
-                  <td class="ct-num"><select class="field field-input" data-in="litCorr" aria-label="Apply literature correction"><option value="0" selected>Off</option><option value="1">On</option></select></td>
-                  <td class="ct-unit"></td>
-                </tr>
-              )}
             </tbody></table>
           </div>
         </details>
@@ -230,75 +237,47 @@ const MINI = [
 
     <!-- RIGHT: results -->
     <div class="ct-col">
-      <div class="ct-stats">
-        {STATS.map((s) => (
-          <div class="ct-stat">
-            <span class="annot">{s.label}</span>
-            <div class="val"><span data-out={s.key}>—</span><span class="ct-unit" style="font-size:var(--fs-400)"> {s.unit}</span></div>
-          </div>
-        ))}
-        <div class="ct-stat">
-          <span class="annot">Verdict (peak rpm, top gear)</span>
-          <div class="val" style="font-size:var(--fs-500);"><span data-out="verdict">—</span></div>
-          <span class="ct-ref ct-note" data-out="verdictNote"></span>
-        </div>
-      </div>
+      <h3 class="ct-h3">Heat the radiator can shed vs car speed</h3>
+      <p class="ct-sub">With the coolant at its limit. Where the bars stay above a line, that much engine heat is under control.</p>
+      <div class="ct-chart" style="height:260px;"><canvas id="ch-qrad" role="img" aria-label="Heat the radiator can shed against car speed, compared with the engine's heat at full power and on an average lap"></canvas></div>
 
-      <div class="ct-wrap" style="margin-top:0.6rem;">
+      <h3 class="ct-h3">Hottest coolant vs rpm at full throttle, per gear</h3>
+      <p class="ct-sub">Where it would settle if that rpm were held. Above 150 °C the line stops: the coolant would have boiled long before.</p>
+      <div class="ct-chart" style="height:280px;"><canvas id="ch-gears" role="img" aria-label="Hottest coolant temperature against rpm for every gear"></canvas></div>
+
+      <h3 class="ct-h3">Full power held, by gear</h3>
+      <div class="ct-wrap">
         <table class="ct-table">
-          <thead><tr><th>At peak rpm, top gear</th><th class="ct-num">Value</th><th>Unit</th></tr></thead>
-          <tbody>
-            {MINI.map((m) => (
-              <tr><td>{m.label}</td><td class="ct-num"><span class="field field-computed mono" data-out={m.key}>—</span></td><td class="ct-unit">{m.unit}</td></tr>
-            ))}
-            <tr><td>Radiator core frontal area (as modelled)</td><td class="ct-num"><span class="field field-computed mono" data-out="coreArea">—</span></td><td class="ct-unit">m²</td></tr>
-          </tbody>
+          <thead><tr><th>Gear</th><th class="ct-num">km/h</th><th class="ct-num">Hottest coolant</th><th>Fan</th><th class="ct-num">Below limit</th></tr></thead>
+          <tbody data-cool-gears></tbody>
         </table>
       </div>
-      <p class="ct-sub" data-out="litNote"></p>
 
-      <h3 class="ct-h3">Steady-state T_out vs rpm (top gear)</h3>
-      <div class="ct-chart" style="height:250px;"><canvas id="ch-heat" role="img" aria-label="Steady-state coolant outlet temperature against rpm in top gear"></canvas></div>
-      <h3 class="ct-h3">Steady-state T_out vs vehicle speed (peak engine load)</h3>
-      <div class="ct-chart" style="height:250px;"><canvas id="ch-tout" role="img" aria-label="Steady-state coolant outlet temperature against vehicle speed at peak load"></canvas></div>
-      <h3 class="ct-h3">Radiator heat rejected vs vehicle speed</h3>
-      <div class="ct-chart" style="height:250px;"><canvas id="ch-qrad" role="img" aria-label="Radiator heat rejected against vehicle speed compared with engine heat loads"></canvas></div>
-      <h3 class="ct-h3">Steady-state T_out vs rpm — all gears</h3>
-      <div class="ct-chart" style="height:280px;"><canvas id="ch-gears" role="img" aria-label="Steady-state coolant outlet temperature against rpm for every gear"></canvas></div>
+      <details class="cool-group">
+        <summary>Radiator details (full power, top gear)</summary>
+        <div class="ct-wrap">
+          <table class="ct-table"><tbody>
+            {DETAILS.map((m) => (
+              <tr><td>{m.label}</td><td class="ct-num"><span class="field field-computed mono" data-out={m.key}>—</span></td><td class="ct-unit">{m.unit}</td></tr>
+            ))}
+          </tbody></table>
+        </div>
+        <p class="ct-sub">
+          Sources: heat split, Heywood Table 12.1 · fins, Chang &amp; Wang (1997) louvred-fin correlation, ±15 % on 89 % of its data ·
+          tubes, Gnielinski · cross-flow effectiveness–NTU. Not in the model: heat radiated by the engine block, an oil cooler,
+          and the thermostat, which keeps the real engine warmer than any result below its opening temperature. Part throttle
+          sends a larger share of the fuel's heat to the coolant, so keep some margin on the endurance lap.
+        </p>
+      </details>
 
       <h3 class="ct-h3">Contribute to Master</h3>
-      <p class="ct-sub">
-        Writes the radiator heat rejection (kW) and modelled core frontal area (m²), plus the peak-rpm / top-gear
-        coolant outlet temperature and margin, to the shared results (they appear in the Design report and the
-        Readiness picker).
-      </p>
+      <p class="ct-sub">Shares the two coolant margins, what the radiator can shed and the core's frontal area with the Design report and Readiness.</p>
       <p style="margin-top:0.5rem;">
         <button class="btn btn-heritage" type="button" data-contribute>Contribute results to Master</button>
         <span class="mono" data-contribute-status style="margin-left:0.6rem;font-size:var(--fs-200);color:var(--ink-3);"></span>
       </p>
     </div>
   </div>
-
-  <h3 class="ct-h3">Speed at peak rpm — by gear</h3>
-  <div class="ct-wrap">
-    <table class="ct-table">
-      <thead><tr><th>Gear</th><th class="ct-num">Ratio</th><th class="ct-num">Speed at peak rpm</th><th class="ct-num">T_out at peak rpm</th><th class="ct-num">Pump flow</th><th>Fan</th><th>Result</th></tr></thead>
-      <tbody data-cool-gears></tbody>
-    </table>
-  </div>
-
-  <h3 class="ct-h3">EDR scenario validation</h3>
-  <div class="ct-wrap">
-    <table class="ct-table">
-      <thead><tr><th>Scenario</th><th class="ct-num">Engine Q (kW)</th><th class="ct-num">Q_rad (kW)</th><th class="ct-num">Pump flow</th><th>Fan</th><th class="ct-num">T_out (°C)</th><th class="ct-num">Margin (°C)</th><th>Verdict</th></tr></thead>
-      <tbody data-cool-scens></tbody>
-    </table>
-  </div>
-  <p class="ct-sub" data-cool-foot>
-    T_out values are solved steady-state temperatures where Q_rad equals Q_engine at each operating point (bisection,
-    tolerance 0.5 W): the equilibrium the system would reach if held at constant speed and rpm. At 0 km/h with the
-    fan off there is no air flow and the model is undefined (a gap in the speed chart) — as in the original.
-  </p>
 
   <p class="ct-foot"><span data-save-status></span></p>
 </section>
@@ -322,6 +301,6 @@ const MINI = [
   .cool-pass { color: var(--state-linked); font-weight: 700; }
   .cool-warn { color: var(--amber-text); font-weight: 700; }
   .cool-fail { color: var(--heritage); font-weight: 700; }
-  [data-cool-gears] td:first-child, [data-cool-scens] td:first-child { white-space: nowrap; }
+  [data-cool-gears] td:first-child { white-space: nowrap; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>
