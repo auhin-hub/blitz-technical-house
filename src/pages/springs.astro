@@ -116,7 +116,10 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
 <script>
   import Chart from 'chart.js/auto';
   import { springsCompute, mrFromGeometry, DAMPER_PRESETS, type SpringSide, type SpringsMaster } from '../lib/calc/springs';
-  import { loadMaster, saveToolJson, loadToolJson, saveToolOutputs, fmt, debounce } from '../lib/store';
+  import { loadMaster, fmt } from '../lib/store';
+  import { teamDoc } from '../lib/team-doc';
+  import { publishOutputs, outNum } from '../lib/publish';
+  import { numVal, setNum, toNum } from '../lib/fields';
   import { decorateLinkedCells } from '../lib/linked';
   import { applyChartDefaults, palette, watchTheme } from '../lib/chart-theme';
   import { mountIterations } from '../lib/iterations';
@@ -126,8 +129,8 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
   let master: Record<string, number> = {};
   let chart: Chart | null = null;
   let last: any = {};
-  const gi = (k: string) => Number((document.querySelector(`[data-in="${k}"]`) as HTMLInputElement)?.value);
-  const gid = (id: string) => Number((document.getElementById(id) as HTMLInputElement)?.value);
+  const gi = (k: string) => numVal(document.querySelector(`[data-in="${k}"]`));
+  const gid = (id: string) => numVal(document.getElementById(id));
   const put = (k: string, v: number, d = 2) => { const el = document.querySelector(`[data-out="${k}"]`); if (el) el.textContent = v === null || !Number.isFinite(v) ? '—' : fmt(v, d); };
 
   const sideIn = (p: string): SpringSide => ({
@@ -158,23 +161,24 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
     return mr;
   }
 
-  const persist = debounce(async () => {
-    const data: Record<string, number> = {};
-    // Skip inputs that mirror a shared Master value (P1-10 rear RC).
-    document.querySelectorAll('[data-in]').forEach((el) => { if (!(el as HTMLElement).dataset.shared) data[(el as HTMLInputElement).dataset.in!] = Number((el as HTMLInputElement).value); });
-    saveStatus.textContent = 'Saving…';
-    const err = await saveToolJson(TOOL, data);
-    saveStatus.textContent = err ? 'Save failed: ' + err : 'Saved ✓';
-    saveStatus.style.color = err ? 'var(--heritage)' : 'var(--state-linked)';
-  }, 600);
+  const doc = teamDoc<Record<string, number>>({
+    tool: TOOL, status: saveStatus,
+    read: () => {
+      const data: Record<string, number> = {};
+      // Skip inputs that mirror a shared Master value (P1-10 rear RC).
+      document.querySelectorAll<HTMLInputElement>('[data-in]').forEach((el) => { if (!el.dataset.shared) data[el.dataset.in!] = numVal(el); });
+      return data;
+    },
+  });
+  const persist = doc.save;
 
   (async () => {
     applyChartDefaults();
     const rows = await loadMaster();
-    master = Object.fromEntries(Object.entries(rows).map(([k, v]) => { const val = (v as any).value; return [k, val === null || val === undefined ? NaN : Number(val)]; }));
+    master = Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, toNum(v.value)]));
     decorateLinkedCells(document, rows);
-    const saved = await loadToolJson<Record<string, number>>(TOOL, {});
-    for (const [k, v] of Object.entries(saved)) { const el = document.querySelector(`[data-in="${k}"]`) as HTMLInputElement | null; if (el && v != null) el.value = String(v); }
+    const saved = await doc.load();
+    for (const [k, v] of Object.entries(saved ?? {})) setNum(document.querySelector(`[data-in="${k}"]`), v);
 
     // Rear roll-centre height is written to the Master by Geometry — link it so
     // the roll gradient uses the frozen geometry, not a stale local copy (P1-10).
@@ -202,17 +206,15 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
       note.textContent = `eye ${d.eye} mm · travel ${d.travel} mm · needs ~${fmt(need, 1)} mm${need > d.travel ? ' ⚠ exceeds travel' : ' ✓'}`;
     });
 
-    document.getElementById('spr-contribute')!.addEventListener('click', async () => {
-      const st = document.getElementById('spr-contribute-status')!;
-      st.textContent = 'Saving…'; st.style.color = 'var(--ink-3)';
-      const num = (v: any) => Number.isFinite(v) ? +(+v).toFixed(3) : null;
-      const err = await saveToolOutputs(TOOL, [
-        { key: 'spring_rate_front', label: 'Front spring rate', value: num(last.f_springRate), unit: 'N/mm' },
-        { key: 'spring_rate_rear', label: 'Rear spring rate', value: num(last.r_springRate), unit: 'N/mm' },
-        { key: 'roll_gradient', label: 'Roll gradient (springs)', value: num(last.rollGradient), unit: 'deg/g' },
-      ]);
-      st.textContent = err ? 'Failed: ' + err : 'Contributed ✓';
-      st.style.color = err ? 'var(--heritage)' : 'var(--state-linked)';
+    document.getElementById('spr-contribute')!.addEventListener('click', () => {
+      void publishOutputs({
+        tool: TOOL, doc, status: document.getElementById('spr-contribute-status'),
+        outputs: [
+          { key: 'spring_rate_front', label: 'Front spring rate', value: outNum(last.f_springRate), unit: 'N/mm' },
+          { key: 'spring_rate_rear', label: 'Rear spring rate', value: outNum(last.r_springRate), unit: 'N/mm' },
+          { key: 'roll_gradient', label: 'Roll gradient (springs)', value: outNum(last.rollGradient), unit: 'deg/g' },
+        ],
+      });
     });
 
     watchTheme(() => { applyChartDefaults(); recompute(); });

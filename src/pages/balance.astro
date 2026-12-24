@@ -124,7 +124,10 @@ const ltNi = 'width:84px;text-align:right;font-family:var(--font-mono);backgroun
 <script>
   import Chart from 'chart.js/auto';
   import { understeer, yawGainCurve, rollDistribution, arbForTarget, type BalanceInput, type BalanceMaster } from '../lib/calc/balance';
-  import { loadMaster, saveToolJson, loadToolJson, saveToolOutputs, fmt, debounce } from '../lib/store';
+  import { loadMaster, fmt } from '../lib/store';
+  import { teamDoc } from '../lib/team-doc';
+  import { publishOutputs, outNum } from '../lib/publish';
+  import { numVal, setNum, toNum } from '../lib/fields';
   import { decorateLinkedCells } from '../lib/linked';
   import { applyChartDefaults, palette, watchTheme } from '../lib/chart-theme';
   import { mountIterations } from '../lib/iterations';
@@ -138,7 +141,7 @@ const ltNi = 'width:84px;text-align:right;font-family:var(--font-mono);backgroun
   let master: Record<string, number> = {};
   let chart: Chart | null = null;
   let last: any = {};
-  const gi = (k: string) => Number((BR.querySelector(`[data-in="${k}"]`) as HTMLInputElement)?.value);
+  const gi = (k: string) => numVal(BR.querySelector(`[data-in="${k}"]`));
   const put = (k: string, v: number, d = 2) => { const el = BR.querySelector(`[data-out="${k}"]`); if (el) el.textContent = Number.isFinite(v) ? fmt(v, d) : '—'; };
   const setText = (k: string, s: string) => { const el = BR.querySelector(`[data-out="${k}"]`); if (el) el.textContent = s; };
 
@@ -176,22 +179,23 @@ const ltNi = 'width:84px;text-align:right;font-family:var(--font-mono);backgroun
   // (revision P1-6). `caAuto` rides along in the tool's saved state.
   let caAuto = true;
 
-  const persist = debounce(async () => {
-    const data: Record<string, number> = { caAuto: caAuto ? 1 : 0 };
-    BR.querySelectorAll('[data-in]').forEach((el) => { data[(el as HTMLInputElement).dataset.in!] = Number((el as HTMLInputElement).value); });
-    saveStatus.textContent = 'Saving…';
-    const err = await saveToolJson(TOOL, data);
-    saveStatus.textContent = err ? 'Save failed: ' + err : 'Saved ✓';
-    saveStatus.style.color = err ? 'var(--heritage)' : 'var(--state-linked)';
-  }, 600);
+  const doc = teamDoc<Record<string, number>>({
+    tool: TOOL, status: saveStatus,
+    read: () => {
+      const data: Record<string, number> = { caAuto: caAuto ? 1 : 0 };
+      BR.querySelectorAll<HTMLInputElement>('[data-in]').forEach((el) => { data[el.dataset.in!] = numVal(el); });
+      return data;
+    },
+  });
+  const persist = doc.save;
 
   (async () => {
     applyChartDefaults();
     const rows = await loadMaster();
-    master = Object.fromEntries(Object.entries(rows).map(([k, v]) => { const val = (v as any).value; return [k, val === null || val === undefined ? NaN : Number(val)]; }));
+    master = Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, toNum(v.value)]));
     decorateLinkedCells(document, rows);
-    const saved = await loadToolJson<Record<string, number>>(TOOL, {});
-    for (const [k, v] of Object.entries(saved)) { if (k === 'caAuto') continue; const el = BR.querySelector(`[data-in="${k}"]`) as HTMLInputElement | null; if (el && v != null) el.value = String(v); }
+    const saved = (await doc.load()) ?? {};
+    for (const [k, v] of Object.entries(saved)) setNum(BR.querySelector(`[data-in="${k}"]`), v);   // caAuto has no box
 
     // caAuto defaults true (nothing saved yet, or an old save without the flag
     // that still equals the old seed). While auto, caF/caR track 2×corner_stiffness.
@@ -206,17 +210,15 @@ const ltNi = 'width:84px;text-align:right;font-family:var(--font-mono);backgroun
     recompute();
     BR.querySelectorAll('[data-in]').forEach((el) => el.addEventListener('input', () => { recompute(); persist(); }));
 
-    document.getElementById('bal-contribute')!.addEventListener('click', async () => {
-      const st = document.getElementById('bal-contribute-status')!;
-      st.textContent = 'Saving…'; st.style.color = 'var(--ink-3)';
-      const num = (v: any) => Number.isFinite(v) ? +(+v).toFixed(3) : null;
-      const err = await saveToolOutputs(TOOL, [
-        { key: 'understeer_gradient', label: 'Understeer gradient', value: num(last.K), unit: 'deg/g' },
-        { key: 'static_margin', label: 'Static margin', value: num(last.SM), unit: '-' },
-        { key: 'arb_front_needed', label: 'Front ARB needed (for target TLLTD)', value: num(last.arbNeeded), unit: 'N·m/deg' },
-      ]);
-      st.textContent = err ? 'Failed: ' + err : 'Contributed ✓';
-      st.style.color = err ? 'var(--heritage)' : 'var(--state-linked)';
+    document.getElementById('bal-contribute')!.addEventListener('click', () => {
+      void publishOutputs({
+        tool: TOOL, doc, status: document.getElementById('bal-contribute-status'),
+        outputs: [
+          { key: 'understeer_gradient', label: 'Understeer gradient', value: outNum(last.K), unit: 'deg/g' },
+          { key: 'static_margin', label: 'Static margin', value: outNum(last.SM), unit: '-' },
+          { key: 'arb_front_needed', label: 'Front ARB needed (for target TLLTD)', value: outNum(last.arbNeeded), unit: 'N·m/deg' },
+        ],
+      });
     });
 
     watchTheme(() => { applyChartDefaults(); recompute(); });

@@ -190,7 +190,10 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
   import Chart from 'chart.js/auto';
   import { computeBrakeSystem, biasSweep, fxCurve, lockupDecel, brakeThermal, MC_PRESETS, CALIPER_PRESETS, type BrakeSystemMaster } from '../lib/calc/brakes';
   import type { BrakeSide } from '../lib/calc/vd-brakes';
-  import { loadMaster, saveToolJson, loadToolJson, saveToolOutputs, fmt, debounce } from '../lib/store';
+  import { loadMaster, fmt } from '../lib/store';
+  import { teamDoc } from '../lib/team-doc';
+  import { publishOutputs, outNum } from '../lib/publish';
+  import { numVal, setNum, toNum } from '../lib/fields';
   import { decorateLinkedCells } from '../lib/linked';
   import { applyChartDefaults, palette, watchTheme } from '../lib/chart-theme';
   import { mountIterations } from '../lib/iterations';
@@ -201,20 +204,20 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
   let chart: Chart | null = null;
   let fxChart: Chart | null = null;
   let last: any = {};
-  const gi = (k: string) => Number((document.querySelector(`[data-in="${k}"]`) as HTMLInputElement)?.value);
+  const gi = (k: string) => numVal(document.querySelector(`[data-in="${k}"]`));
+  const decelIn = document.getElementById('target-decel') as HTMLInputElement;
+  /** Target decel: the Master's when set, otherwise this page's box. Blank stays blank. */
+  const targetDecelNow = () => (Number.isFinite(master.accel_brake_target) ? master.accel_brake_target : numVal(decelIn));
   const setText = (k: string, s: string) => { const el = document.querySelector(`[data-out="${k}"]`); if (el) el.textContent = s; };
 
   const side = (p: string): BrakeSide => {
-    const g = (f: string) => Number((document.querySelector(`[data-in="${p}_${f}"]`) as HTMLInputElement)?.value);
+    const g = (f: string) => gi(`${p}_${f}`);
     return { pedalForce: g('pedalForce'), pedalRatio: g('pedalRatio'), mcBore: g('mcBore'), circuits: g('circuits'), caliperBore: g('caliperBore'), pistons: g('pistons'), padMu: g('padMu'), rotorOd: g('rotorOd'), padDepth: g('padDepth') };
   };
   const put = (k: string, v: number, d = 2) => { const el = document.querySelector(`[data-out="${k}"]`); if (el) el.textContent = v === null || !Number.isFinite(v) ? '—' : fmt(v, d); };
 
   function recompute() {
-    // Sizing target decel is linked to Master accel_brake_target when set;
-    // otherwise it falls back to the local input.
-    const localDecel = Number((document.getElementById('target-decel') as HTMLInputElement).value) || 1;
-    const targetDecel = Number.isFinite(master.accel_brake_target) ? master.accel_brake_target : localDecel;
+    const targetDecel = targetDecelNow();
     const m: BrakeSystemMaster = {
       ff: master.mass_frac_front, h: master.cog_height, L: master.wheelbase,
       mu: Number.isFinite(master.mu_long_peak) ? master.mu_long_peak : master.mu_lat_peak,
@@ -242,8 +245,7 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
     const p = palette();
     const sweep = biasSweep(achieved, m);
     // Recommended bias = optimal at the target decel (Master accel_brake_target, else local).
-    const aTarget = Number.isFinite(master.accel_brake_target) ? master.accel_brake_target
-      : (Number(((document.getElementById('target-decel') as HTMLInputElement)?.value)) || 1);
+    const aTarget = targetDecelNow();
     const reco = Number.isFinite(m.ff) && Number.isFinite(m.h) && Number.isFinite(m.L) ? m.ff + aTarget * (m.h / m.L) : NaN;
     const recoEl = document.getElementById('bias-reco'); const recoNote = document.getElementById('bias-reco-note');
     if (recoEl) recoEl.textContent = Number.isFinite(reco) ? reco.toFixed(3) : '—';
@@ -290,30 +292,25 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
     put('adv_energy', t.energy, 0); put('adv_deltaT', t.deltaT, 1); put('adv_peakTemp', t.peakTemp, 1); put('adv_fade', t.fadeMargin, 1);
   }
 
-  const persist = debounce(async () => {
-    const data: Record<string, number> = { targetDecel: Number((document.getElementById('target-decel') as HTMLInputElement).value) };
-    document.querySelectorAll('[data-in]').forEach((el) => { data[(el as HTMLInputElement).dataset.in!] = Number((el as HTMLInputElement).value); });
-    saveStatus.textContent = 'Saving…';
-    const err = await saveToolJson(TOOL, data);
-    saveStatus.textContent = err ? 'Save failed: ' + err : 'Saved ✓';
-    saveStatus.style.color = err ? 'var(--heritage)' : 'var(--state-linked)';
-  }, 600);
+  const doc = teamDoc<Record<string, number>>({
+    tool: TOOL, status: saveStatus,
+    read: () => {
+      const data: Record<string, number> = { targetDecel: numVal(decelIn) };
+      document.querySelectorAll<HTMLInputElement>('[data-in]').forEach((el) => { data[el.dataset.in!] = numVal(el); });
+      return data;
+    },
+  });
+  const persist = doc.save;
 
   (async () => {
     applyChartDefaults();
     // Blank Master values (null) stay NaN so dependent outputs honestly show "—"
     // rather than computing from a silent 0.
     const rows = await loadMaster();
-    master = Object.fromEntries(Object.entries(rows).map(([k, v]) => {
-      const val = (v as any).value;
-      return [k, val === null || val === undefined ? NaN : Number(val)];
-    }));
+    master = Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, toNum(v.value)]));
     decorateLinkedCells(document, rows);
-    const saved = await loadToolJson<Record<string, number>>(TOOL, {});
-    for (const [k, v] of Object.entries(saved)) {
-      if (k === 'targetDecel') { (document.getElementById('target-decel') as HTMLInputElement).value = String(v); continue; }
-      const el = document.querySelector(`[data-in="${k}"]`) as HTMLInputElement | null; if (el && v != null) el.value = String(v);
-    }
+    const saved = await doc.load();
+    for (const [k, v] of Object.entries(saved ?? {})) setNum(k === 'targetDecel' ? decelIn : document.querySelector(`[data-in="${k}"]`), v);
 
     // Reflect the Master link on the target-decel field: green/linked + read-only
     // when accel_brake_target is set, local blue input (with a note) when it isn't.
@@ -349,16 +346,15 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
       recompute(); persist();
     });
 
-    document.getElementById('brk-contribute')!.addEventListener('click', async () => {
-      const st = document.getElementById('brk-contribute-status')!;
-      st.textContent = 'Saving…'; st.style.color = 'var(--ink-3)';
-      const err = await saveToolOutputs(TOOL, [
-        { key: 'brake_torque_front', label: 'Front brake torque / wheel', value: Number.isFinite(last.f_brakeTorque) ? +last.f_brakeTorque.toFixed(2) : null, unit: 'N·m' },
-        { key: 'brake_torque_rear', label: 'Rear brake torque / wheel', value: Number.isFinite(last.r_brakeTorque) ? +last.r_brakeTorque.toFixed(2) : null, unit: 'N·m' },
-        { key: 'achieved_front_bias', label: 'Achieved front brake bias', value: Number.isFinite(last.achievedFrontBias) ? +last.achievedFrontBias.toFixed(4) : null, unit: '-' },
-      ]);
-      st.textContent = err ? 'Failed: ' + err : 'Contributed ✓';
-      st.style.color = err ? 'var(--heritage)' : 'var(--state-linked)';
+    document.getElementById('brk-contribute')!.addEventListener('click', () => {
+      void publishOutputs({
+        tool: TOOL, doc, status: document.getElementById('brk-contribute-status'),
+        outputs: [
+          { key: 'brake_torque_front', label: 'Front brake torque / wheel', value: outNum(last.f_brakeTorque, 2), unit: 'N·m' },
+          { key: 'brake_torque_rear', label: 'Rear brake torque / wheel', value: outNum(last.r_brakeTorque, 2), unit: 'N·m' },
+          { key: 'achieved_front_bias', label: 'Achieved front brake bias', value: outNum(last.achievedFrontBias, 4), unit: '-' },
+        ],
+      });
     });
 
     watchTheme(() => { applyChartDefaults(); recompute(); recomputeAdvanced(); });

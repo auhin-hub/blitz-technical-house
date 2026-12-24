@@ -97,7 +97,10 @@ const PARAMS = [
 <script>
   import Chart from 'chart.js/auto';
   import { simulateLap, SEED_TRACK, type Segment, type LapParams } from '../lib/calc/lapsim';
-  import { loadMaster, loadToolOutputsMap, loadToolJson, saveToolJson, saveToolOutputs, debounce } from '../lib/store';
+  import { loadMaster, loadToolOutputsMap } from '../lib/store';
+  import { teamDoc } from '../lib/team-doc';
+  import { publishOutputs, outNum } from '../lib/publish';
+  import { numVal, setNum, toNum } from '../lib/fields';
   import { decorateLinkedCells } from '../lib/linked';
   import { mountListControls } from '../lib/list-controls';
   import { toCsv, parseCsv, missingColumns } from '../lib/csv';
@@ -110,22 +113,25 @@ const PARAMS = [
   let track: Segment[] = [];
   let chart: Chart | null = null;
 
-  const gi = (k: string) => Number((document.querySelector(`[data-in="${k}"]`) as HTMLInputElement)?.value);
+  const gi = (k: string) => numVal(document.querySelector(`[data-in="${k}"]`));
+  const lapsEl = document.getElementById('ls-laps') as HTMLInputElement;
+  const fuelEl = document.getElementById('ls-fuel') as HTMLInputElement;
   const params = (): LapParams => ({
     mass, muLat: gi('muLat'), muLong: gi('muLong'), launchG: gi('launchG'), brakeG: gi('brakeG'),
     clA: gi('clA'), cdA: gi('cdA'), rho: gi('rho'), power: gi('power') * 1000,
   });
 
-  const persist = debounce(async () => {
-    const p: Record<string, number> = {};
-    // Never save a private copy of a value that is linked from the shared store
-    // (P2-14): those inputs are read-only mirrors, not this tool's own numbers.
-    document.querySelectorAll<HTMLInputElement>('[data-in]').forEach((el) => { if (!el.dataset.shared) p[el.dataset.in!] = Number(el.value); });
-    saveEl.textContent = 'Saving…';
-    const err = await saveToolJson(TOOL, { params: p, track });
-    saveEl.textContent = err ? 'Save failed: ' + err : 'Saved ✓';
-    saveEl.style.color = err ? 'var(--heritage)' : 'var(--state-linked)';
-  }, 600);
+  const doc = teamDoc<any>({
+    tool: TOOL, status: saveEl,
+    read: () => {
+      const p: Record<string, number> = {};
+      // Never save a private copy of a value that is linked from the shared store
+      // (P2-14): those inputs are read-only mirrors, not this tool's own numbers.
+      document.querySelectorAll<HTMLInputElement>('[data-in]').forEach((el) => { if (!el.dataset.shared) p[el.dataset.in!] = numVal(el); });
+      return { params: p, track, laps: numVal(lapsEl), fuelPerLap: numVal(fuelEl) };
+    },
+  });
+  const persist = doc.save;
 
   function renderTrack() {
     body.innerHTML = track.map((s, i) => `
@@ -155,8 +161,7 @@ const PARAMS = [
     lastLap = r.lapTime;
     const put = (id: string, v: number, d = 1) => { const el = document.getElementById(id)!; el.textContent = Number.isFinite(v) ? v.toFixed(d) : '—'; };
     put('ls-lap', r.lapTime, 2); put('ls-top', r.topSpeed, 0); put('ls-min', r.minSpeed, 0); put('ls-avg', r.avgSpeed, 0); put('ls-dist', r.distance, 0);
-    const laps = Number((document.getElementById('ls-laps') as HTMLInputElement).value) || 0;
-    const end = r.lapTime * laps;
+    const end = r.lapTime * numVal(lapsEl);
     document.getElementById('ls-endurance')!.textContent = Number.isFinite(end) && end > 0 ? `${Math.floor(end / 60)}m ${(end % 60).toFixed(0)}s endurance` : '—';
     // speed profile
     const p = palette();
@@ -188,18 +193,19 @@ const PARAMS = [
   (async () => {
     applyChartDefaults();
     const rows = await loadMaster();
-    mass = (() => { const v = rows.mass_total?.value; return v === null || v === undefined ? NaN : Number(v); })();
+    mass = toNum(rows.mass_total?.value);
     decorateLinkedCells(document, rows);
-    const saved = await loadToolJson<any>(TOOL, {});
-    if (saved?.params) for (const [k, v] of Object.entries(saved.params)) { const el = document.querySelector(`[data-in="${k}"]`) as HTMLInputElement | null; if (el && v != null) el.value = String(v); }
+    const saved = await doc.load();
+    for (const [k, v] of Object.entries(saved?.params ?? {})) setNum(document.querySelector(`[data-in="${k}"]`), v);
+    setNum(lapsEl, saved?.laps); setNum(fuelEl, saved?.fuelPerLap);
 
     // Use the shared store, not private copies (P2-14): grip from the Master,
     // power and aero from the tools that contribute them. Where a shared value
     // exists the matching input becomes a read-only linked mirror (and is not
     // saved); where it doesn't, the local input stays an editable fallback.
     const outs = await loadToolOutputsMap();
-    const mnum = (k: string) => { const v = rows[k]?.value; return v == null ? NaN : Number(v); };
-    const onum = (k: string) => { const v = outs[k]?.value; return v == null ? NaN : Number(v); };
+    const mnum = (k: string) => toNum(rows[k]?.value);
+    const onum = (k: string) => toNum(outs[k]?.value);
     const link = (inKey: string, val: number, src: string) => {
       const el = document.querySelector(`[data-in="${inKey}"]`) as HTMLInputElement | null;
       if (!el || !Number.isFinite(val)) return;
@@ -217,18 +223,16 @@ const PARAMS = [
     recompute();
 
     document.querySelectorAll('[data-in]').forEach((el) => el.addEventListener('input', () => { recompute(); persist(); }));
-    document.getElementById('ls-laps')!.addEventListener('input', recompute);
-    document.getElementById('ls-contribute')!.addEventListener('click', async () => {
-      const st = document.getElementById('ls-contribute-status')!;
-      const laps = Number((document.getElementById('ls-laps') as HTMLInputElement).value) || 0;
-      const fuelPerLap = Number((document.getElementById('ls-fuel') as HTMLInputElement).value) || 0;
-      st.textContent = 'Saving…'; st.style.color = 'var(--ink-3)';
-      const err = await saveToolOutputs('lapsim', [
-        { key: 'lap_time_s', label: 'Lap time', value: Number.isFinite(lastLap) ? +lastLap.toFixed(3) : null, unit: 's' },
-        { key: 'endurance_fuel_l', label: 'Endurance fuel (laps × L/lap)', value: Number.isFinite(lastLap) ? +(fuelPerLap * laps).toFixed(2) : null, unit: 'L' },
-      ]);
-      st.textContent = err ? 'Failed: ' + err : 'Contributed ✓';
-      st.style.color = err ? 'var(--heritage)' : 'var(--state-linked)';
+    lapsEl.addEventListener('input', () => { recompute(); persist(); });
+    fuelEl.addEventListener('input', persist);
+    document.getElementById('ls-contribute')!.addEventListener('click', () => {
+      void publishOutputs({
+        tool: TOOL, doc, status: document.getElementById('ls-contribute-status'),
+        outputs: [
+          { key: 'lap_time_s', label: 'Lap time', value: outNum(lastLap), unit: 's' },
+          { key: 'endurance_fuel_l', label: 'Endurance fuel (laps × L/lap)', value: outNum(numVal(fuelEl) * numVal(lapsEl), 2), unit: 'L' },
+        ],
+      });
     });
     document.getElementById('ls-add-straight')!.addEventListener('click', () => { track.push({ kind: 'straight', length: 40, radius: 0 }); renderTrack(); recompute(); persist(); });
     document.getElementById('ls-add-corner')!.addEventListener('click', () => { track.push({ kind: 'corner', length: 20, radius: 15 }); renderTrack(); recompute(); persist(); });

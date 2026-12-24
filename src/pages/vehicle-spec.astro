@@ -145,7 +145,10 @@ const SOURCING: Record<string, string> = {
 </Base>
 
 <script>
-  import { loadMaster, setMasterValue, setFrozen, editFrozenParam, setMasterText, editFrozenText, fmt, debounce, loadPresets, saveNamedPreset, deletePreset, currentUserId } from '../lib/store';
+  import { loadMaster, setMasterValue, setFrozen, editFrozenParam, setMasterText, editFrozenText, fmt, loadPresetList, saveNamedPreset, deletePreset, currentUserId, isOffline, OFFLINE_WRITE } from '../lib/store';
+  import { KeyedSaver } from '../lib/keyed-saver';
+  import { onLeaving } from '../lib/leaving';
+  import { esc } from '../lib/html';
   import { showMasterAlert } from '../lib/linked';
   import { subscribeLive, liveToast, describeBurst } from '../lib/realtime';
   import { myRole, gateToLead, roleNote } from '../lib/roles';
@@ -209,6 +212,9 @@ const SOURCING: Record<string, string> = {
     setComputed('axle_load_rear', Number.isFinite(W) && Number.isFinite(ff) ? W * (1 - ff) : null);
   }
 
+  /** Set once editing is wired up: is an edit to this row still waiting to be sent? */
+  let unsaved: (key: string) => boolean = () => false;
+
   /**
    * Paint the table from a Master snapshot. Skips whatever the member is typing
    * in right now, so a teammate's change never yanks a half-typed number out
@@ -223,7 +229,7 @@ const SOURCING: Record<string, string> = {
       const input = tr.querySelector('[data-input]') as HTMLInputElement | null;
       const textInput = tr.querySelector('[data-input-text]') as HTMLInputElement | null;
       const live = textInput ?? input;
-      if (live && live === focused) continue;
+      if (live && (live === focused || unsaved(key))) continue;
       if (textInput) textInput.value = (row as any).text_value ?? '';
       else if (input) input.value = row.value === null || row.value === undefined ? '' : String(row.value);
       else setComputed(key, row.value as number | null);
@@ -287,9 +293,10 @@ const SOURCING: Record<string, string> = {
     const pSay = (m: string, ok = true) => { presetStatus.textContent = m; presetStatus.style.color = ok ? 'var(--state-linked)' : 'var(--heritage)'; };
     if (bar) bar.hidden = false;
     async function refreshPresetList() {
-      const presets = await loadPresets(PRESET_TOOL);
+      const { presets, error } = await loadPresetList(PRESET_TOOL);
+      if (error) return pSay('Presets did not load: ' + error, false);
       const names = Object.keys(presets).sort();
-      presetSel.innerHTML = '<option value="">— preset —</option>' + names.map((n) => `<option value="${n.replace(/"/g, '&quot;')}">${n}</option>`).join('');
+      presetSel.innerHTML = '<option value="">— preset —</option>' + names.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
     }
     const editableKeys = () => Array.from(document.querySelectorAll('[data-input]')).map((el) => (el as HTMLInputElement).closest('tr')?.getAttribute('data-key')).filter(Boolean) as string[];
     document.getElementById('vs-preset-save')!.addEventListener('click', async () => {
@@ -304,7 +311,8 @@ const SOURCING: Record<string, string> = {
     });
     document.getElementById('vs-preset-load')!.addEventListener('click', async () => {
       const name = presetSel.value; if (!name) return pSay('Pick a preset first.', false);
-      const presets = await loadPresets<{ values: Record<string, number> }>(PRESET_TOOL);
+      const { presets, error } = await loadPresetList<{ values: Record<string, number> }>(PRESET_TOOL);
+      if (error) return pSay('Load failed: ' + error, false);
       const values = presets[name]?.values; if (!values) return pSay('Preset not found.', false);
       pSay('Loading…', true);
       const errs: string[] = [];
@@ -324,13 +332,24 @@ const SOURCING: Record<string, string> = {
     });
     refreshPresetList();
 
-    const saveNormal = debounce(async (key: string, value: number) => {
+    // One timer per row, and whatever is still waiting is sent when the page goes away.
+    const labelOf = (key: string) => (cell(key)?.querySelector('[data-input],[data-input-text]') as HTMLInputElement | null)?.getAttribute('aria-label') ?? key;
+    const values = new KeyedSaver<number | null>(async (key, value, leaving) => {
+      if (!leaving && isOffline()) return setStatus(OFFLINE_WRITE, 'var(--amber-text)');
       setStatus('Saving…');
-      const err = await setMasterValue(key, value);
-      if (err) return setStatus('Save failed: ' + err, 'var(--heritage)');
+      const err = await setMasterValue(key, value, leaving);
+      if (err) return setStatus(`${labelOf(key)}: save failed: ${err}`, 'var(--heritage)');
       recomputeDerived();
-      setStatus('Saved ✓', 'var(--state-linked)');
-    }, 500);
+      setStatus(value === null ? `${labelOf(key)} cleared ✓ Tools that use it now show “—”.` : 'Saved ✓', 'var(--state-linked)');
+    });
+    const texts = new KeyedSaver<string>(async (key, text, leaving) => {
+      if (!leaving && isOffline()) return setStatus(OFFLINE_WRITE, 'var(--amber-text)');
+      setStatus('Saving…');
+      const err = await setMasterText(key, text, leaving);
+      setStatus(err ? `${labelOf(key)}: save failed: ${err}` : 'Saved ✓', err ? 'var(--heritage)' : 'var(--state-linked)');
+    });
+    onLeaving(() => { values.flush(true); texts.flush(true); });
+    unsaved = (key) => values.has(key) || texts.has(key);
 
     async function saveFrozen(key: string, value: number) {
       // Coupling prompt (handbook §H): surface the knock-ons before logging.
@@ -351,29 +370,33 @@ const SOURCING: Record<string, string> = {
     document.querySelectorAll('[data-input]').forEach((el) => {
       const input = el as HTMLInputElement;
       const key = input.closest('tr')?.getAttribute('data-key'); if (!key) return;
-      if (frozenState[key]) {
-        input.addEventListener('change', async () => {
-          const v = Number(input.value);
-          if (input.value.trim() === '' || !Number.isFinite(v)) return;
-          const ok = await saveFrozen(key, v);
-          if (!ok) { const m = await loadMaster(); if (m[key]) input.value = m[key].value === null ? '' : String(m[key].value); }
-        });
-      } else {
-        input.addEventListener('input', () => {
-          if (input.value.trim() === '') { setStatus('Cleared — enter a number to save.', 'var(--ink-3)'); return; }
-          const v = Number(input.value);
-          if (!Number.isFinite(v)) return setStatus('Enter a number', 'var(--heritage)');
-          saveNormal(key, v);
-        });
-      }
+      // Frozen or not is decided when you edit, not when the page opened: a lead may
+      // have frozen or released the row since.
+      input.addEventListener('input', () => {
+        if (frozenState[key]) return;
+        if (input.value.trim() === '') { values.cancel(key); setStatus('Cleared. Leave the box to save it as blank.', 'var(--ink-3)'); return; }
+        const v = Number(input.value);
+        if (!Number.isFinite(v)) return setStatus('Enter a number', 'var(--heritage)');
+        values.touch(key, v);
+      });
+      input.addEventListener('change', async () => {
+        const blank = input.value.trim() === '';
+        if (!frozenState[key]) {
+          // `badInput` is a box holding something that is not a number: not a clear.
+          if (blank && !input.validity.badInput) values.touch(key, null);
+          values.flush();
+          return;
+        }
+        const v = Number(input.value);
+        if (blank || !Number.isFinite(v)) {
+          setStatus(`${labelOf(key)} is frozen: unfreeze it before clearing it.`, 'var(--heritage)');
+        } else if (await saveFrozen(key, v)) return;
+        const m = await loadMaster();
+        if (m[key]) input.value = m[key].value === null ? '' : String(m[key].value);
+      });
     });
 
     // Text "selected" keys (0008): same freeze mechanic, via text paths.
-    const saveNormalText = debounce(async (key: string, text: string) => {
-      setStatus('Saving…');
-      const err = await setMasterText(key, text);
-      setStatus(err ? 'Save failed: ' + err : 'Saved ✓', err ? 'var(--heritage)' : 'var(--state-linked)');
-    }, 500);
     async function saveFrozenText(key: string, text: string) {
       const knock = COUPLING_BY_KEY[key];
       const msg = `"${key}" is frozen.` + (knock ? `\n\nThis also affects: ${knock}\n\n` : '\n\n') + 'enter a reason for this change (recorded in the Change Log):';
@@ -388,14 +411,12 @@ const SOURCING: Record<string, string> = {
     document.querySelectorAll('[data-input-text]').forEach((el) => {
       const input = el as HTMLInputElement;
       const key = input.closest('tr')?.getAttribute('data-key'); if (!key) return;
-      if (frozenState[key]) {
-        input.addEventListener('change', async () => {
-          const ok = await saveFrozenText(key, input.value);
-          if (!ok) { const m = await loadMaster(); if (m[key]) input.value = (m[key] as any).text_value ?? ''; }
-        });
-      } else {
-        input.addEventListener('input', () => saveNormalText(key, input.value));
-      }
+      input.addEventListener('input', () => { if (!frozenState[key]) texts.touch(key, input.value); });
+      input.addEventListener('change', async () => {
+        if (!frozenState[key] || await saveFrozenText(key, input.value)) return;
+        const m = await loadMaster();
+        if (m[key]) input.value = (m[key] as any).text_value ?? '';
+      });
     });
 
     // Freezing/unfreezing is the gate mechanic, so it is lead-only (migration

@@ -11,13 +11,13 @@
  * It is also where shared state stays honest while the page is open (feature
  * review Tier 1 #1/#2): a Master change elsewhere re-reads, re-decorates and
  * recomputes with a visible note, and two members editing the same tool's inputs
- * get an explicit choice instead of a silent last-write-wins.
+ * get an explicit choice instead of a silent last-write-wins (team-doc.ts).
  */
 import Chart from 'chart.js/auto';
-import {
-  loadMaster, loadToolOutputsMap, loadToolStateVersioned, saveToolStateVersioned, saveToolOutputs,
-  STATE_CONFLICT, OFFLINE_WRITE, isOffline, fmt, debounce, type StateVersion,
-} from '../store';
+import { loadMaster, loadToolOutputsMap, fmt } from '../store';
+import { teamDoc } from '../team-doc';
+import { publishOutputs, outNum } from '../publish';
+import { numVal, setNum, toNum } from '../fields';
 import { decorateLinkedCells } from '../linked';
 import { subscribeLive, liveToast, describeBurst } from '../realtime';
 import { mountIterations } from '../iterations';
@@ -60,7 +60,7 @@ export async function mountCalculator(spec: CalcSpec): Promise<CalcHandle | unde
   // Master: start from the SSR seed on each linked cell, then overlay live values.
   const master: Flat = {};
   scope.querySelectorAll<HTMLElement>('[data-master]').forEach((el) => {
-    master[el.dataset.master!] = Number(el.dataset.seed);
+    master[el.dataset.master!] = toNum(el.dataset.seed);
   });
   // Contributed results (tool_outputs) linked the same way — `data-output="cd_a"`
   // — so a tool can read another tool's published number instead of keeping a
@@ -73,7 +73,9 @@ export async function mountCalculator(spec: CalcSpec): Promise<CalcHandle | unde
     if (Object.keys(loaded).length) {
       scope!.querySelectorAll<HTMLElement>('[data-master]').forEach((el) => {
         const k = el.dataset.master!;
-        if (loaded[k]) master[k] = Number(loaded[k].value);
+        // A blank Master value must stay "no number": Number(null) is 0, and a tool
+        // that computes on a silent zero looks like it worked (audit 2026-12-24).
+        if (loaded[k]) master[k] = toNum(loaded[k].value);
       });
     }
     // Decorate each linked cell by its Master state (not set / unfrozen / frozen).
@@ -97,22 +99,24 @@ export async function mountCalculator(spec: CalcSpec): Promise<CalcHandle | unde
 
   const readInp = (): Flat => {
     const inp: Flat = {};
-    for (const i of inputs) inp[i.dataset.in!] = Number(i.value);
+    for (const i of inputs) inp[i.dataset.in!] = numVal(i);
     return inp;
   };
 
-  // Load the team's shared inputs and apply them.
-  const applyState = (state: Record<string, number>) => {
-    for (const i of inputs) if (state[i.dataset.in!] !== undefined) i.value = String(state[i.dataset.in!]);
+  // The team's shared inputs: load them, and save them back as they are edited.
+  // An input the saved copy doesn't mention keeps its default; one saved as blank
+  // stays blank.
+  const applyState = (state: Record<string, number | null>) => {
+    for (const i of inputs) setNum(i, state[i.dataset.in!]);
   };
-  const defaults = readInp();
-  const first = await loadToolStateVersioned(spec.tool, defaults);
-  let version: StateVersion = first.version;
-  applyState(first.data);
-  // Versions THIS tab wrote, so an incoming realtime echo of our own save is
-  // recognised by the stamp — not by user id, which can't tell two tabs of the
-  // same member apart (audit P3-11).
-  const myVersions = new Set<string>();
+  const doc = teamDoc<Record<string, number | null>>({
+    tool: spec.tool,
+    status: saveStatus,
+    read: readInp,
+    apply: (state) => { applyState(state); recompute(); },
+  });
+  const saved = await doc.load();
+  if (saved) applyState(saved);
 
   const charts = new Map<string, Chart>();
   let lastOut: Out = {};
@@ -152,92 +156,21 @@ export async function mountCalculator(spec: CalcSpec): Promise<CalcHandle | unde
     return out;
   }
 
-  /**
-   * The conflict bar: shown when a teammate wrote this tool's inputs after we
-   * loaded them. Two honest choices — take theirs (drops my unsaved edits) or
-   * keep mine (overwrites theirs). We never guess which is wanted.
-   */
-  function showConflict(): void {
-    let bar = scope!.querySelector<HTMLElement>('[data-conflict]');
-    if (bar) return;
-    bar = document.createElement('div');
-    bar.setAttribute('data-conflict', '');
-    bar.setAttribute('role', 'alert');
-    bar.style.cssText = 'border:1px solid var(--amber);border-left:3px solid var(--amber);'
-      + 'background:var(--surface-2);border-radius:var(--radius);padding:0.55rem 0.7rem;'
-      + 'margin:0.6rem 0;font-size:var(--fs-200);color:var(--amber-text);display:flex;'
-      + 'gap:0.6rem;align-items:center;flex-wrap:wrap;';
-    bar.innerHTML = '<span style="flex:1;">Another member changed these inputs while you were editing.</span>'
-      + '<button class="btn btn-ghost" data-conflict-take style="font-size:var(--fs-100);">Load theirs</button>'
-      + '<button class="btn btn-ghost" data-conflict-keep style="font-size:var(--fs-100);">Keep mine</button>';
-    const host = saveStatus?.parentElement ?? scope!;
-    host.insertBefore(bar, saveStatus ?? null);
-    bar.querySelector('[data-conflict-take]')!.addEventListener('click', async () => {
-      const fresh = await loadToolStateVersioned(spec.tool, defaults);
-      version = fresh.version;
-      applyState(fresh.data);
-      recompute();
-      bar!.remove();
-      if (saveStatus) { saveStatus.textContent = 'Loaded their inputs ✓'; saveStatus.style.color = 'var(--state-linked)'; }
-    });
-    bar.querySelector('[data-conflict-keep]')!.addEventListener('click', async () => {
-      const fresh = await loadToolStateVersioned(spec.tool, defaults);
-      version = fresh.version;             // adopt their version, then overwrite it
-      bar!.remove();
-      persist();
-    });
-  }
+  // Back online: the Master may have moved while we were away. (The inputs' own
+  // unsaved edits are retried by the team document.)
+  window.addEventListener('online', async () => { await refreshMaster(); recompute(); });
 
-  let unsaved = false;
-  const persist = debounce(async () => {
-    if (isOffline()) {
-      // Offline: keep computing (the maths is local) but never pretend to save.
-      unsaved = true;
-      if (saveStatus) { saveStatus.textContent = OFFLINE_WRITE; saveStatus.style.color = 'var(--amber-text)'; }
-      return;
-    }
-    if (saveStatus) saveStatus.textContent = 'Saving…';
-    const res = await saveToolStateVersioned(spec.tool, readInp(), version);
-    if (res.error === STATE_CONFLICT) {
-      if (saveStatus) { saveStatus.textContent = 'Not saved — conflicting edit'; saveStatus.style.color = 'var(--amber-text)'; }
-      showConflict();
-      return;
-    }
-    version = res.version;
-    if (res.version) myVersions.add(res.version);
-    unsaved = !!res.error;
-    if (saveStatus) {
-      saveStatus.textContent = res.error ? 'Save failed: ' + res.error : 'Saved ✓';
-      saveStatus.style.color = res.error ? 'var(--heritage)' : 'var(--state-linked)';
-    }
-  }, 600);
-
-  // Back online with edits that never landed: re-read the Master (it may have
-  // moved while we were away) and offer the save again.
-  window.addEventListener('online', async () => {
-    await refreshMaster();
-    recompute();
-    if (unsaved) persist();
-  });
-
-  inputs.forEach((i) => i.addEventListener('input', () => { recompute(); persist(); }));
+  inputs.forEach((i) => i.addEventListener('input', () => { recompute(); doc.save(); }));
 
   const contributeBtn = scope.querySelector<HTMLButtonElement>('[data-contribute]');
   if (contributeBtn && spec.toMaster) {
     const status = scope.querySelector<HTMLElement>('[data-contribute-status]');
-    contributeBtn.addEventListener('click', async () => {
+    contributeBtn.addEventListener('click', () => {
       recompute();
-      if (status) { status.textContent = 'Saving…'; status.style.color = 'var(--ink-3)'; }
-      const outs = spec.toMaster!.map((m) => {
-        const raw = lastOut[m.from];
-        const num = typeof raw === 'number' ? raw : Number(raw);
-        return { key: m.key, label: m.label, unit: m.unit, value: Number.isFinite(num) ? +num.toFixed(4) : null };
+      void publishOutputs({
+        tool: spec.tool, status, doc,
+        outputs: spec.toMaster!.map((m) => ({ key: m.key, label: m.label, unit: m.unit, value: outNum(lastOut[m.from], 4) })),
       });
-      const err = await saveToolOutputs(spec.tool, outs);
-      if (status) {
-        status.textContent = err ? 'Failed: ' + err : 'Contributed ✓';
-        status.style.color = err ? 'var(--heritage)' : 'var(--state-linked)';
-      }
     });
   }
 
@@ -249,14 +182,14 @@ export async function mountCalculator(spec: CalcSpec): Promise<CalcHandle | unde
   // clicks this tool's Contribute button, if it has one, to share the chosen setup.
   mountIterations({ tool: spec.tool, scope });
 
-  // Live shared state. A Master move recomputes this tool with a visible note; a
-  // teammate's edit to the same tool raises the conflict bar instead of landing
-  // silently. Freshness only: if Realtime is unavailable nothing changes except
+  // Live shared state. A Master move recomputes this tool with a visible note.
+  // (A teammate's edit to the same inputs is handled by the team document.)
+  // Freshness only: if Realtime is unavailable nothing changes except
   // that you need a reload to see their work.
   const watched = new Set(Array.from(scope.querySelectorAll<HTMLElement>('[data-master]')).map((el) => el.dataset.master!));
   subscribeLive({
     name: `tool-${spec.tool}`,
-    tables: watchedOutputs.size ? ['vehicle_spec', 'tool_state', 'tool_outputs'] : ['vehicle_spec', 'tool_state'],
+    tables: watchedOutputs.size ? ['vehicle_spec', 'tool_outputs'] : ['vehicle_spec'],
     onChange: async (events) => {
       const mine = events.filter((e) => e.table === 'vehicle_spec' && watched.has((e.row?.key ?? e.old?.key) as string));
       const outs = events.filter((e) => e.table === 'tool_outputs' && watchedOutputs.has((e.row?.key ?? e.old?.key) as string));
@@ -266,12 +199,6 @@ export async function mountCalculator(spec: CalcSpec): Promise<CalcHandle | unde
         liveToast(mine.length
           ? `Vehicle Spec changed (${describeBurst(mine)}) — recalculated.`
           : 'A linked tool result was re-contributed — recalculated.');
-      }
-      const stateEvent = events.find((e) => e.table === 'tool_state' && (e.row?.tool ?? e.old?.tool) === spec.tool);
-      if (stateEvent && stateEvent.row) {
-        const stamp = stateEvent.row.updated_at ?? null;
-        if (stamp && myVersions.has(stamp)) version = stamp;             // our own write landing back
-        else if (stamp !== version) showConflict();                     // someone else (or our other tab)
       }
     },
   });

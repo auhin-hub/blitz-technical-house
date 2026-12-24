@@ -166,7 +166,10 @@ const POWER_OUTPUTS = [{ key: 'total', label: 'Total current = SUM(loads)', unit
   import { powerCompute, LOADS } from '../lib/calc/elec-power';
   import { batteryCompute, wireDropCompute } from '../lib/calc/extras';
   import { DAQ_PLAN_SEED, DAQ_COLS, channelBusLoad, type DaqChannel } from '../lib/calc/daq-plan';
-  import { loadToolJson, saveToolJson, saveToolOutputs, debounce } from '../lib/store';
+  import { teamDoc } from '../lib/team-doc';
+  import { publishOutputs, outNum } from '../lib/publish';
+  import { numVal } from '../lib/fields';
+  import { esc } from '../lib/html';
   import { mountListControls } from '../lib/list-controls';
   import { toCsv, parseCsv, missingColumns } from '../lib/csv';
   import { applyChartDefaults, palette, watchTheme } from '../lib/chart-theme';
@@ -179,18 +182,14 @@ const POWER_OUTPUTS = [{ key: 'total', label: 'Total current = SUM(loads)', unit
   const wStatus = document.getElementById('wiring-status')!;
   let wires: Wire[] = [];
 
-  const saveWires = debounce(async () => {
-    wStatus.textContent = 'Saving…';
-    const err = await saveToolJson('elec_wiring', { rows: wires });
-    wStatus.textContent = err ? 'Save failed: ' + err : 'Saved ✓';
-    wStatus.style.color = err ? 'var(--heritage)' : 'var(--state-linked)';
-  }, 600);
+  const wireDoc = teamDoc<{ rows?: Wire[] }>({ tool: 'elec_wiring', status: wStatus, read: () => ({ rows: wires }) });
+  const saveWires = wireDoc.save;
 
   function renderWires() {
     body.innerHTML = wires.map((w, i) => `
       <tr style="border-bottom:1px solid var(--rule);">
         <td style="padding:0.3rem 0.4rem;" class="mono">${i + 1}</td>
-        ${WIRE_COLS.map((c) => `<td style="padding:0.3rem 0.4rem;"><input data-i="${i}" data-c="${c}" value="${(w[c] ?? '').replace(/"/g, '&quot;')}" style="width:100px;background:var(--surface-2);border:1px solid var(--rule);border-radius:var(--radius-sm);color:var(--ink);padding:0.25rem 0.4rem;font-family:var(--font-mono);font-size:var(--fs-200);"></td>`).join('')}
+        ${WIRE_COLS.map((c) => `<td style="padding:0.3rem 0.4rem;"><input data-i="${i}" data-c="${c}" aria-label="Row ${i + 1} ${c}" value="${esc(w[c])}" style="width:100px;background:var(--surface-2);border:1px solid var(--rule);border-radius:var(--radius-sm);color:var(--ink);padding:0.25rem 0.4rem;font-family:var(--font-mono);font-size:var(--fs-200);"></td>`).join('')}
         <td style="padding:0.3rem 0.4rem;"><button class="btn btn-ghost" data-del="${i}" style="font-size:var(--fs-200);padding:0.2rem 0.5rem;">✕</button></td>
       </tr>`).join('');
     body.querySelectorAll<HTMLInputElement>('input[data-i]').forEach((inp) =>
@@ -202,8 +201,8 @@ const POWER_OUTPUTS = [{ key: 'total', label: 'Total current = SUM(loads)', unit
   document.getElementById('wiring-add')!.addEventListener('click', () => { wires.push(emptyWire()); renderWires(); saveWires(); });
 
   (async () => {
-    const data = await loadToolJson<{ rows: Wire[] }>('elec_wiring', { rows: [] });
-    wires = Array.isArray(data.rows) ? data.rows : [];
+    const data = await wireDoc.load();
+    wires = Array.isArray(data?.rows) ? data!.rows : [];
     if (wires.length === 0) wires = [emptyWire()];
     renderWires();
   })();
@@ -267,17 +266,12 @@ const POWER_OUTPUTS = [{ key: 'total', label: 'Total current = SUM(loads)', unit
   let daqChart: Chart | null = null;
   const txtS = 'background:var(--surface-2);border:1px solid var(--rule);border-radius:var(--radius-sm);color:var(--ink);padding:0.2rem 0.35rem;font-size:var(--fs-200);';
   const numS = txtS + 'width:62px;text-align:right;font-family:var(--font-mono);';
-  const escA = (s: string) => (s ?? '').replace(/"/g, '&quot;');
   const DAQ_NUM = new Set(['qty', 'rate_hz', 'bytes_per_sample']);
   const emptyChannel = (): DaqChannel => ({ channel_id: '', channel_name: '', sensor_type: '', qty: 1, location: '', rate_hz: 0, bytes_per_sample: 1, unit: '', range_min: null, range_max: null, subsystem: '', validates: '', notes: '' });
   const capEl = () => document.getElementById('daq-capacity') as HTMLInputElement;
 
-  const daqSaveDeb = debounce(async () => {
-    daqSave.textContent = 'Saving…';
-    const err = await saveToolJson('daq', { channels });
-    daqSave.textContent = err ? 'Save failed: ' + err : 'Saved ✓';
-    daqSave.style.color = err ? 'var(--heritage)' : 'var(--state-linked)';
-  }, 600);
+  const daqDoc = teamDoc<any>({ tool: 'daq', status: daqSave, read: () => ({ channels }) });
+  const daqSaveDeb = daqDoc.save;
 
   function daqRecompute() {
     let total = 0;
@@ -302,17 +296,17 @@ const POWER_OUTPUTS = [{ key: 'total', label: 'Total current = SUM(loads)', unit
   function renderDaq() {
     daqBody.innerHTML = channels.map((c, i) => `
       <tr style="border-bottom:1px solid var(--rule);">
-        <td style="padding:0.2rem 0.35rem;"><input data-i="${i}" data-k="channel_id" value="${escA(c.channel_id)}" style="${txtS}width:52px;" aria-label="id"></td>
-        <td style="padding:0.2rem 0.35rem;"><input data-i="${i}" data-k="channel_name" value="${escA(c.channel_name)}" style="${txtS}width:150px;" aria-label="channel"></td>
-        <td style="padding:0.2rem 0.35rem;"><input data-i="${i}" data-k="sensor_type" value="${escA(c.sensor_type)}" style="${txtS}width:120px;" aria-label="sensor"></td>
-        <td style="padding:0.2rem 0.35rem;"><input data-i="${i}" data-k="subsystem" value="${escA(c.subsystem)}" list="daq-subsystems" style="${txtS}width:100px;" aria-label="subsystem"></td>
+        <td style="padding:0.2rem 0.35rem;"><input data-i="${i}" data-k="channel_id" value="${esc(c.channel_id)}" style="${txtS}width:52px;" aria-label="id"></td>
+        <td style="padding:0.2rem 0.35rem;"><input data-i="${i}" data-k="channel_name" value="${esc(c.channel_name)}" style="${txtS}width:150px;" aria-label="channel"></td>
+        <td style="padding:0.2rem 0.35rem;"><input data-i="${i}" data-k="sensor_type" value="${esc(c.sensor_type)}" style="${txtS}width:120px;" aria-label="sensor"></td>
+        <td style="padding:0.2rem 0.35rem;"><input data-i="${i}" data-k="subsystem" value="${esc(c.subsystem)}" list="daq-subsystems" style="${txtS}width:100px;" aria-label="subsystem"></td>
         <td style="padding:0.2rem 0.35rem;text-align:right;"><input type="number" step="any" data-i="${i}" data-k="qty" value="${c.qty}" style="${numS}" aria-label="qty"></td>
         <td style="padding:0.2rem 0.35rem;text-align:right;"><input type="number" step="any" data-i="${i}" data-k="rate_hz" value="${c.rate_hz}" style="${numS}" aria-label="rate"></td>
         <td style="padding:0.2rem 0.35rem;text-align:right;"><input type="number" step="any" data-i="${i}" data-k="bytes_per_sample" value="${c.bytes_per_sample}" style="${numS}" aria-label="bytes"></td>
         <td style="padding:0.2rem 0.35rem;text-align:right;" class="mono" data-load="${i}">—</td>
         <td style="padding:0.2rem 0.35rem;"><button class="btn btn-ghost" data-del="${i}" style="font-size:var(--fs-200);padding:0.15rem 0.45rem;" aria-label="delete">✕</button></td>
       </tr>`).join('') +
-      `<datalist id="daq-subsystems">${[...new Set(channels.map((c) => c.subsystem).filter(Boolean))].map((s) => `<option value="${escA(s)}">`).join('')}</datalist>`;
+      `<datalist id="daq-subsystems">${[...new Set(channels.map((c) => c.subsystem).filter(Boolean))].map((s) => `<option value="${esc(s)}">`).join('')}</datalist>`;
     daqBody.querySelectorAll<HTMLInputElement>('input[data-i]').forEach((inp) => {
       const i = +inp.dataset.i!, k = inp.dataset.k! as keyof DaqChannel;
       inp.addEventListener('input', () => {
@@ -351,15 +345,13 @@ const POWER_OUTPUTS = [{ key: 'total', label: 'Total current = SUM(loads)', unit
   document.getElementById('daq-reset')!.addEventListener('click', () => { if (!confirm('Replace all channels with the default plan?')) return; channels = DAQ_PLAN_SEED.map((c) => ({ ...c })); renderDaq(); daqRecompute(); daqSaveDeb(); });
   capEl().addEventListener('input', daqRecompute);
 
-  document.getElementById('daq-contribute')!.addEventListener('click', async () => {
-    const st = document.getElementById('daq-contribute-status')!;
-    st.textContent = 'Saving…'; st.style.color = 'var(--ink-3)';
+  document.getElementById('daq-contribute')!.addEventListener('click', () => {
     const total = channels.reduce((s, c) => s + channelBusLoad(c), 0);
-    const cap = Number(capEl().value) || 0;
-    const util = cap > 0 ? (total / cap) * 100 : null;
-    const err = await saveToolOutputs('daq', [{ key: 'bus_utilisation', label: 'CAN bus utilisation', value: util == null ? null : +util.toFixed(2), unit: '%' }]);
-    st.textContent = err ? 'Failed: ' + err : 'Contributed ✓';
-    st.style.color = err ? 'var(--heritage)' : 'var(--state-linked)';
+    const cap = numVal(capEl());
+    void publishOutputs({
+      tool: 'daq', doc: daqDoc, status: document.getElementById('daq-contribute-status'),
+      outputs: [{ key: 'bus_utilisation', label: 'CAN bus utilisation', value: cap > 0 ? outNum((total / cap) * 100, 2) : null, unit: '%' }],
+    });
   });
 
   mountListControls({
@@ -372,7 +364,7 @@ const POWER_OUTPUTS = [{ key: 'total', label: 'Total current = SUM(loads)', unit
 
   (async () => {
     applyChartDefaults();
-    const saved = await loadToolJson<any>('daq', {});
+    const saved = await daqDoc.load();
     channels = Array.isArray(saved?.channels) ? saved.channels : DAQ_PLAN_SEED.map((c) => ({ ...c }));
     if (!channels.length) channels = DAQ_PLAN_SEED.map((c) => ({ ...c }));
     renderDaq(); daqRecompute();

@@ -76,7 +76,8 @@ import { url } from '../lib/config';
   import { componentReadiness, blockingSummary, unfrozenUpstream, assigneeKey, assigneeLabel, matchesAssignee, type Component, type Prereq, type MasterCell, type Bin } from '../lib/calc/readiness';
   import { loadMembers, myRole, type MemberRow } from '../lib/roles';
   import { subscribeLive, liveToast, describeBurst } from '../lib/realtime';
-  import { loadMaster, loadToolOutputsMap, loadToolJson, saveToolJson, debounce } from '../lib/store';
+  import { loadMaster, loadToolOutputsMap } from '../lib/store';
+  import { teamDoc } from '../lib/team-doc';
   import { mountListControls } from '../lib/list-controls';
   import { toCsv, parseCsv, missingColumns } from '../lib/csv';
 
@@ -113,10 +114,8 @@ import { url } from '../lib/config';
     return opts.join('') + extra.join('');
   }
 
-  const persist = debounce(async () => {
-    const err = await saveToolJson(TOOL, { components });
-    say(err ? 'Save failed: ' + err : 'Saved ✓', !err);
-  }, 600);
+  const doc = teamDoc<any>({ tool: TOOL, status: statusEl, read: () => ({ components }) });
+  const persist = doc.save;
 
   // ---- CSV (one row per prerequisite) ----
   const CSV_COLS = ['component', 'owner_team', 'subassembly', 'prerequisite', 'default_bin', 'source_type', 'source_key', 'produced_by_team', 'notes', 'assignee_email'];
@@ -243,7 +242,7 @@ import { url } from '../lib/config';
   }
 
   (async () => {
-    const [mRows, oMap, saved, roster, mine] = await Promise.all([loadMaster(), loadToolOutputsMap(), loadToolJson<any>(TOOL, {}), loadMembers(), myRole()]);
+    const [mRows, oMap, saved, roster, mine] = await Promise.all([loadMaster(), loadToolOutputsMap(), doc.load(), loadMembers(), myRole()]);
     people = roster;
     me = assigneeKey(mine.email);
     master = Object.fromEntries(Object.entries(mRows).map(([k, v]) => [k, { value: (v as any).value ?? null, text_value: (v as any).text_value ?? null, frozen: !!(v as any).frozen }]));

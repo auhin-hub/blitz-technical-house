@@ -78,7 +78,7 @@ import { url } from '../lib/config';
 <script>
   import Chart from 'chart.js/auto';
   import { tableUnitPrice, costSummary, num } from '../lib/calc/cost';
-  import { loadToolJson, saveToolJson, debounce } from '../lib/store';
+  import { teamDoc } from '../lib/team-doc';
   import { mountListControls } from '../lib/list-controls';
   import { esc } from '../lib/html';
   import { toCsv, parseCsv, downloadText, missingColumns } from '../lib/csv';
@@ -86,8 +86,11 @@ import { url } from '../lib/config';
   import { url } from '../lib/config';
 
   const TOOL = 'cost';
-  const SYSTEMS = ['Brake', 'Drivetrain', 'Engine & Exhaust', 'Frame & Body', 'Electrical', 'Steering', 'Suspension', 'Wheels/Hubs', 'Misc'];
-  const TEAMS = ['VD', 'Chassis', 'Aero', 'Ergonomics', 'Powertrain', 'ECS', 'Brake'];
+  const SYSTEMS = ['Brake', 'Drivetrain', 'Engine & Exhaust', 'Frame & Body', 'Electrical', 'Steering', 'Suspension', 'Wheels/Hubs', 'Miscellaneous, Finish & Assembly', 'Misc'];
+  const TEAMS = ['VD', 'Chassis', 'Aero', 'Ergonomics', 'Powertrain', 'ECS', 'Brake', 'Misc'];
+  /** Options for a drop-down. A value that isn't in the list is added, never shown as the first one. */
+  const options = (list: string[], value: string) => (list.includes(value) || !value ? list : [value, ...list])
+    .map((s) => `<option${s === value ? ' selected' : ''}>${esc(s)}</option>`).join('');
   const body = document.getElementById('cost-body')!;
   const saveEl = document.getElementById('cost-save2')!;
   let chart: Chart | null = null;
@@ -112,12 +115,8 @@ import { url } from '../lib/config';
   const inp = 'background:var(--surface-2);border:1px solid var(--rule);border-radius:var(--radius-sm);color:var(--ink);padding:0.2rem 0.35rem;font-size:var(--fs-200);';
   const n = (s: string) => (s.trim() === '' ? null : Number(s));
 
-  const persist = debounce(async () => {
-    saveEl.textContent = 'Saving…';
-    const err = await saveToolJson(TOOL, { parts, pvf, requests });
-    saveEl.textContent = err ? 'Save failed: ' + err : 'Saved ✓';
-    saveEl.style.color = err ? 'var(--heritage)' : 'var(--state-linked)';
-  }, 600);
+  const doc = teamDoc<any>({ tool: TOOL, status: saveEl, read: () => ({ parts, pvf, requests }) });
+  const persist = doc.save;
 
   // ---- costing ----
   function matLinePrice(l: MatLine) { const r = matMap.get(l.matName); return r ? tableUnitPrice(r, l.size1, l.size2) * num(l.qty) : 0; }
@@ -144,35 +143,51 @@ import { url } from '../lib/config';
   }
   function partTotal(p: Part): number { return partUnit(p) * num(p.qty); }
 
+  /** Older saves hold a multiplier as "name (×2)", which matched nothing and priced as ×1. */
+  function cleanParts(list: Part[]): Part[] {
+    for (const p of list) for (const l of p.fca?.processes ?? []) l.multName = (l.multName ?? '').replace(/ \(×[\d.]+\)$/, '');
+    return list;
+  }
+
   function renderBom() {
     body.innerHTML = parts.map((p, i) => {
       const unit = partUnit(p), tot = partTotal(p);
       return `<tr style="border-bottom:1px solid var(--rule);">
-        <td style="padding:0.2rem 0.3rem;"><select data-i="${i}" data-k="system" style="${inp}">${SYSTEMS.map((s) => `<option${s === p.system ? ' selected' : ''}>${s}</option>`).join('')}</select></td>
+        <td style="padding:0.2rem 0.3rem;"><select data-i="${i}" data-k="system" style="${inp}" aria-label="system">${options(SYSTEMS, p.system)}</select></td>
         <td style="padding:0.2rem 0.3rem;"><input data-i="${i}" data-k="name" value="${esc(p.name)}" style="${inp}width:130px;" aria-label="name"></td>
         <td style="padding:0.2rem 0.3rem;"><input data-i="${i}" data-k="subassembly" value="${esc(p.subassembly)}" style="${inp}width:90px;" aria-label="sub-assembly"></td>
-        <td style="padding:0.2rem 0.3rem;"><select data-i="${i}" data-k="team" style="${inp}">${TEAMS.map((t) => `<option${t === p.team ? ' selected' : ''}>${t}</option>`).join('')}</select></td>
+        <td style="padding:0.2rem 0.3rem;"><select data-i="${i}" data-k="team" style="${inp}" aria-label="team">${options(TEAMS, p.team)}</select></td>
         <td style="padding:0.2rem 0.3rem;text-align:right;"><input type="number" step="any" data-i="${i}" data-k="qty" value="${p.qty ?? ''}" style="${inp}width:52px;text-align:right;" aria-label="quantity"></td>
-        <td style="padding:0.2rem 0.3rem;text-align:right;">${(p.fca || p.blocks) ? `<span class="mono" title="${p.fca ? 'from FCA' : 'from BOM block costs'}">${unit.toFixed(2)}</span>` : `<input type="number" step="any" data-i="${i}" data-k="unitManual" value="${p.unitManual ?? ''}" style="${inp}width:72px;text-align:right;" aria-label="unit cost">`}</td>
-        <td style="padding:0.2rem 0.3rem;text-align:right;" class="mono">${tot.toFixed(2)}</td>
+        <td style="padding:0.2rem 0.3rem;text-align:right;">${(p.fca || p.blocks) ? `<span class="mono" data-unit="${i}" title="${p.fca ? 'from FCA' : 'from BOM block costs'}">${unit.toFixed(2)}</span>` : `<input type="number" step="any" data-i="${i}" data-k="unitManual" value="${p.unitManual ?? ''}" style="${inp}width:72px;text-align:right;" aria-label="unit cost">`}</td>
+        <td style="padding:0.2rem 0.3rem;text-align:right;" class="mono" data-tot="${i}">${tot.toFixed(2)}</td>
         <td style="padding:0.2rem 0.3rem;"><button class="btn btn-ghost" data-fca="${i}" style="font-size:var(--fs-100);padding:0.1rem 0.4rem;">${p.fca ? 'edit' : '+ FCA'}</button></td>
-        <td style="padding:0.2rem 0.3rem;"><button class="btn btn-ghost" data-del="${i}" style="font-size:var(--fs-100);padding:0.1rem 0.4rem;">✕</button></td>
+        <td style="padding:0.2rem 0.3rem;"><button class="btn btn-ghost" data-del="${i}" style="font-size:var(--fs-100);padding:0.1rem 0.4rem;" aria-label="delete ${esc(p.name)}">✕</button></td>
       </tr>`;
     }).join('');
     body.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-i]').forEach((el) => {
       const i = +el.dataset.i!, k = el.dataset.k! as keyof Part;
-      const ev = el.tagName === 'SELECT' ? 'change' : 'input';
-      el.addEventListener(ev, () => { (parts[i] as any)[k] = (k === 'qty' || k === 'unitManual') ? n((el as HTMLInputElement).value) : (el as HTMLInputElement).value; renderSummary(); persist(); if (ev === 'change') renderBom(); });
+      el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
+        (parts[i] as any)[k] = (k === 'qty' || k === 'unitManual') ? n((el as HTMLInputElement).value) : (el as HTMLInputElement).value;
+        refreshPart(i); renderSummary(); persist();
+      });
     });
     body.querySelectorAll<HTMLButtonElement>('[data-fca]').forEach((b) => b.addEventListener('click', () => { const i = +b.dataset.fca!; if (!parts[i].fca) parts[i].fca = { materials: [], processes: [], fasteners: [], tooling: [] }; selected = i; renderFca(); renderBom(); persist(); }));
     body.querySelectorAll<HTMLButtonElement>('[data-del]').forEach((b) => b.addEventListener('click', () => { const i = +b.dataset.del!; parts.splice(i, 1); if (selected === i) selected = -1; renderBom(); renderSummary(); renderFca(); persist(); }));
+  }
+
+  /** Update one part's prices in place. Rebuilding the table would drop what is being typed. */
+  function refreshPart(i: number) {
+    const p = parts[i]; if (!p) return;
+    const unit = body.querySelector(`[data-unit="${i}"]`), tot = body.querySelector(`[data-tot="${i}"]`);
+    if (unit) unit.textContent = partUnit(p).toFixed(2);
+    if (tot) tot.textContent = partTotal(p).toFixed(2);
   }
 
   function renderSummary() {
     const rows = parts.map((p) => ({ system: p.system, total: partTotal(p) }));
     const s = costSummary(rows);
     document.getElementById('cost-total')!.textContent = s.total.toFixed(2);
-    document.getElementById('cost-summary')!.innerHTML = s.bySystem.map((x) => `<tr style="border-bottom:1px solid var(--rule);"><td style="padding:0.25rem 0.4rem;">${x.system}</td><td style="padding:0.25rem 0.4rem;text-align:right;" class="mono">${x.total.toFixed(2)}</td></tr>`).join('') || '<tr><td style="padding:0.3rem;color:var(--ink-3);">No parts yet.</td></tr>';
+    document.getElementById('cost-summary')!.innerHTML = s.bySystem.map((x) => `<tr style="border-bottom:1px solid var(--rule);"><td style="padding:0.25rem 0.4rem;">${esc(x.system)}</td><td style="padding:0.25rem 0.4rem;text-align:right;" class="mono">${x.total.toFixed(2)}</td></tr>`).join('') || '<tr><td style="padding:0.3rem;color:var(--ink-3);">No parts yet.</td></tr>';
     const p = palette();
     const cfg: any = { type: 'bar', data: { labels: s.bySystem.map((x) => x.system), datasets: [{ label: 'cost', data: s.bySystem.map((x) => +x.total.toFixed(2)), backgroundColor: p.sky }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } };
     if (chart) { chart.data = cfg.data; chart.update(); } else { const cv = document.getElementById('cost-chart') as HTMLCanvasElement | null; if (cv) chart = new Chart(cv, cfg); }
@@ -184,16 +199,24 @@ import { url } from '../lib/config';
     if (selected < 0 || !parts[selected]?.fca) { panel.hidden = true; return; }
     panel.hidden = false;
     const p = parts[selected], f = p.fca!;
+    /** A line whose name isn't in the cost tables has no price: say so, don't show 0.00. */
+    const linePrice = (blk: string, j: number): string => {
+      const l = (f as any)[blk][j];
+      const [name, map, price] = blk === 'materials' ? [l.matName, matMap, matLinePrice(l)] as const
+        : blk === 'processes' ? [l.procName, procMap, procLinePrice(l)] as const
+        : blk === 'fasteners' ? [l.fName, fastMap, fastLinePrice(l)] as const : [l.toolName, toolMap, toolLinePrice(l)] as const;
+      return name && !map.has(name) ? 'not in table' : price.toFixed(2);
+    };
     const matOpts = `<datalist id="fca-mats">${tables.materials.map((m: any) => `<option value="${esc(m.name)}">`).join('')}</datalist>`;
     const fastOpts = `<datalist id="fca-fasts">${tables.fasteners.map((m: any) => `<option value="${esc(m.name)}">`).join('')}</datalist>`;
     const procSel = (v: string) => `<option value=""></option>` + tables.processes.map((m: any) => `<option${m.name === v ? ' selected' : ''}>${esc(m.name)}</option>`).join('');
-    const multSel = (v: string) => `<option value="">×1</option>` + tables.multipliers.map((m: any) => `<option${m.name === v ? ' selected' : ''}>${esc(m.name)} (×${m.multiplier})</option>`).join('');
+    const multSel = (v: string) => `<option value="">×1</option>` + tables.multipliers.map((m: any) => `<option value="${esc(m.name)}"${m.name === v ? ' selected' : ''}>${esc(m.name)} (×${m.multiplier})</option>`).join('');
     const toolSel = (v: string) => `<option value=""></option>` + tables.tooling.map((m: any) => `<option${m.name === v ? ' selected' : ''}>${esc(m.name)}</option>`).join('');
 
-    const matRows = f.materials.map((l, j) => `<tr><td><input data-blk="materials" data-j="${j}" data-f="matName" list="fca-mats" value="${esc(l.matName)}" style="${inp}width:170px;" aria-label="material"></td><td><input type="number" step="any" data-blk="materials" data-j="${j}" data-f="size1" value="${l.size1 ?? ''}" placeholder="size1" style="${inp}width:64px;" aria-label="size 1"></td><td><input type="number" step="any" data-blk="materials" data-j="${j}" data-f="size2" value="${l.size2 ?? ''}" placeholder="size2" style="${inp}width:64px;" aria-label="size 2"></td><td><input type="number" step="any" data-blk="materials" data-j="${j}" data-f="qty" value="${l.qty ?? ''}" placeholder="qty" style="${inp}width:52px;" aria-label="quantity"></td><td class="mono" style="text-align:right;">${matLinePrice(l).toFixed(2)}</td><td><button class="btn btn-ghost" data-rm="materials:${j}" style="font-size:var(--fs-100);">✕</button></td></tr>`).join('');
-    const procRows = f.processes.map((l, j) => `<tr><td><select data-blk="processes" data-j="${j}" data-f="procName" style="${inp}width:170px;" aria-label="process">${procSel(l.procName)}</select></td><td><input type="number" step="any" data-blk="processes" data-j="${j}" data-f="qty" value="${l.qty ?? ''}" placeholder="qty" style="${inp}width:64px;" aria-label="quantity"></td><td colspan="2"><select data-blk="processes" data-j="${j}" data-f="multName" style="${inp}width:170px;" aria-label="multiplier">${multSel(l.multName)}</select></td><td class="mono" style="text-align:right;">${procLinePrice(l).toFixed(2)}</td><td><button class="btn btn-ghost" data-rm="processes:${j}" style="font-size:var(--fs-100);">✕</button></td></tr>`).join('');
-    const fastRows = f.fasteners.map((l, j) => `<tr><td><input data-blk="fasteners" data-j="${j}" data-f="fName" list="fca-fasts" value="${esc(l.fName)}" style="${inp}width:170px;" aria-label="fastener"></td><td><input type="number" step="any" data-blk="fasteners" data-j="${j}" data-f="size1" value="${l.size1 ?? ''}" placeholder="size1" style="${inp}width:64px;" aria-label="size 1"></td><td><input type="number" step="any" data-blk="fasteners" data-j="${j}" data-f="size2" value="${l.size2 ?? ''}" placeholder="size2" style="${inp}width:64px;" aria-label="size 2"></td><td><input type="number" step="any" data-blk="fasteners" data-j="${j}" data-f="qty" value="${l.qty ?? ''}" placeholder="qty" style="${inp}width:52px;" aria-label="quantity"></td><td class="mono" style="text-align:right;">${fastLinePrice(l).toFixed(2)}</td><td><button class="btn btn-ghost" data-rm="fasteners:${j}" style="font-size:var(--fs-100);">✕</button></td></tr>`).join('');
-    const toolRows = f.tooling.map((l, j) => `<tr><td><select data-blk="tooling" data-j="${j}" data-f="toolName" style="${inp}width:170px;" aria-label="tooling">${toolSel(l.toolName)}</select></td><td><input type="number" step="any" data-blk="tooling" data-j="${j}" data-f="qty" value="${l.qty ?? ''}" placeholder="qty" style="${inp}width:64px;" aria-label="quantity"></td><td colspan="2" class="mono" style="color:var(--ink-3);">PVF ${pvf}</td><td class="mono" style="text-align:right;">${toolLinePrice(l).toFixed(2)}</td><td><button class="btn btn-ghost" data-rm="tooling:${j}" style="font-size:var(--fs-100);">✕</button></td></tr>`).join('');
+    const matRows = f.materials.map((l, j) => `<tr><td><input data-blk="materials" data-j="${j}" data-f="matName" list="fca-mats" value="${esc(l.matName)}" style="${inp}width:170px;" aria-label="material"></td><td><input type="number" step="any" data-blk="materials" data-j="${j}" data-f="size1" value="${l.size1 ?? ''}" placeholder="size1" style="${inp}width:64px;" aria-label="size 1"></td><td><input type="number" step="any" data-blk="materials" data-j="${j}" data-f="size2" value="${l.size2 ?? ''}" placeholder="size2" style="${inp}width:64px;" aria-label="size 2"></td><td><input type="number" step="any" data-blk="materials" data-j="${j}" data-f="qty" value="${l.qty ?? ''}" placeholder="qty" style="${inp}width:52px;" aria-label="quantity"></td><td class="mono" style="text-align:right;" data-price="materials:${j}">${linePrice('materials', j)}</td><td><button class="btn btn-ghost" data-rm="materials:${j}" style="font-size:var(--fs-100);">✕</button></td></tr>`).join('');
+    const procRows = f.processes.map((l, j) => `<tr><td><select data-blk="processes" data-j="${j}" data-f="procName" style="${inp}width:170px;" aria-label="process">${procSel(l.procName)}</select></td><td><input type="number" step="any" data-blk="processes" data-j="${j}" data-f="qty" value="${l.qty ?? ''}" placeholder="qty" style="${inp}width:64px;" aria-label="quantity"></td><td colspan="2"><select data-blk="processes" data-j="${j}" data-f="multName" style="${inp}width:170px;" aria-label="multiplier">${multSel(l.multName)}</select></td><td class="mono" style="text-align:right;" data-price="processes:${j}">${linePrice('processes', j)}</td><td><button class="btn btn-ghost" data-rm="processes:${j}" style="font-size:var(--fs-100);">✕</button></td></tr>`).join('');
+    const fastRows = f.fasteners.map((l, j) => `<tr><td><input data-blk="fasteners" data-j="${j}" data-f="fName" list="fca-fasts" value="${esc(l.fName)}" style="${inp}width:170px;" aria-label="fastener"></td><td><input type="number" step="any" data-blk="fasteners" data-j="${j}" data-f="size1" value="${l.size1 ?? ''}" placeholder="size1" style="${inp}width:64px;" aria-label="size 1"></td><td><input type="number" step="any" data-blk="fasteners" data-j="${j}" data-f="size2" value="${l.size2 ?? ''}" placeholder="size2" style="${inp}width:64px;" aria-label="size 2"></td><td><input type="number" step="any" data-blk="fasteners" data-j="${j}" data-f="qty" value="${l.qty ?? ''}" placeholder="qty" style="${inp}width:52px;" aria-label="quantity"></td><td class="mono" style="text-align:right;" data-price="fasteners:${j}">${linePrice('fasteners', j)}</td><td><button class="btn btn-ghost" data-rm="fasteners:${j}" style="font-size:var(--fs-100);">✕</button></td></tr>`).join('');
+    const toolRows = f.tooling.map((l, j) => `<tr><td><select data-blk="tooling" data-j="${j}" data-f="toolName" style="${inp}width:170px;" aria-label="tooling">${toolSel(l.toolName)}</select></td><td><input type="number" step="any" data-blk="tooling" data-j="${j}" data-f="qty" value="${l.qty ?? ''}" placeholder="qty" style="${inp}width:64px;" aria-label="quantity"></td><td colspan="2" class="mono" style="color:var(--ink-3);">PVF ${pvf}</td><td class="mono" style="text-align:right;" data-price="tooling:${j}">${linePrice('tooling', j)}</td><td><button class="btn btn-ghost" data-rm="tooling:${j}" style="font-size:var(--fs-100);">✕</button></td></tr>`).join('');
     const blk = (title: string, add: string, rows: string) => `<h4 class="ct-h3" style="margin-top:0.6rem;">${title} <button class="btn btn-ghost" data-add="${add}" style="font-size:var(--fs-100);">+ add</button></h4><table style="border-collapse:collapse;font-size:var(--fs-200);width:100%;"><tbody>${rows || '<tr><td style="color:var(--ink-3);">—</td></tr>'}</tbody></table>`;
 
     panel.innerHTML = `${matOpts}${fastOpts}
@@ -208,8 +231,15 @@ import { url } from '../lib/config';
 
     panel.querySelectorAll<HTMLElement>('[data-blk]').forEach((el) => {
       const blk = el.dataset.blk!, j = +el.dataset.j!, fld = el.dataset.f!;
-      const ev = el.tagName === 'SELECT' ? 'change' : 'input';
-      el.addEventListener(ev, () => { const v = (el as HTMLInputElement).value; (f as any)[blk][j][fld] = (fld === 'size1' || fld === 'size2' || fld === 'qty') ? n(v) : v; renderFca(); renderBom(); renderSummary(); persist(); });
+      const i = selected;
+      el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
+        const v = (el as HTMLInputElement).value;
+        // The multiplier list shows "name (×2)"; the stored value is the name alone.
+        (f as any)[blk][j][fld] = (fld === 'size1' || fld === 'size2' || fld === 'qty') ? n(v) : v;
+        panel.querySelector(`[data-price="${blk}:${j}"]`)!.textContent = linePrice(blk, j);
+        document.getElementById('fca-total')!.textContent = fcaResolvedTotal(f).toFixed(2);
+        refreshPart(i); renderSummary(); persist();
+      });
     });
     panel.querySelectorAll<HTMLButtonElement>('[data-add]').forEach((b) => b.addEventListener('click', () => {
       const blk = b.dataset.add! as keyof PartFca;
@@ -276,9 +306,9 @@ import { url } from '../lib/config';
       document.getElementById('cost-tbl-status')!.textContent = `tables: ${tables.materials.length} materials · ${tables.processes.length} processes · ${tables.fasteners.length} fasteners · ${tables.tooling.length} tooling.`;
     } catch { document.getElementById('cost-tbl-status')!.textContent = 'cost tables failed to load.'; }
 
-    const saved = await loadToolJson<any>(TOOL, {});
+    const saved = await doc.load();
     if (Array.isArray(saved?.parts) && saved.parts.length) {
-      parts = saved.parts;
+      parts = cleanParts(saved.parts);
     } else {
       // First run: seed from the team's real FSAE-J BOM.
       const seed = await fetch(url('data/cost-bom-seed.csv')).then((r) => r.text()).catch(() => '');
@@ -289,7 +319,7 @@ import { url } from '../lib/config';
     (document.getElementById('cost-pvf') as HTMLInputElement).value = String(pvf);
     renderBom(); renderSummary(); renderRequests();
 
-    document.getElementById('cost-pvf')!.addEventListener('input', (e) => { pvf = Number((e.target as HTMLInputElement).value) || 0; renderBom(); renderSummary(); renderFca(); persist(); });
+    document.getElementById('cost-pvf')!.addEventListener('input', (e) => { pvf = Number((e.target as HTMLInputElement).value) || 0; parts.forEach((_, i) => refreshPart(i)); renderSummary(); renderFca(); persist(); });
     document.getElementById('cost-add')!.addEventListener('click', () => { parts.push({ system: 'Misc', name: 'New part', subassembly: '', assembly: '', team: 'Misc', qty: 1, unitManual: null }); renderBom(); renderSummary(); persist(); });
     document.getElementById('cost-reset')!.addEventListener('click', async () => {
       if (!confirm('Replace the BOM with the team FSAE-J seed?')) return;
@@ -312,7 +342,7 @@ import { url } from '../lib/config';
       downloadText('fca_detail.csv', toCsv(cols, out));
     });
 
-    mountListControls({ container: document.getElementById('cost-ctrls')!, tool: TOOL, filename: 'bom.csv', getCsv, applyCsv, getPresetPayload: () => ({ parts, pvf }), applyPreset: (p: any) => { if (Array.isArray(p?.parts)) { parts = p.parts; pvf = Number.isFinite(p.pvf) ? p.pvf : pvf; renderBom(); renderSummary(); renderFca(); persist(); } } });
+    mountListControls({ container: document.getElementById('cost-ctrls')!, tool: TOOL, filename: 'bom.csv', getCsv, applyCsv, getPresetPayload: () => ({ parts, pvf }), applyPreset: (p: any) => { if (Array.isArray(p?.parts)) { parts = cleanParts(p.parts); pvf = Number.isFinite(p.pvf) ? p.pvf : pvf; renderBom(); renderSummary(); renderFca(); persist(); } } });
     watchTheme(() => { applyChartDefaults(); renderSummary(); });
   })();
 </script>

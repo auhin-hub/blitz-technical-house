@@ -7,6 +7,10 @@
 import { supabase } from './supabase';
 import type { SpecRow } from './master';
 import { cacheMaster, readCachedMaster, looksOffline, sinceLabel } from './offline';
+import { readToolRow, mutateToolRow, isOffline } from './team-doc';
+import { sessionUserId, sendLeaving, leavingUserId } from './leaving';
+
+export { isOffline };
 
 /** Columns we need; `text_value` only exists from migration 0008 onwards. */
 const MASTER_COLS = 'key,label,symbol,unit,value,text_value,source,confidence,frozen,frozen_gate,updated_at';
@@ -49,128 +53,51 @@ export async function loadMaster(): Promise<Record<string, SpecRow>> {
     if (error) console.error('[loadMaster]', error.message);
     return out;
   }
+  // Signed out, row-level security answers with an empty list and no error. That is
+  // not "the Master is empty": caching it would replace the good offline copy.
+  if (!data.length) { masterLoadError = 'Master unavailable (not signed in?).'; return out; }
   for (const r of data as any[]) out[r.key] = r as SpecRow;
   cacheMaster(out);
   return out;
 }
 
-/** True when we are plainly offline — used to refuse writes with a clear reason. */
-export function isOffline(): boolean {
-  return typeof navigator !== 'undefined' && navigator.onLine === false;
-}
-
 /** The message every write path shows instead of a raw fetch failure. */
 export const OFFLINE_WRITE = 'Offline — not saved. Shared values are never queued: reconnect and make the change again, so you are editing the live number.';
 
-/** Update one Master value. Returns an error message, or null on success. */
-export async function setMasterValue(key: string, value: number): Promise<string | null> {
-  const { data: u } = await supabase.auth.getUser();
+/**
+ * Update one Master value; null clears it. Returns an error message, or null on
+ * success. `leaving` sends it in a form that survives the page closing.
+ */
+export async function setMasterValue(key: string, value: number | null, leaving = false): Promise<string | null> {
+  return patchMaster(key, { value }, leaving);
+}
+
+async function patchMaster(key: string, patch: Record<string, unknown>, leaving: boolean): Promise<string | null> {
+  if (leaving) {
+    const sent = sendLeaving('PATCH', `vehicle_spec?key=eq.${encodeURIComponent(key)}`, { ...patch, updated_by: leavingUserId() });
+    if (sent) { const res = await sent; return res.ok ? null : `HTTP ${res.status}`; }
+  }
   const { error } = await supabase
     .from('vehicle_spec')
-    .update({ value, updated_by: u.user?.id ?? null })
+    .update({ ...patch, updated_by: await sessionUserId() })
     .eq('key', key);
   return error ? error.message : null;
 }
 
-/** Load a tool's shared editable inputs. Falls back to the given defaults. */
+/**
+ * Read a tool's shared inputs for DISPLAY (another tool's numbers on this page).
+ * To edit a tool's inputs use teamDoc(): it knows a failed load from an empty one
+ * and never saves over a teammate.
+ */
 export async function loadToolState(
   tool: string,
   defaults: Record<string, number>,
 ): Promise<Record<string, number>> {
-  return (await loadToolStateVersioned(tool, defaults)).data;
+  return { ...defaults, ...(await loadToolJson<Record<string, number>>(tool, {})) };
 }
 
-/**
- * The row's `updated_at` as the client last saw it — the optimistic-concurrency
- * token for `saveToolState` (feature review Tier 1 #2). `null` means "no row
- * yet"; a save then expects to create one.
- */
-export type StateVersion = string | null;
-
-/** Load a tool's inputs with the version token and who last wrote them. */
-export async function loadToolStateVersioned(
-  tool: string,
-  defaults: Record<string, number>,
-): Promise<{ data: Record<string, number>; version: StateVersion; updatedBy: string | null }> {
-  const { data, error } = await supabase
-    .from('tool_state')
-    .select('data,updated_at,updated_by')
-    .eq('tool', tool)
-    .maybeSingle();
-  if (error || !data) return { data: { ...defaults }, version: null, updatedBy: null };
-  return {
-    data: { ...defaults, ...((data.data ?? {}) as Record<string, number>) },
-    version: (data as any).updated_at ?? null,
-    updatedBy: (data as any).updated_by ?? null,
-  };
-}
-
-/** A save that lost a race: somebody else wrote the row after we read it. */
-export const STATE_CONFLICT = 'STATE_CONFLICT';
-
-let cachedUid: string | null | undefined;
-/** The signed-in member's id (cached) — used to tell my writes from theirs. */
-export async function currentUserId(): Promise<string | null> {
-  if (cachedUid !== undefined) return cachedUid;
-  const { data } = await supabase.auth.getUser();
-  cachedUid = data.user?.id ?? null;
-  return cachedUid;
-}
-
-/**
- * Save a tool's shared inputs. With `expected`, the write only lands if the row
- * is still the version we read — otherwise it returns STATE_CONFLICT and the
- * caller offers a choice instead of silently flattening a teammate's edit. Pass
- * no `expected` for the old last-write-wins behaviour.
- *
- * Returns the new version in `version` so a caller can keep saving.
- */
-export async function saveToolStateVersioned(
-  tool: string,
-  data: Record<string, number>,
-  expected?: StateVersion,
-): Promise<{ error: string | null; version: StateVersion }> {
-  const { data: u } = await supabase.auth.getUser();
-  const uid = u.user?.id ?? null;
-
-  if (expected === undefined) {
-    const { data: up, error } = await supabase
-      .from('tool_state')
-      .upsert({ tool, data, updated_by: uid }, { onConflict: 'tool' })
-      .select('updated_at')
-      .maybeSingle();
-    return { error: error ? error.message : null, version: (up as any)?.updated_at ?? null };
-  }
-
-  if (expected === null) {
-    // We believe no row exists. A unique violation means one appeared meanwhile.
-    const { data: ins, error } = await supabase
-      .from('tool_state')
-      .insert({ tool, data, updated_by: uid })
-      .select('updated_at')
-      .maybeSingle();
-    if (error) return { error: error.code === '23505' ? STATE_CONFLICT : error.message, version: null };
-    return { error: null, version: (ins as any)?.updated_at ?? null };
-  }
-
-  const { data: rows, error } = await supabase
-    .from('tool_state')
-    .update({ data, updated_by: uid })
-    .eq('tool', tool)
-    .eq('updated_at', expected)
-    .select('updated_at');
-  if (error) return { error: error.message, version: expected };
-  if (!rows || !rows.length) return { error: STATE_CONFLICT, version: expected };
-  return { error: null, version: (rows[0] as any).updated_at ?? null };
-}
-
-/** Upsert a tool's shared editable inputs (last write wins). */
-export async function saveToolState(
-  tool: string,
-  data: Record<string, number>,
-): Promise<string | null> {
-  return (await saveToolStateVersioned(tool, data)).error;
-}
+/** The signed-in member's id — used to tell my writes from theirs. */
+export const currentUserId = sessionUserId;
 
 /** Change a FROZEN parameter through the enforced, change-logged path (BRIEF §E5). */
 export async function editFrozenParam(key: string, value: number, reason: string): Promise<string | null> {
@@ -178,14 +105,9 @@ export async function editFrozenParam(key: string, value: number, reason: string
   return error ? error.message : null;
 }
 
-/** Set a text "selected" Master key (0008). Returns an error message, or null. */
-export async function setMasterText(key: string, text: string): Promise<string | null> {
-  const { data: u } = await supabase.auth.getUser();
-  const { error } = await supabase
-    .from('vehicle_spec')
-    .update({ text_value: text, updated_by: u.user?.id ?? null })
-    .eq('key', key);
-  return error ? error.message : null;
+/** Set a text "selected" Master key (0008); blank clears it. Returns an error message, or null. */
+export async function setMasterText(key: string, text: string, leaving = false): Promise<string | null> {
+  return patchMaster(key, { text_value: text.trim() === '' ? null : text }, leaving);
 }
 
 /** Change a FROZEN text key through the enforced, change-logged path (0008). */
@@ -275,10 +197,10 @@ export interface ToolOutput { key: string; label: string; value: number | null; 
 
 /** Upsert the ToMaster outputs a tool contributes. */
 export async function saveToolOutputs(tool: string, outputs: ToolOutput[]): Promise<string | null> {
-  const { data: u } = await supabase.auth.getUser();
+  const uid = await sessionUserId();
   const rows = outputs.map((o) => ({
     tool, key: o.key, label: o.label, unit: o.unit,
-    value: o.value, updated_by: u.user?.id ?? null,
+    value: o.value, updated_by: uid,
   }));
   const { error } = await supabase.from('tool_outputs').upsert(rows, { onConflict: 'tool,key' });
   return error ? error.message : null;
@@ -377,35 +299,38 @@ export async function uploadResourceFile(file: File): Promise<{ path: string | n
   return { path: error ? null : path, error: error ? error.message : null };
 }
 
-// ---- Generic JSON tool state (for non-numeric grids, e.g. wiring list) -----
+// ---- Generic JSON tool state (read-only) -----------------------------------
+/**
+ * Read any tool's saved JSON for DISPLAY. A failed read gives the fallback, which
+ * is fine for showing a number and never for editing: editors use teamDoc().
+ */
 export async function loadToolJson<T>(tool: string, fallback: T): Promise<T> {
-  const { data, error } = await supabase.from('tool_state').select('data').eq('tool', tool).maybeSingle();
-  if (error || !data || data.data == null) return fallback;
-  return data.data as T;
-}
-export async function saveToolJson(tool: string, data: unknown): Promise<string | null> {
-  const { data: u } = await supabase.auth.getUser();
-  const { error } = await supabase.from('tool_state').upsert({ tool, data, updated_by: u.user?.id ?? null }, { onConflict: 'tool' });
-  return error ? error.message : null;
+  const { data, error } = await readToolRow<T>(tool);
+  if (error) console.error(`[loadToolJson] ${tool}:`, error);
+  return data ?? fallback;
 }
 
 /* ---- Named presets (handoff P1.5) --------------------------------------
  * Team-shared, labelled input sets stored alongside a tool's state under a
  * separate `${tool}__presets` key: { presets: { [name]: payload } }. Reused by
- * every list tool and by the Vehicle-Spec "previous-year baseline" (P1.3). */
-export async function loadPresets<T = unknown>(tool: string): Promise<Record<string, T>> {
-  const data = await loadToolJson<{ presets?: Record<string, T> }>(`${tool}__presets`, {});
-  return data.presets ?? {};
+ * every list tool and by the Vehicle-Spec "previous-year baseline" (P1.3).
+ * Adding or deleting one re-reads the list first and refuses if that read fails:
+ * a hiccup used to look like "no presets yet" and saving then wiped them all. */
+type PresetRow<T> = { presets?: Record<string, T> };
+
+/** All presets, or the reason they could not be read. */
+export async function loadPresetList<T = unknown>(tool: string): Promise<{ presets: Record<string, T>; error: string | null }> {
+  const { data, error } = await readToolRow<PresetRow<T>>(`${tool}__presets`);
+  return { presets: data?.presets ?? {}, error };
 }
 export async function saveNamedPreset<T = unknown>(tool: string, name: string, payload: T): Promise<string | null> {
-  const presets = await loadPresets<T>(tool);
-  presets[name] = payload;
-  return saveToolJson(`${tool}__presets`, { presets });
+  return mutateToolRow<PresetRow<T>>(`${tool}__presets`, (cur) => ({ ...cur, presets: { ...cur?.presets, [name]: payload } }));
 }
 export async function deletePreset(tool: string, name: string): Promise<string | null> {
-  const presets = await loadPresets(tool);
-  delete presets[name];
-  return saveToolJson(`${tool}__presets`, { presets });
+  return mutateToolRow<PresetRow<unknown>>(`${tool}__presets`, (cur) => {
+    const { [name]: _gone, ...rest } = cur?.presets ?? {};
+    return { ...cur, presets: rest };
+  });
 }
 
 /** Format a number for display: trim noise, keep sensible precision. */
@@ -417,7 +342,7 @@ export function fmt(v: number | null | undefined, digits = 3): string {
   return String(parseFloat(v.toFixed(digits)));
 }
 
-/** Debounce a function (for save-on-type). */
+/** Debounce a function (for redraws; saving goes through teamDoc / KeyedSaver). */
 export function debounce<T extends (...a: any[]) => void>(fn: T, ms = 500): T {
   let t: ReturnType<typeof setTimeout>;
   return ((...args: any[]) => {
