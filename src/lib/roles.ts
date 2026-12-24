@@ -6,12 +6,27 @@
  * only lets the UI *say so up front* instead of letting someone fill in a reason
  * and then eat a raw Postgres error.
  *
+ * A viewer changes nothing at all (migration 0017).
+ *
  * Bootstrap: while no lead exists, everyone is treated as a lead — the same rule
  * as `public.is_lead()`, so the UI and the database always agree.
  */
 import { supabase } from './supabase';
 
 export type Role = 'lead' | 'member' | 'viewer';
+
+/** How the database refuses a viewer (migration 0017); see guard_viewer(). */
+export const isViewOnly = (message: string | null | undefined): boolean => /^view only\b/i.test(message ?? '');
+export const VIEW_ONLY_NOTE = 'View only: you can read everything and try numbers, but your changes stay on this screen.';
+
+/**
+ * Does the database really stop viewers? Without migration 0017 the role is only a
+ * label, so a lead who picks it has to be told.
+ */
+export async function viewersAreReadOnly(): Promise<boolean> {
+  const { error } = await supabase.rpc('can_edit');
+  return !error;
+}
 
 export interface MyRole {
   role: Role;
@@ -107,5 +122,6 @@ export function roleNote(r: MyRole): string {
       + 'parameter freezing to them.';
   }
   if (r.role === 'lead') return '';
+  if (r.role === 'viewer') return `${VIEW_ONLY_NOTE} Ask a team lead for a member account if you need to edit.`;
   return 'You are signed in as a member: freezing parameters and signing off gates are lead actions.';
 }

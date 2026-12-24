@@ -16,6 +16,7 @@ import { sendLeaving, leavingUserId, sessionUserId, onLeaving, warnBeforeLeaving
 import { subscribeLive } from './realtime';
 import { esc } from './html';
 import { keepCopy, readCopy, looksOffline, sinceLabel } from './offline';
+import { isViewOnly, VIEW_ONLY_NOTE } from './roles';
 
 export const isOffline = (): boolean => typeof navigator !== 'undefined' && navigator.onLine === false;
 
@@ -123,6 +124,8 @@ export interface TeamDoc<T> {
 
 const OFFLINE_TEXT = 'Offline: not saved yet. Keep this page open and it will save when you reconnect.';
 const docs = new Map<string, DocSync<any>>();
+/** The database refused a save because this account is a viewer: stop trying on this page. */
+let viewOnly = false;
 let wired = false;
 
 /** One set of page-level listeners and one live channel, however many documents. */
@@ -204,6 +207,10 @@ export function teamDoc<T>(o: TeamDocOptions<T>): TeamDoc<T> {
       case 'saved': closeBar(); say(o.savedText ?? 'Saved ✓', 'var(--state-linked)'); break;
       case 'offline': say(OFFLINE_TEXT, 'var(--amber-text)'); break;
       case 'save-failed':
+        if (isViewOnly(s.message)) {             // not a fault: nothing to retry, nothing to lose
+          viewOnly = true; sync.discard(); closeBar(); say(VIEW_ONLY_NOTE, 'var(--ink-3)');
+          break;
+        }
         say(`Save failed: ${s.message}`, 'var(--heritage)');
         showBar('Your last change did not save. It is still on this page.', [{ label: 'Try again', run: () => void sync.retry() }]);
         break;
@@ -230,7 +237,7 @@ export function teamDoc<T>(o: TeamDocOptions<T>): TeamDoc<T> {
   wirePage();
   return {
     load: async () => { const data = await sync.load(); showExample(sync.neverSaved); return data; },
-    save: () => sync.touch(),
+    save: () => { if (viewOnly) say(VIEW_ONLY_NOTE, 'var(--ink-3)'); else sync.touch(); },
     get loadFailed() { return sync.loadFailed; },
     get neverSaved() { return sync.neverSaved; },
   };

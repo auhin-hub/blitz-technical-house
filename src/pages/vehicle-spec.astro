@@ -423,6 +423,9 @@ const SOURCING: Record<string, string> = {
     // Freezing/unfreezing is the gate mechanic, so it is lead-only (migration
     // 0011 enforces it; disabling the box here explains it before the error).
     const me = await myRole();
+    if (me.role === 'viewer') {
+      document.querySelectorAll<HTMLInputElement>('[data-input], [data-input-text]').forEach((el) => { el.disabled = true; el.title = 'View only'; });
+    }
     if (me.role !== 'lead') {
       document.querySelectorAll<HTMLInputElement>('[data-freeze]').forEach((el) => gateToLead(el, 'Freezing a parameter'));
       if (note) note.innerHTML += ` <span style="color:var(--amber-text);">${roleNote(me)}</span>`;

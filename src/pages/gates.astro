@@ -51,7 +51,7 @@ import { url } from '../lib/config';
           <li>After their first sign-in they appear in this table as a <em>member</em>. Set their name, team and role here.</li>
         </ol>
         <p style="margin-top:0.6rem;font-size:var(--fs-300);color:var(--ink-2);"><strong>When someone leaves:</strong> delete them on the same <em>Users</em> page. That ends their access and takes them off this list. What they contributed stays.</p>
-        <p class="mono" style="margin-top:0.5rem;font-size:var(--fs-200);color:var(--ink-3);">Roles: lead = freeze parameters, sign off gates, set roles · member = edit and contribute.</p>
+        <p class="mono" style="margin-top:0.5rem;font-size:var(--fs-200);color:var(--ink-3);">Roles: lead = freeze parameters, sign off gates, set roles · member = edit and contribute · viewer = read everything, change nothing (advisers, sponsors, alumni).</p>
       </details>
     </div>
   </section>
@@ -60,7 +60,7 @@ import { url } from '../lib/config';
 <script>
   import { loadGates, setGateStatus, loadMaster, fmt, type Gate } from '../lib/store';
   import { showMasterAlert } from '../lib/linked';
-  import { myRole, gateToLead, roleNote, loadMembers, updateMember } from '../lib/roles';
+  import { myRole, gateToLead, roleNote, loadMembers, updateMember, viewersAreReadOnly } from '../lib/roles';
   import { esc } from '../lib/html';
   import { subscribeLive, liveToast } from '../lib/realtime';
 
@@ -153,7 +153,7 @@ import { url } from '../lib/config';
     const members = await loadMembers();
     noteEl.textContent = lead
       ? (note2 || 'You are a lead: you can freeze parameters, sign off gates and set roles.')
-      : 'Freezing parameters and signing off gates are lead actions. Ask a lead below.';
+      : (note2 || 'Freezing parameters and signing off gates are lead actions.') + ' Your leads are listed below.';
     if (!members.length) {
       rowsEl.innerHTML = '<tr><td colspan="4" class="mono" style="padding:0.4rem 0.6rem;color:var(--ink-3);">No members listed yet — each member appears here after their first sign-in.</td></tr>';
       return;
@@ -165,7 +165,7 @@ import { url } from '../lib/config';
         <td style="padding:0.35rem 0.6rem;"><input data-mb-name="${m.user_id}" value="${esc(m.full_name ?? '')}" placeholder="name" style="${sel}width:140px;" aria-label="name" /></td>
         <td style="padding:0.35rem 0.6rem;"><input data-mb-team="${m.user_id}" value="${esc(m.team ?? '')}" style="${sel}width:110px;" aria-label="team" /></td>
         <td style="padding:0.35rem 0.6rem;"><select data-mb-role="${m.user_id}" style="${sel}" aria-label="role">
-          ${[...new Set(['lead', 'member', m.role])].map((r) => `<option value="${r}"${r === m.role ? ' selected' : ''}>${r}</option>`).join('')}
+          ${['lead', 'member', 'viewer'].map((r) => `<option value="${r}"${r === m.role ? ' selected' : ''}>${r}</option>`).join('')}
         </select></td>
       </tr>`).join('');
 
@@ -186,7 +186,9 @@ import { url } from '../lib/config';
         }
         const err = await updateMember(id, { [field]: value } as any);
         if (err) { say(/row-level security|permission/i.test(err) ? 'Only a lead can set roles.' : 'Failed: ' + err, false); if (field === 'role') await renderMembers(); return; }
-        say('Saved ✓');
+        if (field === 'role' && value === 'viewer' && !(await viewersAreReadOnly())) {
+          say('Saved, but viewers can still edit: run migration 0017 in Supabase first (see supabase/README.md).', false);
+        } else say('Saved ✓');
         // Appointing the first lead ends the bootstrap, so re-read my own rights.
         const mine = await myRole();
         lead = mine.role === 'lead';

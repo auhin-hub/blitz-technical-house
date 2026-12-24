@@ -482,7 +482,8 @@ Spring rates, brake bias and static RC height are listed without a target.
 
 ### 6.3 Roles
 Lead, member or viewer, set on **Gates → Members**. Leads sign off gates, freeze, and edit frozen
-values; everything else is open to members. While nobody is a lead, everyone has lead rights.
+values; everything else is open to members. A **viewer** reads everything and changes nothing
+(migration `0017`): numbers typed into a tool stay on their own screen. While nobody is a lead, everyone has lead rights.
 
 ---
 
