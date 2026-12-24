@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import Crumbs from '../components/Crumbs.astro';
 import LegendKey from '../components/LegendKey.astro';
+import CalcTool from '../components/CalcTool.astro';
 
 const LINKED = [
   { k: 'mu_lat_peak', l: 'Peak lateral μ', s: 'μy', u: '-' },
@@ -44,7 +45,7 @@ const ni = 'width:84px;text-align:right;font-family:var(--font-mono);background:
     </div>
   </div>
 
-  <div class="card">
+  <div class="card" id="gg-root">
     <div class="ct-body">
       <div class="ct-col">
         <h3 class="ct-h3">Inputs</h3>
@@ -78,12 +79,21 @@ const ni = 'width:84px;text-align:right;font-family:var(--font-mono);background:
     </div>
     <p class="mono" data-save-status style="margin-top:0.7rem;font-size:var(--fs-200);color:var(--ink-3);"></p>
   </div>
+
+  <div style="margin-top:1.75rem;"></div>
+  <CalcTool id="grip" title="Grip budget"
+    blurb="How much of the friction circle one moment of braking (or acceleration) and cornering together uses. No downforce."
+    inputs={[{ key: 'ax', label: 'Longitudinal ax', unit: 'g', vals: [0.5] }, { key: 'ay', label: 'Lateral ay', unit: 'g', vals: [1.2] }, { key: 'mu', label: 'Peak μ', unit: '-', vals: [1.5] }]}
+    outputs={[]}
+    stats={[{ key: 'usedPct', label: 'Friction circle used', unit: '%' }, { key: 'marginG', label: 'Margin', unit: 'g' }]} />
 </Base>
 
 <script>
   import Chart from 'chart.js/auto';
   import { ggCurve, ggLimits, type GgInput } from '../lib/calc/gg';
   import { fmt } from '../lib/store';
+  import { gripBudgetCompute } from '../lib/calc/extras';
+  import { mountCalculator } from '../lib/calc/engine';
   import { teamDoc } from '../lib/team-doc';
   import { numVal, setNum } from '../lib/fields';
   import { decorateLinkedCells, loadShared, watchShared, applyInputLinks, isShared } from '../lib/linked';
@@ -91,10 +101,11 @@ const ni = 'width:84px;text-align:right;font-family:var(--font-mono);background:
   import { mountIterations } from '../lib/iterations';
 
   const TOOL = 'gg';
+  const ROOT = document.getElementById('gg-root')!;      // the grip budget below has its own boxes
   const saveStatus = document.querySelector('[data-save-status]') as HTMLElement;
   let master: Record<string, number> = {};
   let chart: Chart | null = null;
-  const gi = (k: string) => numVal(document.querySelector(`[data-in="${k}"]`));
+  const gi = (k: string) => numVal(ROOT.querySelector(`[data-in="${k}"]`));
   const speedEl = document.getElementById('speed') as HTMLInputElement;
   const put = (k: string, v: number, d = 2) => { const el = document.querySelector(`[data-out="${k}"]`); if (el) el.textContent = Number.isFinite(v) ? fmt(v, d) : '—'; };
 
@@ -132,11 +143,11 @@ const ni = 'width:84px;text-align:right;font-family:var(--font-mono);background:
   }
 
   const doc = teamDoc<Record<string, number>>({
-    tool: TOOL, status: saveStatus, examplesIn: document,
+    tool: TOOL, status: saveStatus, examplesIn: ROOT,
     read: () => {
       const data: Record<string, number> = { speed: numVal(speedEl) };
       // Don't save a private copy of a value that is linked from the Master (P1-5).
-      document.querySelectorAll<HTMLInputElement>('[data-in]').forEach((el) => { if (!isShared(el)) data[el.dataset.in!] = numVal(el); });
+      ROOT.querySelectorAll<HTMLInputElement>('[data-in]').forEach((el) => { if (!isShared(el)) data[el.dataset.in!] = numVal(el); });
       return data;
     },
   });
@@ -149,19 +160,22 @@ const ni = 'width:84px;text-align:right;font-family:var(--font-mono);background:
     decorateLinkedCells(document, rows);
 
     const saved = await doc.load();
-    for (const [k, v] of Object.entries(saved ?? {})) setNum(k === 'speed' ? speedEl : document.querySelector(`[data-in="${k}"]`), v);
+    for (const [k, v] of Object.entries(saved ?? {})) setNum(k === 'speed' ? speedEl : ROOT.querySelector(`[data-in="${k}"]`), v);
 
-    applyInputLinks(TOOL, document, shared, saved);
+    applyInputLinks(TOOL, ROOT, shared, saved);
     (document.getElementById('speed-val') as HTMLElement).textContent = (document.getElementById('speed') as HTMLInputElement).value;
 
     recompute();
-    watchShared(TOOL, document, (now) => { master = now; applyInputLinks(TOOL, document, now); recompute(); });
-    document.querySelectorAll('[data-in]').forEach((el) => el.addEventListener('input', () => { recompute(); persist(); }));
+    watchShared(TOOL, document, (now) => { master = now; applyInputLinks(TOOL, ROOT, now); recompute(); });
+    ROOT.querySelectorAll('[data-in]').forEach((el) => el.addEventListener('input', () => { recompute(); persist(); }));
     document.getElementById('speed')!.addEventListener('input', (e) => {
       (document.getElementById('speed-val') as HTMLElement).textContent = (e.target as HTMLInputElement).value;
       recompute(); persist();
     });
     watchTheme(() => { applyChartDefaults(); recompute(); });
-    mountIterations({ tool: TOOL, contributeSelector: null });
+    mountIterations({ tool: TOOL, scope: ROOT, contributeSelector: null });
   })();
+
+  // Tool key from the former Event predictors page, so saved numbers carry over.
+  mountCalculator({ root: 'grip', tool: 'ev_grip', compute: gripBudgetCompute, digits: { usedPct: 1, marginG: 2 } });
 </script>

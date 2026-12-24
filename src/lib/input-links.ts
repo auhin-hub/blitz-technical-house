@@ -43,6 +43,7 @@ export const INPUT_LINKS: Record<string, Links> = {
   gg: {
     muY: spec('mu_lat_peak'), muX: spec('mu_long_peak'), clA: result('cl_a', 'Aerodynamics · Cl·A'),
   },
+  ev_grip: { mu: spec('mu_lat_peak') },
   lapsim: {
     muLat: spec('mu_lat_peak'), muLong: spec('mu_long_peak'),
     clA: result('cl_a', 'Aerodynamics · Cl·A'), cdA: result('cd_a', 'Aerodynamics · Cd·A'),

@@ -14,11 +14,6 @@ export function accelCompute(i: Flat): Out {
   const t = Math.sqrt((2 * 75) / a);
   return { time75: t, trapSpeed: a * t * 3.6 }; // s, km/h
 }
-/** Skidpad: V = √(μ·g·R); lap time around a radius R. */
-export function skidpadCompute(i: Flat): Out {
-  const v = Math.sqrt(i.mu * G * i.radius);
-  return { speed: v * 3.6, lapTime: (2 * Math.PI * i.radius) / v, latG: i.mu };
-}
 /** Grip budget: how much of the friction circle a condition uses. */
 export function gripBudgetCompute(i: Flat): Out {
   const used = Math.hypot(i.ax, i.ay);

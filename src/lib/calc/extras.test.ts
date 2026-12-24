@@ -1,7 +1,7 @@
 /** Additional-tools backlog (MASTER_BUILD_PLAN §9) — vs hand-computed values. */
 import { it, expect } from 'vitest';
 import {
-  accelCompute, skidpadCompute, gripBudgetCompute, gearSpeedCompute, restrictorCompute,
+  accelCompute, gripBudgetCompute, gearSpeedCompute, restrictorCompute,
   tubeBucklingCompute, boltedJointCompute, batteryCompute, wireDropCompute,
   cogTiltCompute, cornerWeightCompute, quarterCarCompute, rpSweep, trifilarCompute,
 } from './extras';
@@ -15,11 +15,6 @@ it('acceleration 75 m from 0.8 g', () => {
   const r = accelCompute({ launchG: 0.8 });
   expect(r.time75 as number).toBeCloseTo(4.372, 2);
   expect(r.trapSpeed as number).toBeCloseTo(123.5, 0);
-});
-it('skidpad at μ=1.5, R=8.5 m', () => {
-  const r = skidpadCompute({ mu: 1.5, radius: 8.5 });
-  expect(r.speed as number).toBeCloseTo(40.26, 1);
-  expect(r.lapTime as number).toBeCloseTo(4.775, 2);
 });
 it('grip budget', () => {
   const r = gripBudgetCompute({ ax: 0.5, ay: 1.2, mu: 1.5 });

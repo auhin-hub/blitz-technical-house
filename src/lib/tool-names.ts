@@ -8,6 +8,7 @@ const NAMES: Record<string, string> = {
   daq: 'DAQ channel plan', elec_power: 'Electronics: power budget', elec_wiring: 'Electronics: wiring list',
   elec_battery: 'Electronics: battery sizing', elec_wiredrop: 'Electronics: wire voltage drop',
   erg_studio: 'Ergonomics: cockpit studio', erg_drivers: 'Ergonomics: driver roster', erg_checklist: 'Ergonomics: fit checklist',
+  ev_accel: 'Acceleration (75 m)', ev_grip: 'Grip budget', ev_skidpad: 'Skidpad (tool removed)',
   geometry: 'Suspension geometry', vd_setup: 'Suspension geometry: targets', gg: 'g–g diagram', lapsim: 'Lap-time simulator', massbudget: 'Mass budget',
   ms_cog: 'Measurement: CoG tilt test', ms_corner: 'Measurement: corner weights', ms_quarter: 'Measurement: quarter car', ms_trifilar: 'Measurement: trifilar',
   pt_traction: 'Powertrain: drivetrain & traction', pt_gearspeed: 'Powertrain: gear speed', pt_restrictor: 'Powertrain: restrictor',

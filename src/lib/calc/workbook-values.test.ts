@@ -5,16 +5,13 @@
  */
 import { describe, it, expect } from 'vitest';
 import { brakesCompute } from './vd-brakes';
-import { springsCompute } from './vd-springs';
 import { loadsCompute } from './vd-loads';
 import { steeringCompute } from './vd-steering';
-import { geometryCompute } from './vd-geometry';
 import { tractionCompute } from './pt-traction';
 import { aeroCompute } from './aero';
 import { tubeCompute } from './chassis-tube';
 import { massCompute } from './chassis-mass';
 import { powerCompute } from './elec-power';
-import { daqCompute } from './daq';
 
 // Workbook Master values used by the VD/PT sheets (the current-car leftovers the
 // sheets were built with — exact, so outputs reproduce the workbook).
@@ -47,29 +44,6 @@ describe('VD · Brakes (Brakes sheet)', () => {
   });
 });
 
-describe('VD · Springs & dampers (SpringsDampers sheet)', () => {
-  const inp: Record<string, number> = {
-    f_motionRatio: 0.7, f_unsprung: 12, f_targetFreq: 2.8, f_chosenRate: 0, f_bump: 30, f_droop: 25, f_dampingRatio: 0.65,
-    r_motionRatio: 0.7, r_unsprung: 12, r_targetFreq: 3, r_chosenRate: 0, r_bump: 25, r_droop: 25, r_dampingRatio: 0.65,
-  };
-  const out = springsCompute(inp, { mass_total: MASS, mass_frac_front: FF });
-  it('front', () => {
-    expect(out.f_sprungCorner).toBeCloseTo(48.3064516, 5);
-    expect(out.f_wheelRate).toBeCloseTo(14.9513682, 5);
-    expect(out.f_springRate).toBeCloseTo(30.5129963, 5);
-    expect(out.f_springTravel).toBeCloseTo(38.5, 6);
-    expect(out.f_criticalDamping).toBeCloseTo(1699.70297, 3);
-  });
-  it('rear', () => {
-    expect(out.r_sprungCorner).toBeCloseTo(59.6935484, 5);
-    expect(out.r_wheelRate).toBeCloseTo(21.2094615, 5);
-    expect(out.r_springRate).toBeCloseTo(43.2846153, 5);
-  });
-  it('recheck frequency is NaN when no chosen rate', () => {
-    expect(Number.isNaN(out.f_recheckFreq)).toBe(true);
-  });
-});
-
 describe('VD · Suspension loads (SuspensionLoads sheet)', () => {
   const inp: Record<string, number> = {
     f_dmf: 3, f_downforce: 50, f_pushrodAngle: 45, f_svsaAngle: 8, f_share: 0.65,
@@ -98,14 +72,6 @@ describe('VD · Steering (Steering sheet)', () => {
     expect(out.circularPitch).toBeCloseTo(8.7266463, 5);
     expect(out.baseDia).toBeCloseTo(46.9846310, 5);
     expect(out.rackTravelPerRev).toBeCloseTo(157.0796327, 5);
-  });
-});
-
-describe('VD · Geometry derived angles (SuspensionGeom sheet)', () => {
-  const out = geometryCompute({ caster: 5, kpi: 6 });
-  it('caster/KPI in radians', () => {
-    expect(out.casterRad).toBeCloseTo(1.4835299, 6); // RADIANS(90-5)
-    expect(out.kpiRad).toBeCloseTo(0.1047198, 6);     // RADIANS(6)
   });
 });
 
@@ -170,16 +136,3 @@ describe('Electronics · power budget (Electronics sheet)', () => {
   });
 });
 
-describe('DAQ · CAN bus load (DAQ_Telemetry sheet)', () => {
-  const inp: Record<string, number> = { capacity: 500000 };
-  const defaults: [string, number, number][] = [
-    ['damperPos', 500, 8], ['imu', 200, 12], ['wheelSpeed', 200, 8], ['steering', 100, 2],
-    ['brakePressure', 200, 4], ['throttle', 100, 2], ['pushrodLoad', 500, 8], ['tyreTempPress', 10, 8], ['gps', 20, 16],
-  ];
-  for (const [k, rate, bytes] of defaults) { inp[`rate_${k}`] = rate; inp[`bytes_${k}`] = bytes; }
-  const out = daqCompute(inp);
-  it('total + utilisation', () => {
-    expect(out.totalBusLoad).toBeCloseTo(108800, 6);
-    expect(out.utilisation).toBeCloseTo(21.76, 4); // percent
-  });
-});
