@@ -1,48 +1,62 @@
-# Build the Astro site and deploy it to GitHub Pages.
+# Check, test and build the site, then publish it to GitHub Pages.
 #
-# Base-aware (BRIEF §C): astro.config.mjs sets `site` + `base`, so the official
-# withastro/action builds the correct subpath automatically.
+# - Every pull request: type check, tests and build. Nothing is published.
+# - Every push to main: the same checks, then the deploy. If one of them fails,
+#   the live site stays as it was.
 #
-# One-time enablement (do this AFTER the first green build):
-#   Repo → Settings → Pages → Build and deployment → Source: "GitHub Actions".
-# Until then this workflow still builds on every push (catching breakage early);
-# only the deploy job needs Pages switched on.
-name: Deploy to GitHub Pages
+# The Pages subpath comes from `site` + `base` in astro.config.mjs.
+# Pages must be set to Settings → Pages → Source: "GitHub Actions".
+name: Check and deploy
 
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
-# Allow this workflow to publish to Pages.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
-# One deploy at a time; let an in-progress run finish.
+# On main: one deploy at a time, and let a running one finish.
+# On a pull request: a newer push replaces the run in progress.
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.number) || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Build Astro site
-        uses: withastro/action@v3
-        # Reads Node version from .nvmrc; installs deps; runs `astro build`;
-        # uploads ./dist as the Pages artifact.
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Type check
+        run: npm run check
+      - name: Tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Keep the built site for the deploy
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
 
   deploy:
+    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

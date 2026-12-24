@@ -14,6 +14,11 @@ export default defineConfig({
   // at runtime from light client islands. (Astro's default is already 'static'.)
   output: 'static',
   integrations: [offlineList],
+  // Keep the space between inline elements ("</strong> <em>"); Astro 7's own default
+  // drops it when it falls on a line break.
+  compressHTML: true,
+  // The phones we care about: a mid-range Android and an iPhone a few years old.
+  vite: { build: { cssTarget: ['chrome111', 'edge111', 'firefox114', 'safari16.4', 'ios16.4'] } },
   build: {
     // Emit /page/index.html so the base-aware routes resolve cleanly on Pages.
     format: 'directory',

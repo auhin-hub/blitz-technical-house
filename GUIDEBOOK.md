@@ -292,11 +292,12 @@ Run the migrations **in order** in the SQL editor (see `supabase/README.md`):
   redirect URLs.
 
 ### 4.4 Local dev & deploy
-- **Node 20+** (`.nvmrc`). `npm install`, then `npm run dev` →
-  `http://localhost:4321/blitz-technical-house/`. `npm run check` (types) and
-  `npm run build` before committing.
-- **Deploy:** push to `main` → GitHub Actions (`.github/workflows/deploy.yml`,
-  `withastro/action` → Pages) builds and publishes. **Pitfall:** re-running an
+- **Node 24** (`.nvmrc`; 22.23.4 is the oldest that works). `npm install`, then `npm run dev` →
+  `http://localhost:4321/blitz-technical-house/`. `npm run check` (types),
+  `npm test` and `npm run build` before committing.
+- **Deploy:** push to `main` → GitHub Actions (`.github/workflows/deploy.yml`)
+  runs the type check, the tests and the build, and publishes only if all pass.
+  Pull requests get the same checks without the publish. **Pitfall:** re-running an
   *old* failed workflow run republishes that old build — if a deploy looks stale,
   trigger **one** fresh "Run workflow" on `main` (newest run wins).
 - Pages requires a **public repo** on the free plan. Keep raw data out of the
