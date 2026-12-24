@@ -16,9 +16,10 @@
 import Chart from 'chart.js/auto';
 import { loadMaster, loadToolOutputsMap, fmt } from '../store';
 import { teamDoc } from '../team-doc';
-import { publishOutputs, outNum } from '../publish';
+import { publishOutputs, outNum, PUBLISHED } from '../publish';
 import { numVal, setNum, toNum } from '../fields';
-import { decorateLinkedCells } from '../linked';
+import { decorateLinkedCells, applyInputLinks, isShared } from '../linked';
+import { linksOf } from '../input-links';
 import { subscribeLive, liveToast, describeBurst } from '../realtime';
 import { mountIterations } from '../iterations';
 import { applyChartDefaults, palette, watchTheme } from '../chart-theme';
@@ -68,6 +69,12 @@ export async function mountCalculator(spec: CalcSpec): Promise<CalcHandle | unde
   const outputCells = Array.from(scope.querySelectorAll<HTMLElement>('[data-output]'));
   const watchedOutputs = new Set(outputCells.map((el) => el.dataset.output!));
   for (const k of watchedOutputs) master[k] = NaN;
+  const links = Object.values(linksOf(spec.tool));
+  const linkedSpec = links.filter((l) => l.from === 'spec').map((l) => l.key);
+  const linkedResults = links.filter((l) => l.from === 'result').map((l) => l.key);
+  for (const k of linkedResults) watchedOutputs.add(k);
+  /** Everything the linked inputs may read, by key. */
+  const shared: Flat = {};
   async function refreshMaster(): Promise<void> {
     const loaded = await loadMaster();
     if (Object.keys(loaded).length) {
@@ -77,11 +84,13 @@ export async function mountCalculator(spec: CalcSpec): Promise<CalcHandle | unde
         // that computes on a silent zero looks like it worked (audit 2026-12-24).
         if (loaded[k]) master[k] = toNum(loaded[k].value);
       });
+      for (const k of linkedSpec) shared[k] = toNum(loaded[k]?.value);
     }
     // Decorate each linked cell by its Master state (not set / unfrozen / frozen).
     decorateLinkedCells(scope!, loaded);
-    if (outputCells.length) {
+    if (watchedOutputs.size) {
       const outs = await loadToolOutputsMap();
+      for (const k of linkedResults) shared[k] = toNum(outs[k]?.value);
       for (const el of outputCells) {
         const k = el.dataset.output!;
         const v = outs[k]?.value;
@@ -102,6 +111,12 @@ export async function mountCalculator(spec: CalcSpec): Promise<CalcHandle | unde
     for (const i of inputs) inp[i.dataset.in!] = numVal(i);
     return inp;
   };
+  /** What this tool saves: its own numbers, not the ones it mirrors. */
+  const readOwn = (): Flat => {
+    const inp: Flat = {};
+    for (const i of inputs) if (!isShared(i)) inp[i.dataset.in!] = numVal(i);
+    return inp;
+  };
 
   // The team's shared inputs: load them, and save them back as they are edited.
   // An input the saved copy doesn't mention keeps its default; one saved as blank
@@ -112,11 +127,12 @@ export async function mountCalculator(spec: CalcSpec): Promise<CalcHandle | unde
   const doc = teamDoc<Record<string, number | null>>({
     tool: spec.tool,
     status: saveStatus,
-    read: readInp,
-    apply: (state) => { applyState(state); recompute(); },
+    read: readOwn,
+    apply: (state) => { applyState(state); applyInputLinks(spec.tool, scope!, shared); recompute(); },
   });
   const saved = await doc.load();
   if (saved) applyState(saved);
+  applyInputLinks(spec.tool, scope, shared, saved);
 
   const charts = new Map<string, Chart>();
   let lastOut: Out = {};
@@ -158,7 +174,10 @@ export async function mountCalculator(spec: CalcSpec): Promise<CalcHandle | unde
 
   // Back online: the Master may have moved while we were away. (The inputs' own
   // unsaved edits are retried by the team document.)
-  window.addEventListener('online', async () => { await refreshMaster(); recompute(); });
+  const resync = async () => { await refreshMaster(); applyInputLinks(spec.tool, scope!, shared); recompute(); };
+  window.addEventListener('online', resync);
+  // Another tool on this page just published something this one reads.
+  window.addEventListener(PUBLISHED, (e) => { if ((e as CustomEvent<string[]>).detail.some((k) => watchedOutputs.has(k))) void resync(); });
 
   inputs.forEach((i) => i.addEventListener('input', () => { recompute(); doc.save(); }));
 
@@ -186,7 +205,7 @@ export async function mountCalculator(spec: CalcSpec): Promise<CalcHandle | unde
   // (A teammate's edit to the same inputs is handled by the team document.)
   // Freshness only: if Realtime is unavailable nothing changes except
   // that you need a reload to see their work.
-  const watched = new Set(Array.from(scope.querySelectorAll<HTMLElement>('[data-master]')).map((el) => el.dataset.master!));
+  const watched = new Set(Array.from(scope.querySelectorAll<HTMLElement>('[data-master]')).map((el) => el.dataset.master!).concat(linkedSpec));
   subscribeLive({
     name: `tool-${spec.tool}`,
     tables: watchedOutputs.size ? ['vehicle_spec', 'tool_outputs'] : ['vehicle_spec'],
@@ -194,8 +213,7 @@ export async function mountCalculator(spec: CalcSpec): Promise<CalcHandle | unde
       const mine = events.filter((e) => e.table === 'vehicle_spec' && watched.has((e.row?.key ?? e.old?.key) as string));
       const outs = events.filter((e) => e.table === 'tool_outputs' && watchedOutputs.has((e.row?.key ?? e.old?.key) as string));
       if (mine.length || outs.length) {
-        await refreshMaster();
-        recompute();
+        await resync();
         liveToast(mine.length
           ? `Vehicle Spec changed (${describeBurst(mine)}) — recalculated.`
           : 'A linked tool result was re-contributed — recalculated.');

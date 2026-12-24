@@ -93,6 +93,12 @@ describe('§2 aero balance from elements', () => {
     const noDrag = aeroBalanceCompute({ ...base, hDrag: 0 }, master);
     expect((noDrag.nf as number) - (o.nf as number)).toBeCloseTo(((o.fDrag as number) * 400) / 1550, 9);
   });
+  it('front share at the tyres = what the drag leaves of the wings\' share', () => {
+    // F_drag = 291.36 × 0.6 = 174.8 N at 0.4 m over 1.55 m takes 45.1 N off the nose:
+    // 59.39 − 45.1/247.66 = 41.2 %.
+    expect(o.pctFrontTyres as number).toBeCloseTo(41.17, 1);
+    expect(o.pctFrontTyres as number).toBeCloseTo((((o.nf as number) - 300 * G * 0.46) / (o.sumF as number)) * 100, 9);
+  });
   it('Cd·A not contributed yet → axle loads "—", balance still shown', () => {
     const noCd = aeroBalanceCompute(base, { ...master, cd_a: NaN });
     expect(noCd.nf).toBeNaN();

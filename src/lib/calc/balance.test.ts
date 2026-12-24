@@ -26,13 +26,23 @@ describe('Balance · understeer gradient', () => {
 
 describe('Balance · roll-stiffness distribution', () => {
   it('front fraction from springs + ARBs', () => {
-    const r = rollDistribution(176.83, 176.83, 50, 50);
+    const r = rollDistribution(176.83, 176.83, 50, 50, 1256, 1256);
     expect(r.frontFraction).toBeCloseTo(0.5, 6);
   });
   it('ARB solved for a target front fraction', () => {
     // target 0.55 front with equal springs 176.83 and no rear bar
-    const x = arbForTarget(0.55, 176.83, 176.83, 0);
-    const r = rollDistribution(176.83, 176.83, x, 0);
+    const x = arbForTarget(0.55, 176.83, 176.83, 0, 1256, 1256);
+    const r = rollDistribution(176.83, 176.83, x, 0, 1256, 1256);
     expect(r.frontFraction).toBeCloseTo(0.55, 6);
+  });
+  it("front bar from the book's worked example (RCVD p.592)", () => {
+    // 70,000 lb·ft/rad wanted, wheel-centre rates 476 lb/in, tyre 2,000 lb/in, 5 ft
+    // track: 19,904 from the bar. The book rounds to 91,304 − 71,400.
+    const kTyre = (12 * 2000 * 25) / 2, kSpring = (12 * 476 * 25) / 2;
+    const bar = arbForTarget(0.5, kSpring, 1 / (1 / 70000 - 1 / kTyre), 0, kTyre, kTyre);
+    expect(Math.abs(bar - 19904)).toBeLessThan(10);
+  });
+  it('without the tyre stiffness there is no answer', () => {
+    expect(rollDistribution(176.83, 176.83, 0, 0, NaN, NaN).frontFraction).toBeNaN();
   });
 });

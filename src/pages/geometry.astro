@@ -151,9 +151,9 @@ const SYNTH = [
         <div class="ct-stats">
           <div class="ct-stat"><span class="annot">Static RC height</span><div class="val"><span data-out="staticRc">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> mm</span></div></div>
           <div class="ct-stat"><span class="annot">Camber gain / bump</span><div class="val"><span data-out="camberGain">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> °/10mm</span></div><span class="ct-ref">&lt;0.5</span></div>
-          <div class="ct-stat"><span class="annot">RC migration</span><div class="val"><span data-out="rcMig">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> mm</span></div><span class="ct-ref">&lt;60</span></div>
+          <div class="ct-stat"><span class="annot">RC migration (seen from the body)</span><div class="val"><span data-out="rcMig">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> mm</span></div><span class="ct-ref">&lt;60</span></div>
           <div class="ct-stat"><span class="annot">Scrub @ bump</span><div class="val"><span data-out="scrubBump">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> mm</span></div></div>
-          <div class="ct-stat"><span class="annot">Static camber</span><div class="val"><span data-out="staticCamber">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> deg</span></div></div>
+          <div class="ct-stat"><span class="annot">Kingpin inclination</span><div class="val"><span data-out="kpi">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> deg</span></div></div>
         </div>
         <h3 class="ct-h3">Target vs achieved</h3>
         <div class="ct-wrap"><table class="ct-table"><thead><tr><th>Parameter</th><th class="ct-num">Target</th><th class="ct-num">Solved</th></tr></thead>
@@ -164,7 +164,7 @@ const SYNTH = [
           </tbody></table></div>
         <h3 class="ct-h3">Roll-centre height vs heave</h3>
         <div style="height:190px;position:relative;"><canvas id="rc-chart"></canvas></div>
-        <h3 class="ct-h3">Camber &amp; scrub vs heave</h3>
+        <h3 class="ct-h3">Camber change &amp; scrub vs heave</h3>
         <div style="height:190px;position:relative;"><canvas id="cam-chart"></canvas></div>
         <p style="margin-top:0.6rem;"><button class="btn btn-heritage" type="button" id="geo-contribute">Contribute to Master</button>
           <span class="mono" id="geo-contribute-status" style="margin-left:0.6rem;font-size:var(--fs-200);color:var(--ink-3);"></span></p>
@@ -187,9 +187,9 @@ const SYNTH = [
 
 <script>
   import Chart from 'chart.js/auto';
-  import { geometrySweep, geometrySummary, antiGeometry, frontViewConstruction, staticCamber, type Hardpoints } from '../lib/calc/geometry';
+  import { geometrySweep, geometrySummary, antiGeometry, frontViewConstruction, kingpinInclination, type Hardpoints } from '../lib/calc/geometry';
   import { toScreen, fitView, wheelRing, VIEWS, type Camera, type Pt3 } from '../lib/calc/iso3d';
-  import { synthesize, solvedScrub, solvedKpiDeg, type SynthInput } from '../lib/calc/geometry-synth';
+  import { synthesize, solvedScrub, type SynthInput } from '../lib/calc/geometry-synth';
   import { loadMaster, fmt } from '../lib/store';
   import { teamDoc } from '../lib/team-doc';
   import { publishOutputs, outNum } from '../lib/publish';
@@ -372,14 +372,15 @@ const SYNTH = [
     const hp = hardpoints();
     const sweep = geometrySweep(hp, 30);
     const sum = geometrySummary(hp, 30);
-    last = { sum, sweep };
+    const axisAtGround = solvedScrub(hp.lbj, hp.ubj);           // steering-axis Y at z = 0
+    last = { sum, sweep, kingpinDist: 2 * axisAtGround, scrubRadius: hp.cp.y - axisAtGround };   // scrub + = axis lands inboard of the tyre centre
     put('staticRc', sum.staticRc as number, 1);
     put('camberGain', sum.camberGainBump as number, 3);
     put('rcMig', sum.rcMigration as number, 1);
     const bump = sweep.reduce((p, c) => (Math.abs(c.heave - 25) < Math.abs(p.heave - 25) ? c : p), sweep[0] ?? { scrub: NaN, heave: 0 } as any);
     put('scrubBump', bump ? bump.scrub : NaN, 1);
 
-    put('staticCamber', staticCamber(hp), 2);
+    put('kpi', kingpinInclination(hp), 2);
     const fAnti = antiGeometry(gi('f_share'), gi('f_svsa'), master.wheelbase, master.cog_height);
     const rAnti = antiGeometry(gi('r_share'), gi('r_svsa'), master.wheelbase, master.cog_height);
     put('f_anti', fAnti, 1);
@@ -395,10 +396,8 @@ const SYNTH = [
     // Solver frame: Y=0 centreline, contact patch outboard. Scrub = distance from
     // the contact patch to where the kingpin axis (lbj→ubj) meets the ground; KPI
     // is its lean magnitude from vertical.
-    const hpf = hardpoints();
-    const groundInt = solvedScrub(hpf.lbj, hpf.ubj); // kingpin-axis Y at z=0
-    const solScrub = Number.isFinite(groundInt) ? Math.abs(hpf.cp.y - groundInt) : NaN;
-    const solKpi = Math.abs(solvedKpiDeg(hpf.lbj, hpf.ubj));
+    const solScrub = Math.abs(last.scrubRadius);
+    const solKpi = Math.abs(kingpinInclination(hp));
     put('solRc', sum.staticRc as number, 1);
     put('solScrub', solScrub, 1);
     put('solKpi', solKpi, 2);
@@ -411,10 +410,10 @@ const SYNTH = [
     upsert('rc-chart', { type: 'line', data: { labels, datasets: [{ label: 'RC height (mm)', data: sweep.map((s) => +s.rcHeight.toFixed(1)), borderColor: p.sky, backgroundColor: p.sky, pointRadius: 0 }] },
       options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: 'wheel heave (mm)' } }, y: { title: { display: true, text: 'RC (mm)' } } } } });
     upsert('cam-chart', { type: 'line', data: { labels, datasets: [
-      { label: 'Camber (deg)', data: sweep.map((s) => +s.camber.toFixed(3)), borderColor: p.amber, backgroundColor: p.amber, pointRadius: 0, yAxisID: 'y' },
+      { label: 'Camber change (deg)', data: sweep.map((s) => +s.camber.toFixed(3)), borderColor: p.amber, backgroundColor: p.amber, pointRadius: 0, yAxisID: 'y' },
       { label: 'Scrub (mm)', data: sweep.map((s) => +s.scrub.toFixed(2)), borderColor: p.maroon, backgroundColor: p.maroon, pointRadius: 0, yAxisID: 'y1' },
     ] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { usePointStyle: true } } },
-      scales: { x: { title: { display: true, text: 'wheel heave (mm)' } }, y: { position: 'left', title: { display: true, text: 'camber °' } }, y1: { position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'scrub mm' } } } } });
+      scales: { x: { title: { display: true, text: 'wheel heave (mm)' } }, y: { position: 'left', title: { display: true, text: 'camber change °' } }, y1: { position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'scrub mm' } } } } });
   }
 
   const doc = teamDoc<Record<string, any>>({
@@ -539,6 +538,8 @@ const SYNTH = [
         outputs: [
           { key: 'rc_height_static', label: 'Static roll-centre height', value: outNum(last.sum?.staticRc, 2), unit: 'mm' },
           { key: 'rc_migration', label: 'RC migration over travel', value: outNum(last.sum?.rcMigration, 2), unit: 'mm' },
+          { key: 'kingpin_distance', label: 'Distance between the steering axes at the ground', value: outNum(last.kingpinDist, 1), unit: 'mm' },
+          { key: 'scrub_radius', label: 'Scrub radius (+ = axis inboard of the tyre centre)', value: outNum(last.scrubRadius, 1), unit: 'mm' },
           { key: 'camber_gain_bump', label: 'Camber gain per 10 mm bump', value: outNum(last.sum?.camberGainBump, 2), unit: 'deg' },
         ],
       });

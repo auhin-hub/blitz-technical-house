@@ -97,11 +97,10 @@ const PARAMS = [
 <script>
   import Chart from 'chart.js/auto';
   import { simulateLap, SEED_TRACK, type Segment, type LapParams } from '../lib/calc/lapsim';
-  import { loadMaster, loadToolOutputsMap } from '../lib/store';
   import { teamDoc } from '../lib/team-doc';
   import { publishOutputs, outNum } from '../lib/publish';
-  import { numVal, setNum, toNum } from '../lib/fields';
-  import { decorateLinkedCells } from '../lib/linked';
+  import { numVal, setNum } from '../lib/fields';
+  import { decorateLinkedCells, loadShared, applyInputLinks, isShared } from '../lib/linked';
   import { mountListControls } from '../lib/list-controls';
   import { toCsv, parseCsv, missingColumns } from '../lib/csv';
   import { applyChartDefaults, palette, watchTheme } from '../lib/chart-theme';
@@ -127,7 +126,7 @@ const PARAMS = [
       const p: Record<string, number> = {};
       // Never save a private copy of a value that is linked from the shared store
       // (P2-14): those inputs are read-only mirrors, not this tool's own numbers.
-      document.querySelectorAll<HTMLInputElement>('[data-in]').forEach((el) => { if (!el.dataset.shared) p[el.dataset.in!] = numVal(el); });
+      document.querySelectorAll<HTMLInputElement>('[data-in]').forEach((el) => { if (!isShared(el)) p[el.dataset.in!] = numVal(el); });
       return { params: p, track, laps: numVal(lapsEl), fuelPerLap: numVal(fuelEl) };
     },
   });
@@ -192,31 +191,14 @@ const PARAMS = [
 
   (async () => {
     applyChartDefaults();
-    const rows = await loadMaster();
-    mass = toNum(rows.mass_total?.value);
+    const { rows, shared } = await loadShared(TOOL);
+    mass = shared.mass_total ?? NaN;
     decorateLinkedCells(document, rows);
     const saved = await doc.load();
     for (const [k, v] of Object.entries(saved?.params ?? {})) setNum(document.querySelector(`[data-in="${k}"]`), v);
     setNum(lapsEl, saved?.laps); setNum(fuelEl, saved?.fuelPerLap);
 
-    // Use the shared store, not private copies (P2-14): grip from the Master,
-    // power and aero from the tools that contribute them. Where a shared value
-    // exists the matching input becomes a read-only linked mirror (and is not
-    // saved); where it doesn't, the local input stays an editable fallback.
-    const outs = await loadToolOutputsMap();
-    const mnum = (k: string) => toNum(rows[k]?.value);
-    const onum = (k: string) => toNum(outs[k]?.value);
-    const link = (inKey: string, val: number, src: string) => {
-      const el = document.querySelector(`[data-in="${inKey}"]`) as HTMLInputElement | null;
-      if (!el || !Number.isFinite(val)) return;
-      el.value = String(val); el.readOnly = true; el.dataset.shared = '1';
-      el.classList.add('field-linked'); el.title = `Linked from ${src} — set it there, not here.`;
-    };
-    link('muLat', mnum('mu_lat_peak'), 'Vehicle Spec · mu_lat_peak');
-    link('muLong', mnum('mu_long_peak'), 'Vehicle Spec · mu_long_peak');
-    link('clA', onum('cl_a'), 'Aerodynamics · Cl·A');
-    link('cdA', onum('cd_a'), 'Aerodynamics · Cd·A');
-    link('power', onum('engine_peak_power'), 'Powertrain · engine peak power');
+    applyInputLinks(TOOL, document, shared, saved?.params);
 
     track = Array.isArray(saved?.track) && saved.track.length ? saved.track : SEED_TRACK.map((s) => ({ ...s }));
     renderTrack();

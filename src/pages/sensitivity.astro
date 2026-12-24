@@ -60,7 +60,8 @@ import Crumbs from '../components/Crumbs.astro';
   import Chart from 'chart.js/auto';
   import { sensitivity, SENSITIVE_KEYS } from '../lib/calc/sensitivity';
   import { COUPLING_BY_KEY } from '../lib/config';
-  import { loadMaster, loadToolState, fmt } from '../lib/store';
+  import { loadMaster, loadToolState, loadToolOutputsMap, fmt } from '../lib/store';
+  import { toNum } from '../lib/fields';
   import { showMasterAlert } from '../lib/linked';
   import { esc } from '../lib/html';
   import { applyChartDefaults, palette, watchTheme } from '../lib/chart-theme';
@@ -139,22 +140,23 @@ import Crumbs from '../components/Crumbs.astro';
   }
 
   async function reload(announce = false) {
-    const rows = await loadMaster();
+    // The team's real saved inputs and shared results, so the slopes describe THIS
+    // car's setup. All of it again on every change: a tool re-saved while this page
+    // is open used to go unnoticed.
+    const [rows, outs, ...saved] = await Promise.all([loadMaster(), loadToolOutputsMap(), ...TOOLS.map((t) => loadToolState(t, {}))]);
     showMasterAlert();
-    master = Object.fromEntries(Object.entries(rows).map(([k, v]) => {
-      const val = (v as any).value; return [k, val === null || val === undefined ? NaN : Number(val)];
-    }));
+    inputsByTool = Object.fromEntries(TOOLS.map((t, i) => [t, Object.fromEntries(Object.entries(saved[i]).map(([k, v]) => [k, toNum(v)]))]));
+    master = Object.fromEntries([
+      ...Object.entries(outs).map(([k, v]) => [k, toNum(v.value)]),
+      ...Object.entries(rows).map(([k, v]) => [k, toNum(v.value)]),
+    ]);
     labels = Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, { label: (v as any).label ?? k, unit: (v as any).unit ?? '' }]));
-    if (announce) liveToast('Vehicle Spec changed — sensitivities recomputed.');
+    if (announce) liveToast('Shared numbers changed — sensitivities recomputed.');
   }
 
   (async () => {
     applyChartDefaults();
     await reload();
-    // The team's real saved inputs, so the slopes describe THIS car's setup.
-    const loaded = await Promise.all(TOOLS.map((t) => loadToolState(t, {})));
-    inputsByTool = Object.fromEntries(TOOLS.map((t, i) => [t, loaded[i]]));
-
     // Only offer keys a built calculator actually consumes — anything else would
     // produce an empty table and look broken.
     const options = SENSITIVE_KEYS.map((k) => ({ k, label: labels[k]?.label ?? k, set: Number.isFinite(master[k]) }));
@@ -175,7 +177,7 @@ import Crumbs from '../components/Crumbs.astro';
     watchTheme(() => { applyChartDefaults(); recompute(); });
     subscribeLive({
       name: 'sensitivity',
-      tables: ['vehicle_spec', 'tool_state'],
+      tables: ['vehicle_spec', 'tool_state', 'tool_outputs'],
       onChange: async () => { await reload(true); recompute(); },
     });
   })();

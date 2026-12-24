@@ -55,7 +55,7 @@ const BAL_OUT = [
   { key: 'nf', label: 'Front axle load = m·g·ff + Nf,aero − F_drag·h/l', unit: 'N' },
   { key: 'nr', label: 'Rear axle load = m·g·(1−ff) + Nr,aero + F_drag·h/l', unit: 'N' },
   { key: 'xcg', label: 'CG position from front axle = (1 − ff)·l', unit: 'mm' },
-  { key: 'cpMinusCg', label: 'Aero front − weight front (>0 = front-biased)', unit: '-' },
+  { key: 'cpMinusCg', label: 'Wings front − weight front (>0 = front-biased)', unit: '-' },
 ];
 
 const td = 'padding:0.45rem 0.6rem;';
@@ -250,7 +250,8 @@ const tbl = 'border-collapse:collapse;font-size:var(--fs-300);margin-top:0.4rem;
     </table>
 
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));margin-top:1.25rem;">
-      <div class="ct-stat"><span class="annot">Aero %front = Nf,aero / ΣF</span><div class="val"><span data-out="pctFront">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> %</span></div></div>
+      <div class="ct-stat"><span class="annot">Front share, wings alone = Nf,aero / ΣF</span><div class="val"><span data-out="pctFront">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> %</span></div><span class="ct-ref">for placing the wings</span></div>
+      <div class="ct-stat"><span class="annot">Front share at the tyres = (Nf,aero − F_drag·h/l) / ΣF</span><div class="val"><span data-out="pctFrontTyres">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> %</span></div><span class="ct-ref">what the car feels · set-up sheet</span></div>
       <div class="ct-stat"><span class="annot">Centre of pressure x_cp = Σ(Fᵢ·xᵢ)/ΣFᵢ</span><div class="val"><span data-out="xcp">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> mm</span></div></div>
     </div>
 
@@ -335,12 +336,15 @@ const tbl = 'border-collapse:collapse;font-size:var(--fs-300);margin-top:0.4rem;
 
   const balDigits: Record<string, number> = {
     sumClA: 3, sumF: 1, nfAero: 1, nrAero: 1, fDrag: 1, nf: 0, nr: 0,
-    pctFront: 1, xcp: 0, xcg: 0, cpMinusCg: 3, balanceFront: 3,
+    pctFront: 1, pctFrontTyres: 1, xcp: 0, xcg: 0, cpMinusCg: 3, balanceFront: 3,
   };
   for (const e of AERO_ELEMENTS) balDigits[`f_${e.key}`] = 1;
   mountCalculator({
     root: 'aerobalance', tool: 'aero_balance_elements', compute: aeroBalanceCompute, digits: balDigits,
-    toMaster: [{ key: 'aero_balance_front', label: 'Aero balance (front, computed)', unit: '-', from: 'balanceFront' }],
+    toMaster: [
+      { key: 'aero_balance_front', label: 'Aero balance front, wings alone', unit: '-', from: 'balanceFront' },
+      { key: 'aero_balance_tyres', label: 'Aero balance front, at the tyres (with drag)', unit: '-', from: 'balanceTyres' },
+    ],
   });
 
   mountCalculator({

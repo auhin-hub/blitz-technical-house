@@ -27,7 +27,8 @@ export interface DaqInterp {
   understeerGradient: number;   // deg/g (road steer − Ackermann), or raw steer if no wheelbase
   understeerIsRawSteer: boolean; // true ⇒ kinematic term not removed (no wheelbase given)
   rollGradient: number;         // deg/g (front axle)
-  brakeBias: number;            // mean front pressure fraction under braking
+  brakeBias: number;            // mean front PRESSURE fraction under braking
+  brakeTorqueBias: number;      // the same as a TORQUE fraction; NaN without the brake hardware
   driveSlip: number;            // mean rear slip vs GPS (fraction)
   tyreTempSpread: Record<string, number>; // in − out, per tyre, °C
   damperHist: { lowBump: number; highBump: number; lowReb: number; highReb: number };
@@ -59,11 +60,15 @@ export function ackermannDeg(wheelbaseMm: number, speedKmh: number, ayG: number)
 
 export function interpretLog(
   rows: LogRow[],
-  cfg: { trackFront?: number; steeringRatio?: number; motionRatio?: number; wheelbase?: number } = {},
+  cfg: {
+    trackFront?: number; steeringRatio?: number; motionRatio?: number; wheelbase?: number;
+    /** Brake torque per unit of line pressure, each axle (any unit: only the ratio counts). */
+    torquePerPressure?: { front: number; rear: number };
+  } = {},
 ): DaqInterp {
-  const ratio = cfg.steeringRatio && cfg.steeringRatio > 0 ? cfg.steeringRatio : 1;
-  const track = cfg.trackFront && cfg.trackFront > 0 ? cfg.trackFront : 1200;
-  const mr = cfg.motionRatio && cfg.motionRatio > 0 ? cfg.motionRatio : 1;
+  // Whatever isn't known stays unknown: the results that need it come out as NaN.
+  const known = (v: number | undefined) => (v !== undefined && v > 0 ? v : NaN);
+  const ratio = known(cfg.steeringRatio), track = known(cfg.trackFront), mr = known(cfg.motionRatio);
   const wheelbase = cfg.wheelbase && cfg.wheelbase > 0 ? cfg.wheelbase : 0;
   const ay = colOf(rows, 'ay_g');
 
@@ -85,10 +90,18 @@ export function interpretLog(
   const roll = rows.map((r) => rollAngleDeg(r.damper_FL, r.damper_FR, track, mr));
   const rollGradient = slope(ay, roll);
 
-  // Brake bias: mean front fraction where meaningful pressure is applied.
-  let bSum = 0, bN = 0;
-  for (const r of rows) { const tot = (r.brake_pres_F || 0) + (r.brake_pres_R || 0); if (tot > 5) { bSum += r.brake_pres_F / tot; bN++; } }
+  // Brake bias where meaningful pressure is applied. The sensors read pressure, but
+  // the axles differ in pistons, pads and rotors, so equal pressures are not equal
+  // torques. Only the torque fraction can be held against the design bias.
+  const kF = known(cfg.torquePerPressure?.front), kR = known(cfg.torquePerPressure?.rear);
+  let bSum = 0, tSum = 0, bN = 0;
+  for (const r of rows) {
+    const pF = r.brake_pres_F, pR = r.brake_pres_R;
+    if (!(pF + pR > 5)) continue;
+    bSum += pF / (pF + pR); tSum += (pF * kF) / (pF * kF + pR * kR); bN++;
+  }
   const brakeBias = bN ? bSum / bN : NaN;
+  const brakeTorqueBias = bN ? tSum / bN : NaN;
 
   // Drive slip: mean (rear wheel speed − GPS)/GPS where moving.
   let sSum = 0, sN = 0;
@@ -113,5 +126,5 @@ export function interpretLog(
     else { if (v > -25) hist.lowReb++; else hist.highReb++; }
   }
 
-  return { nSamples: rows.length, gg, understeerGradient, understeerIsRawSteer, rollGradient, brakeBias, driveSlip, tyreTempSpread, damperHist: hist };
+  return { nSamples: rows.length, gg, understeerGradient, understeerIsRawSteer, rollGradient, brakeBias, brakeTorqueBias, driveSlip, tyreTempSpread, damperHist: hist };
 }

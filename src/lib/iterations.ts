@@ -91,6 +91,8 @@ export function mountIterations(opts: IterationOpts): void {
   const applyInputs = (inputs: Record<string, string>) => {
     for (const el of inputEls()) {
       const k = (el as HTMLInputElement).dataset.in!;
+      // A box that mirrors a shared number keeps showing the shared number.
+      if ((el as HTMLElement).dataset.shared === '1') continue;
       if (inputs[k] != null) { (el as HTMLInputElement).value = String(inputs[k]); el.dispatchEvent(new Event('input', { bubbles: true })); }
     }
   };

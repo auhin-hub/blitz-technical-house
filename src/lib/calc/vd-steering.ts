@@ -4,6 +4,10 @@
  * Ackermann split uses the TARGET TURNING RADIUS, not the wheelbase as the
  * TOOL_SPECS summary abbreviates it:
  *   B10 = DEGREES(ATAN(L/(R*1000 - t/2)) - ATAN(L/(R*1000 + t/2)))
+ * The workbook puts the front track in for t. The wheels turn about their steering
+ * axes, so the right length is the distance between those axes at the ground: the
+ * sheet's own "kingpin-to-kingpin distance", which it listed but never used. Blank
+ * falls back to the track.
  *   module m    B18 = d / N
  *   circ. pitch B19 = π·m
  *   base dia    B20 = PCD·cos20°
@@ -21,7 +25,8 @@ const rad = (d: number) => (d * Math.PI) / 180;
  *   M_kp    = Fy·(t_mech + pneumatic_trail) + scrub·Fx   (Fx = braking, default 0)
  *   rack    = 2·M_kp / steering_arm_length
  *   SW torque = 2·M_kp / (steering_ratio · efficiency)
- * Lengths in mm → m. Low-speed/parking is the sizing case.
+ * Lengths in mm → m. Low-speed/parking is the sizing case. The lever is trail only:
+ * a steering axis that also leans (KPI) lifts the car as it turns and adds to this.
  */
 export function steeringEffortCompute(inp: Flat, m: Flat): Flat {
   const Fy = m.mu_lat_peak * (m.axle_load_front / 2);
@@ -34,7 +39,7 @@ export function steeringEffortCompute(inp: Flat, m: Flat): Flat {
 
 export function steeringCompute(inp: Flat, m: Flat): Flat {
   const L = m.wheelbase;           // mm
-  const t = m.track_front;         // mm
+  const t = Number.isFinite(inp.kingpinDist) ? inp.kingpinDist : m.track_front; // mm
   const R = inp.turningRadius * 1000; // m → mm
   const ackermannSplit = deg(Math.atan(L / (R - t / 2)) - Math.atan(L / (R + t / 2)));
 

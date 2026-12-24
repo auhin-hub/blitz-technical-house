@@ -30,7 +30,7 @@ const INPUTS = [
   { key: 'drivelineEff', label: 'Driveline efficiency', unit: '-', vals: [0.9] },
 ];
 const OUTPUTS = [
-  { key: 'wheelTorque', label: 'Wheel torque (1st gear)', unit: 'N·m' },
+  { key: 'wheelTorque', label: 'Drive torque, both rear wheels together (1st gear)', unit: 'N·m' },
   { key: 'tractiveForce', label: 'Tractive force', unit: 'N' },
   { key: 'tractionLimit', label: 'Traction limit (μ × rear load)', unit: 'N' },
 ];
@@ -54,11 +54,11 @@ const OUTPUTS = [
   <div style="margin-top:1.25rem;"></div>
   <CockpitShell tools={[{ id: 'traction', title: 'Drivetrain & traction' }, { id: 'cooling-data', title: 'Cooling — dyno & pump data' }, { id: 'cooling', title: 'Cooling — radiator analysis' }, { id: 'gearspeed', title: 'Gear speed', rare: true }, { id: 'restrictor', title: 'Intake restrictor', rare: true }]} railLabel="Powertrain">
   <CalcTool id="traction" title="Drivetrain & traction" spec="TOOL_SPECS §6"
-    blurb="1st-gear wheel torque, tractive force vs the traction limit, and launch acceleration."
+    blurb="1st-gear drive torque at the axle, tractive force vs the traction limit, and launch acceleration."
     linked={LINKED} seed={seed} inputs={INPUTS} outputs={OUTPUTS}
     stats={[{ key: 'launchAccel', label: 'Launch accel estimate', unit: 'g' }, { key: 'gripLimited', label: 'Grip-limited?' }]}
     chartId="traction-chart" chartTitle="Tractive force vs traction limit"
-    contribute contributeNote="Writes engine peak power, final drive ratio and max wheel torque to the shared store (ToMaster → Powertrain)." />
+    contribute contributeNote="Writes engine peak power, final drive ratio and max drive torque (whole axle) to the shared store (ToMaster → Powertrain)." />
 
   <!-- Cooling Dyno Analyzer — native tools (ported from the original Dyno Thermal Analyzer;
        physics in src/lib/calc/cooling.ts, wiring in cooling-ui.ts). Two rail entries. -->
@@ -125,7 +125,7 @@ const OUTPUTS = [
     toMaster: [
       { key: 'engine_peak_power', label: 'Engine peak power', unit: 'kW', from: 'enginePeakPower' },
       { key: 'final_drive', label: 'Final drive ratio', unit: '-', from: 'finalDrive' },
-      { key: 'max_wheel_torque', label: 'Max torque per wheel', unit: 'N·m', from: 'wheelTorque' },
+      { key: 'max_wheel_torque', label: 'Max drive torque, whole axle (1st gear)', unit: 'N·m', from: 'wheelTorque' },
     ],
   });
 
@@ -134,9 +134,5 @@ const OUTPUTS = [
   const gearSpeedWithMaster = (inp: Record<string, number>, m: Record<string, number>) =>
     gearSpeedCompute({ ...inp, rollingRadius: m.rolling_radius });
   mountCalculator({ root: 'gearspeed', tool: 'pt_gearspeed', compute: gearSpeedWithMaster, digits: { wheelRpm: 0, speed: 1 } });
-  // Restrictor Ø is a rules value: prefer the Master key, fall back to the local
-  // input while it is unset (audit P1.5 — no private copies of a shared number).
-  const restrictorWithMaster = (inp: Record<string, number>, m: Record<string, number>) =>
-    restrictorCompute({ ...inp, dia: Number.isFinite(m.restrictor_dia) ? m.restrictor_dia : inp.dia });
-  mountCalculator({ root: 'restrictor', tool: 'pt_restrictor', compute: restrictorWithMaster, digits: { mdotAir: 1, maxPower: 1 } });
+  mountCalculator({ root: 'restrictor', tool: 'pt_restrictor', compute: restrictorCompute, digits: { mdotAir: 1, maxPower: 1 } });
 </script>

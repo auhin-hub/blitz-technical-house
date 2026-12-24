@@ -9,6 +9,9 @@
 import { saveToolOutputs, isOffline, OFFLINE_WRITE, type ToolOutput } from './store';
 import type { TeamDoc } from './team-doc';
 
+/** Fired on `window` after a successful Contribute, with the keys as `detail`. */
+export const PUBLISHED = 'blitz:published';
+
 /** What to ask before publishing, or null when there is nothing to ask. Pure, for tests. */
 export function publishQuestion(outputs: Pick<ToolOutput, 'label' | 'value'>[], untouchedExamples: boolean): string | null {
   const blank = outputs.filter((o) => o.value === null || !Number.isFinite(o.value));
@@ -34,6 +37,8 @@ export async function publishOutputs(o: {
   say('Saving…', 'var(--ink-3)');
   const err = await saveToolOutputs(o.tool, o.outputs);
   say(err ? 'Failed: ' + err : 'Contributed ✓', err ? 'var(--heritage)' : 'var(--state-linked)');
+  // Other tools on this same page shouldn't have to wait for the round trip.
+  if (!err) window.dispatchEvent(new CustomEvent<string[]>(PUBLISHED, { detail: o.outputs.map((x) => x.key) }));
   return !err;
 }
 

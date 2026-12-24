@@ -78,15 +78,20 @@ export function computeBrakes(front: BrakeSide, rear: BrakeSide, m: BrakeMaster)
   return { front: f, rear: r, achievedFrontBias, olleyOptimum, sweep };
 }
 
+/** Brake torque per kPa of line pressure, one wheel: the hardware's gain. */
+export const torquePerPressure = (s: BrakeSide): number => { const o = computeSide(s); return o.brakeTorque / o.linePressureKpa; };
+
+/** One axle's hardware out of the Brakes tool's saved inputs (`f_…` / `r_…`). */
+export const brakeSideOf = (inp: Record<string, number>, p: 'f' | 'r'): BrakeSide => ({
+  pedalForce: inp[`${p}_pedalForce`], pedalRatio: inp[`${p}_pedalRatio`],
+  mcBore: inp[`${p}_mcBore`], circuits: inp[`${p}_circuits`],
+  caliperBore: inp[`${p}_caliperBore`], pistons: inp[`${p}_pistons`],
+  padMu: inp[`${p}_padMu`], rotorOd: inp[`${p}_rotorOd`], padDepth: inp[`${p}_padDepth`],
+});
+
 /** Flat adapter for the calculator engine (f_/r_ input keys, master by key). */
 export function brakesCompute(inp: Record<string, number>, m: Record<string, number>): Record<string, number> {
-  const side = (p: string): BrakeSide => ({
-    pedalForce: inp[`${p}_pedalForce`], pedalRatio: inp[`${p}_pedalRatio`],
-    mcBore: inp[`${p}_mcBore`], circuits: inp[`${p}_circuits`],
-    caliperBore: inp[`${p}_caliperBore`], pistons: inp[`${p}_pistons`],
-    padMu: inp[`${p}_padMu`], rotorOd: inp[`${p}_rotorOd`], padDepth: inp[`${p}_padDepth`],
-  });
-  const r = computeBrakes(side('f'), side('r'), {
+  const r = computeBrakes(brakeSideOf(inp, 'f'), brakeSideOf(inp, 'r'), {
     // Brake load transfer and lock-up are longitudinal, so prefer the
     // longitudinal peak μ; fall back to the lateral one while it is unset (P1.4).
     ff: m.mass_frac_front, h: m.cog_height, L: m.wheelbase,

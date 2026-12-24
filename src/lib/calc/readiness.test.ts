@@ -91,3 +91,8 @@ it('assignee filter: everyone / me / unassigned / one person', () => {
   expect([a, b].filter((c) => matchesAssignee(c, '__none', 'rafi@example.com'))).toEqual([b]);
   expect([a, b].filter((c) => matchesAssignee(c, 'rafi@example.com', undefined))).toEqual([a]);
 });
+
+it('a component with no blocking prerequisites listed is not "ready"', () => {
+  const r = componentReadiness({ ...comp, prereqs: comp.prereqs.filter((p) => p.bin !== 'blocking') }, master, outputs);
+  expect(r).toMatchObject({ ready: false, blockingTotal: 0 });
+});

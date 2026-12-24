@@ -29,6 +29,8 @@ const ltNi = 'width:84px;text-align:right;font-family:var(--font-mono);backgroun
       <span>Front fraction (ff) <span class="field field-linked mono" data-master="mass_frac_front">—</span></span>
       <span>Wheelbase (L) <span class="field field-linked mono" data-master="wheelbase">—</span> mm</span>
       <span>Cornering stiffness (Cα/tyre) <span class="field field-linked mono" data-master="corner_stiffness">—</span> N/deg</span>
+      <span>Track F/R <span class="field field-linked mono" data-master="track_front">—</span>/<span class="field field-linked mono" data-master="track_rear">—</span> mm</span>
+      <span>Tyre vert. stiffness (Kt) <span class="field field-linked mono" data-master="tyre_vert_stiffness">—</span> N/mm</span>
       <span>TLLTD target <span class="field field-linked mono" data-master="tlltd_front">—</span></span>
     </div>
   </div>
@@ -49,14 +51,16 @@ const ltNi = 'width:84px;text-align:right;font-family:var(--font-mono);backgroun
         </div>
 
         <h3 class="ct-h3">Roll-stiffness distribution</h3>
-        <p style="color:var(--ink-2);font-size:var(--fs-300);">Front roll-rate fraction (springs + ARBs). Aim near the target TLLTD; the ARB is the balance knob.</p>
+        <p style="color:var(--ink-2);font-size:var(--fs-300);">Front share of roll stiffness: springs + ARBs at the wheels, with the tyres in series. Aim near the target TLLTD; the ARB is the balance knob.</p>
         <div class="ct-wrap"><table class="ct-table"><thead><tr><th>Roll rate (N·m/deg)</th><th class="ct-num">Front</th><th class="ct-num">Rear</th></tr></thead>
           <tbody>
-            <tr><td>From springs</td><td class="ct-num"><input type="number" step="any" style={ni} data-in="ksF" value="176.8" aria-label="From springs" /></td><td class="ct-num"><input type="number" step="any" style={ni} data-in="ksR" value="176.8" aria-label="From springs" /></td></tr>
-            <tr><td>ARB contribution</td><td class="ct-num"><input type="number" step="any" style={ni} data-in="arbF" value="0" aria-label="ARB contribution" /></td><td class="ct-num"><input type="number" step="any" style={ni} data-in="arbR" value="0" aria-label="ARB contribution" /></td></tr>
+            <tr><td>From springs (at the wheels)</td><td class="ct-num"><input type="number" step="any" style={ni} data-in="ksF" value="176.8" aria-label="From springs" /></td><td class="ct-num"><input type="number" step="any" style={ni} data-in="ksR" value="176.8" aria-label="From springs" /></td></tr>
+            <tr><td>ARB contribution (at the wheels)</td><td class="ct-num"><input type="number" step="any" style={ni} data-in="arbF" value="0" aria-label="ARB contribution" /></td><td class="ct-num"><input type="number" step="any" style={ni} data-in="arbR" value="0" aria-label="ARB contribution" /></td></tr>
+            <tr><td>Tyres in series, ½·Kt·t²</td><td class="ct-num"><span class="field field-computed mono" data-out="tyreRollF">—</span></td><td class="ct-num"><span class="field field-computed mono" data-out="tyreRollR">—</span></td></tr>
+            <tr><td>Whole axle (→ Load transfer)</td><td class="ct-num"><span class="field field-computed mono" data-out="axleRollF">—</span></td><td class="ct-num"><span class="field field-computed mono" data-out="axleRollR">—</span></td></tr>
           </tbody></table></div>
         <div style="display:flex;gap:0.5rem;align-items:center;margin-top:0.5rem;flex-wrap:wrap;">
-          <span class="mono" style="font-size:var(--fs-300);">Target front fraction <input type="number" step="any" style={ni} data-in="targetFrac" value="0.5" /></span>
+          <span class="mono" style="font-size:var(--fs-300);">Target front fraction <input type="number" step="any" style={ni} data-in="targetFrac" value="0.5" aria-label="Target front fraction" /></span>
           <span class="mono" style="font-size:var(--fs-300);">→ front ARB needed: <span data-out="arbNeeded">—</span> N·m/deg</span>
         </div>
       </div>
@@ -81,7 +85,7 @@ const ltNi = 'width:84px;text-align:right;font-family:var(--font-mono);backgroun
        guessed TLLTD becomes a derived one — the value the Balance card above reads. -->
   <section id="loadtransfer" class="ct" style="margin-top:1.5rem;">
     <header class="ct-head"><h2>Lateral load transfer</h2><span class="badge">§9</span></header>
-    <p class="ct-sub">Per-corner vertical loads at a lateral accel, split into geometric (roll centre), elastic (roll stiffness) and unsprung terms → the <strong>achieved TLLTD</strong>. Writing it to Master turns the guessed front TLLTD into a derived one that Balance reads.</p>
+    <p class="ct-sub">Per-corner vertical loads at a lateral accel, split into geometric (roll centre), elastic (roll stiffness) and unsprung terms → the <strong>achieved TLLTD</strong>, to hold against the target in Vehicle Spec.</p>
     <div style="display:flex;gap:1.4rem;flex-wrap:wrap;margin-top:0.5rem;font-size:var(--fs-300);">
       <span>Mass <span class="mono" style="color:var(--ink-3)">(m)</span> <span class="field field-linked mono" data-master="mass_total">—</span> kg</span>
       <span>Front frac <span class="field field-linked mono" data-master="mass_frac_front">—</span></span>
@@ -101,7 +105,7 @@ const ltNi = 'width:84px;text-align:right;font-family:var(--font-mono);backgroun
           <tr><td>Roll stiffness rear</td><td class="ct-num"><input type="number" step="any" data-in="kRollRear" value="350" style={ltNi} aria-label="Roll stiffness rear" /></td><td class="ct-unit">N·m/deg</td></tr>
           <tr><td>Unsprung CG height</td><td class="ct-num"><input type="number" step="any" data-in="unsprungCog" value="228" style={ltNi} aria-label="Unsprung CG height" /></td><td class="ct-unit">mm</td></tr>
         </tbody></table>
-        <p class="ct-ref" style="margin-top:0.4rem;">RC heights from Geometry; roll stiffness from Springs (roll gradient / rates).</p>
+        <p class="ct-ref" style="margin-top:0.4rem;">RC heights from Geometry; whole-axle roll stiffness (springs, bars and tyres) from the Balance card above, once it is contributed.</p>
       </div>
       <div>
         <div class="ct-stats"><div class="ct-stat"><span class="annot">Achieved TLLTD (front)</span><div class="val"><span class="field field-computed mono" data-out="tlltdFront">—</span></div><span class="ct-ref">typ 0.45–0.55</span></div></div>
@@ -109,12 +113,14 @@ const ltNi = 'width:84px;text-align:right;font-family:var(--font-mono);backgroun
         <table class="ct-table"><tbody>
           <tr><td>ΔW front / rear</td><td class="ct-num"><span class="field field-computed mono" data-out="dWFront">—</span></td><td class="ct-num"><span class="field field-computed mono" data-out="dWRear">—</span></td><td class="ct-unit">N</td></tr>
           <tr><td>Front outer / inner</td><td class="ct-num"><span class="field field-computed mono" data-out="frontOuter">—</span></td><td class="ct-num"><span class="field field-computed mono" data-out="frontInner">—</span></td><td class="ct-unit">N</td></tr>
+          <tr><td>Body roll, with bars and tyres</td><td class="ct-num"><span class="field field-computed mono" data-out="rollGradient">—</span></td><td class="ct-num"></td><td class="ct-unit">deg/g</td></tr>
+          <tr><td>Sprung CG height / roll lever</td><td class="ct-num"><span class="field field-computed mono" data-out="sprungCog">—</span></td><td class="ct-num"><span class="field field-computed mono" data-out="rollLever">—</span></td><td class="ct-unit">mm</td></tr>
           <tr><td>Rear outer / inner</td><td class="ct-num"><span class="field field-computed mono" data-out="rearOuter">—</span></td><td class="ct-num"><span class="field field-computed mono" data-out="rearInner">—</span></td><td class="ct-unit">N</td></tr>
         </tbody></table>
-        <h3 class="ct-h3" style="margin-top:0.5rem;">Write to Master</h3>
-        <p style="color:var(--ink-2);font-size:var(--fs-300);">Sets <span class="mono">tlltd_front</span> to the achieved value (unfreeze first if locked).</p>
-        <button class="btn btn-heritage" type="button" id="lt-write" style="margin-top:0.4rem;">Write TLLTD → Master</button>
-        <span class="mono" id="lt-status" style="margin-left:0.6rem;font-size:var(--fs-200);color:var(--ink-3);"></span>
+        <h3 class="ct-h3" style="margin-top:0.5rem;">Contribute to Master</h3>
+        <p style="color:var(--ink-2);font-size:var(--fs-300);">Shares the achieved TLLTD with the report and the set-up sheet. The target in Vehicle Spec stays as you set it.</p>
+        <button class="btn btn-heritage" type="button" data-contribute style="margin-top:0.4rem;">Contribute achieved TLLTD</button>
+        <span class="mono" data-contribute-status style="margin-left:0.6rem;font-size:var(--fs-200);color:var(--ink-3);"></span>
         <p class="mono" data-save-status style="margin-top:0.5rem;font-size:var(--fs-200);color:var(--ink-3);"></p>
       </div>
     </div>
@@ -124,16 +130,16 @@ const ltNi = 'width:84px;text-align:right;font-family:var(--font-mono);backgroun
 <script>
   import Chart from 'chart.js/auto';
   import { understeer, yawGainCurve, rollDistribution, arbForTarget, type BalanceInput, type BalanceMaster } from '../lib/calc/balance';
-  import { loadMaster, fmt } from '../lib/store';
+  import { fmt } from '../lib/store';
   import { teamDoc } from '../lib/team-doc';
   import { publishOutputs, outNum } from '../lib/publish';
-  import { numVal, setNum, toNum } from '../lib/fields';
-  import { decorateLinkedCells } from '../lib/linked';
+  import { numVal, setNum } from '../lib/fields';
+  import { decorateLinkedCells, loadShared, applyInputLinks, isShared } from '../lib/linked';
+  import { rollStiffness } from '../lib/calc/sprung';
   import { applyChartDefaults, palette, watchTheme } from '../lib/chart-theme';
   import { mountIterations } from '../lib/iterations';
   import { mountCalculator } from '../lib/calc/engine';
   import { loadTransfer } from '../lib/calc/vd-loadtransfer';
-  import { contributeMaster } from '../lib/master-write';
 
   const TOOL = 'balance';
   const BR = document.getElementById('bal-root') as HTMLElement;
@@ -157,10 +163,15 @@ const ltNi = 'width:84px;text-align:right;font-family:var(--font-mono);backgroun
     const cs = Number.isFinite(u.charSpeed as number) ? u.charSpeed as number : u.critSpeed as number;
     put('charSpeed', cs, 0);
 
-    const rd = rollDistribution(gi('ksF'), gi('ksR'), gi('arbF'), gi('arbR'));
+    const kTyre = (track: number) => rollStiffness(master.tyre_vert_stiffness * 1000, track);
+    const tF = kTyre(master.track_front), tR = kTyre(master.track_rear);
+    const rd = rollDistribution(gi('ksF'), gi('ksR'), gi('arbF'), gi('arbR'), tF, tR);
+    last.roll = rd;
+    put('tyreRollF', tF, 1); put('tyreRollR', tR, 1);
+    put('axleRollF', rd.kTotalFront, 1); put('axleRollR', rd.kTotalRear, 1);
     put('frontFrac', rd.frontFraction, 3);
     put('tlltd', master.tlltd_front, 3);
-    const arbNeeded = arbForTarget(gi('targetFrac'), gi('ksF'), gi('ksR'), gi('arbR'));
+    const arbNeeded = arbForTarget(gi('targetFrac'), gi('ksF'), gi('ksR'), gi('arbR'), tF, tR);
     last.arbNeeded = arbNeeded;
     put('arbNeeded', arbNeeded, 1);
 
@@ -183,7 +194,7 @@ const ltNi = 'width:84px;text-align:right;font-family:var(--font-mono);backgroun
     tool: TOOL, status: saveStatus,
     read: () => {
       const data: Record<string, number> = { caAuto: caAuto ? 1 : 0 };
-      BR.querySelectorAll<HTMLInputElement>('[data-in]').forEach((el) => { data[el.dataset.in!] = numVal(el); });
+      BR.querySelectorAll<HTMLInputElement>('[data-in]').forEach((el) => { if (!isShared(el)) data[el.dataset.in!] = numVal(el); });
       return data;
     },
   });
@@ -191,11 +202,12 @@ const ltNi = 'width:84px;text-align:right;font-family:var(--font-mono);backgroun
 
   (async () => {
     applyChartDefaults();
-    const rows = await loadMaster();
-    master = Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, toNum(v.value)]));
+    const { rows, shared } = await loadShared(TOOL);
+    master = shared;
     decorateLinkedCells(document, rows);
     const saved = (await doc.load()) ?? {};
     for (const [k, v] of Object.entries(saved)) setNum(BR.querySelector(`[data-in="${k}"]`), v);   // caAuto has no box
+    applyInputLinks(TOOL, BR, shared, saved);
 
     // caAuto defaults true (nothing saved yet, or an old save without the flag
     // that still equals the old seed). While auto, caF/caR track 2×corner_stiffness.
@@ -216,6 +228,8 @@ const ltNi = 'width:84px;text-align:right;font-family:var(--font-mono);backgroun
         outputs: [
           { key: 'understeer_gradient', label: 'Understeer gradient', value: outNum(last.K), unit: 'deg/g' },
           { key: 'static_margin', label: 'Static margin', value: outNum(last.SM), unit: '-' },
+          { key: 'roll_stiff_front', label: 'Front axle roll stiffness (springs, bar, tyres)', value: outNum(last.roll.kTotalFront, 1), unit: 'N·m/deg' },
+          { key: 'roll_stiff_rear', label: 'Rear axle roll stiffness (springs, bar, tyres)', value: outNum(last.roll.kTotalRear, 1), unit: 'N·m/deg' },
           { key: 'arb_front_needed', label: 'Front ARB needed (for target TLLTD)', value: outNum(last.arbNeeded), unit: 'N·m/deg' },
         ],
       });
@@ -225,30 +239,15 @@ const ltNi = 'width:84px;text-align:right;font-family:var(--font-mono);backgroun
     mountIterations({ tool: TOOL, contributeSelector: '#bal-contribute', scope: BR });
   })();
 
-  // Load transfer: map Master keys + inputs into loadTransfer's shapes.
+  // Load transfer. Roll-centre heights and roll stiffness arrive through input-links.
   const ltCompute = (inp: Record<string, number>, m: Record<string, number>) => loadTransfer(
-    // Rear RC height lives in the Master (written by Geometry); the local input is
-    // only a fallback while it is unset (audit P1.6).
-    { ay: inp.ay, rcFront: inp.rcFront, rcRear: Number.isFinite(m.rear_rc_height) ? m.rear_rc_height : inp.rcRear,
-      kRollFront: inp.kRollFront, kRollRear: inp.kRollRear, unsprungCog: inp.unsprungCog },
+    { ay: inp.ay, rcFront: inp.rcFront, rcRear: inp.rcRear, kRollFront: inp.kRollFront, kRollRear: inp.kRollRear, unsprungCog: inp.unsprungCog },
     { mass: m.mass_total, ff: m.mass_frac_front, cogHeight: m.cog_height, trackFront: m.track_front, trackRear: m.track_rear, unsprungCorner: m.unsprung_corner },
   ) as unknown as Record<string, number>;
-  mountCalculator({ root: 'loadtransfer', tool: 'vd_loadtransfer', compute: ltCompute, defaultDigits: 0, digits: { tlltdFront: 3 } });
-
-  document.getElementById('lt-write')!.addEventListener('click', async () => {
-    const st = document.getElementById('lt-status')!;
-    const gi = (k: string) => Number((document.querySelector(`#loadtransfer [data-in="${k}"]`) as HTMLInputElement)?.value);
-    const mm = await loadMaster();
-    const mv = (k: string) => { const v = mm[k]?.value; return v === null || v === undefined ? NaN : Number(v); };
-    const r = loadTransfer(
-      { ay: gi('ay'), rcFront: gi('rcFront'), rcRear: gi('rcRear'), kRollFront: gi('kRollFront'), kRollRear: gi('kRollRear'), unsprungCog: gi('unsprungCog') },
-      { mass: mv('mass_total'), ff: mv('mass_frac_front'), cogHeight: mv('cog_height'), trackFront: mv('track_front'), trackRear: mv('track_rear'), unsprungCorner: mv('unsprung_corner') },
-    );
-    if (!Number.isFinite(r.tlltdFront)) { st.textContent = 'Fill in Master (mass, ff, tracks…) first.'; st.style.color = 'var(--heritage)'; return; }
-    st.textContent = 'Saving…'; st.style.color = 'var(--ink-3)';
-    const err = await contributeMaster('tlltd_front', +r.tlltdFront.toFixed(4));
-    st.textContent = err ? 'Failed (frozen?): ' + err : 'Written to Master ✓';
-    st.style.color = err ? 'var(--heritage)' : 'var(--state-linked)';
+  // The achieved TLLTD is a RESULT with its own name. It used to overwrite
+  // tlltd_front, which is the target you design to, so the two always "agreed".
+  mountCalculator({
+    root: 'loadtransfer', tool: 'vd_loadtransfer', compute: ltCompute, defaultDigits: 0, digits: { tlltdFront: 3, rollGradient: 2 },
+    toMaster: [{ key: 'tlltd_achieved', label: 'Achieved front TLLTD', unit: '-', from: 'tlltdFront' }],
   });
-
 </script>

@@ -45,7 +45,7 @@ const STEER_LINKED = [
 ];
 const STEER_INPUTS = [
   { key: 'turningRadius', label: 'Target turning radius', unit: 'm', vals: [3.5] },
-  { key: 'kingpinDist', label: 'Kingpin-to-kingpin distance', unit: 'mm', vals: [1100], note: 'reference — not used in this calc' },
+  { key: 'kingpinDist', label: 'Kingpin-to-kingpin distance at the ground', unit: 'mm', vals: [1100], note: 'blank = use the front track' },
   { key: 'steeringArm', label: 'Steering-arm length', unit: 'mm', vals: [90], note: 'reference — not used in this calc' },
   { key: 'rackTravel', label: 'Rack travel (lock-to-lock)', unit: 'mm', vals: [120], note: 'reference — not used in this calc' },
   { key: 'swTurns', label: 'Steering-wheel turns (lock-to-lock)', unit: '-', vals: [1.5], note: 'reference — not used in this calc' },
@@ -123,12 +123,12 @@ const STEER_OUTPUTS = [
        The three calculators keep their tool-state keys (vd_steering, vd_steereffort) so saved data survives. -->
   <section id="steering" class="steer-group">
   <CalcTool id="steer-geom" title="Steering" spec="TOOL_SPECS §7f"
-    blurb="Ackermann split (uses the target turning radius) + rack & pinion gear geometry."
+    blurb="Ackermann split at the target turning radius + rack & pinion gear geometry."
     linked={STEER_LINKED} seed={seed} inputs={STEER_INPUTS} outputs={STEER_OUTPUTS}
     contribute contributeNote="Writes the Ackermann split to the shared store." />
 
   <CalcTool id="steereffort" title="Steering effort" spec="§9"
-    blurb="Worst-case (max lateral grip) kingpin moment → rack force → steering-wheel torque, to size driver effort. Add a braking force to include the scrub-radius term."
+    blurb="Worst-case (max lateral grip) kingpin moment → rack force → steering-wheel torque, to size driver effort. Add a braking force to include the scrub-radius term. The lift from a leaning steering axis (KPI) is not in here."
     linked={[
       { mkey: 'mu_lat_peak', label: 'Peak lateral μ', sym: 'μ', unit: '-' },
       { mkey: 'axle_load_front', label: 'Front axle static load', unit: 'N' },
@@ -212,6 +212,7 @@ const STEER_OUTPUTS = [
   import { loadsCompute } from '../lib/calc/vd-loads';
   import { steeringCompute, steeringEffortCompute } from '../lib/calc/vd-steering';
   import { rpSweep, rackTravelPerRev } from '../lib/calc/extras';
+  import { numVal } from '../lib/fields';
 
   const noOpts = { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { usePointStyle: true } } } };
 
@@ -271,7 +272,7 @@ const STEER_OUTPUTS = [
   const rpTravel = document.getElementById('rp-travel');
   function renderRpSweep() {
     if (!rpPcd || !rpBody || !rpTravel) return;
-    const pcd = Number(rpPcd.value);
+    const pcd = numVal(rpPcd);
     if (!Number.isFinite(pcd) || pcd <= 0) { rpBody.innerHTML = ''; rpTravel.textContent = '—'; return; }
     rpTravel.textContent = rackTravelPerRev(pcd).toFixed(2);
     rpBody.innerHTML = rpSweep(pcd).map((r) => `
