@@ -68,7 +68,7 @@ describe('tool registry', () => {
 
   it('the declutter set is rare, and rare tools are off the landing-card list', () => {
     const rare = DISCIPLINES.flatMap((d) => d.tools.filter((t) => t.rare).map((t) => t.title)).sort();
-    expect(rare).toEqual(['Battery sizing', 'Bolted joint', 'Event predictors', 'Gear speed', 'Intake restrictor', 'Tube buckling', 'Wire voltage drop']);
+    expect(rare).toEqual(['Acceleration (75 m)', 'Battery sizing', 'Bolted joint', 'Gear speed', 'Grip budget', 'Intake restrictor', 'Tube buckling', 'Wire voltage drop']);
     for (const d of DISCIPLINES) expect(visibleTools(d).every((t) => !t.rare)).toBe(true);
     // The tools the owner chose to keep are still visible.
     const keep = ['Coupling & sensitivity', 'Budget', 'DAQ log interpretation'];
@@ -78,7 +78,7 @@ describe('tool registry', () => {
 
   it('removed tools are gone from the registry and menus', () => {
     const titles = DISCIPLINES.flatMap((d) => d.tools.map((t) => t.title));
-    for (const gone of ['Season Gantt', 'Points predictor', 'Steering effort', 'R&P gear sweep']) expect(titles, gone).not.toContain(gone);
+    for (const gone of ['Season Gantt', 'Points predictor', 'Event predictors', 'Steering effort', 'R&P gear sweep']) expect(titles, gone).not.toContain(gone);
     const links = [...PROGRAMME_LINKS, ...RESOURCE_LINKS].map((l) => l.href);
     for (const gone of ['validation', 'snapshots', 'gantt', 'points']) expect(links, gone).not.toContain(gone);
     for (const gone of ['gantt', 'points']) expect(existsSync(page(gone)), gone).toBe(false);
@@ -89,6 +89,11 @@ describe('tool registry', () => {
     expect(all.find((t) => t.title === 'Load transfer')?.href).toBe('balance#loadtransfer');
     expect(all.find((t) => t.title.startsWith('Setup'))?.href).toBe('geometry#setup');
     expect(pageOf(all.find((t) => t.title === 'Load transfer')!)).toBe('balance');
+  });
+
+  it('the old Event predictors URL redirects to the acceleration estimate', () => {
+    expect(readFileSync(page('events'))).toContain('http-equiv="refresh"');
+    expect(readFileSync(page('events'))).toContain('#accel');
   });
 
   it('the old validation URL redirects to the report section', () => {

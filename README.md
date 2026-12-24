@@ -1,77 +1,67 @@
 # MIST Blitz FS Workspace
 
-Internal, team-only website that brings the Blitz engineering tools onto one site:
-calculators in the browser, a shared live car spec, gates/phases with change
-control, the tyre toolset + results, and reference docs.
+The engineering workspace of the MIST Blitz Formula Student team: every subteam's
+calculators in the browser, on one shared set of car numbers.
 
-**Plan pack — read in this order before building:**
-1. `CLAUDE.md` — orientation + non-negotiables for Claude Code.
-2. `BRIEF.md` — full spec (architecture, site map, tools, licence, deploy).
-3. `TOOL_SPECS.md` — every calculator's inputs/formulas/outputs, extracted from
-   the real workbooks. Build calculators from this; never invent a formula.
+**Live:** https://auhin-hub.github.io/blitz-technical-house/ (members sign in with an
+email link; accounts are by invitation)
 
----
+## What it does
 
-## Setup checklist (your first 30 minutes)
+- **Vehicle Spec** holds the car's numbers once. Every tool reads them from there, and
+  a change reaches a teammate's open page within seconds.
+- **Team pages** (Vehicle Dynamics, Chassis, Aerodynamics, Powertrain, Electronics,
+  Ergonomics, Business) hold the calculators. A result one team contributes is the
+  input another team reads.
+- **Programme pages** track gates, tasks, component readiness and every change, with a
+  printable design report and restorable snapshots.
 
-### 1. Create the repo
-- New **private** GitHub repo, e.g. `blitz-workspace`.
-- Add these three plan files at the root: `CLAUDE.md`, `BRIEF.md`, `TOOL_SPECS.md`.
+## Documents
 
-### 2. Add source material (and keep data out)
-- `Cooling_Cacl.html` → somewhere like `reference/` (Claude re-skins it into the
-  Powertrain page).
-- The Excel set (`MIST_Blitz_FS_Master_Workbook.xlsx` + `team_files/*.xlsx`) →
-  e.g. `workbooks/` (used to port formulas, and offered as downloads).
-- The **Blitz logo** → `src/assets/` (see BRIEF §H for where it can appear).
-- **Do NOT commit** raw TTC tyre data (`.mat`) or full `.tir` coefficient sets —
-  licence. The tyre zip goes out as a Release asset (step 5).
+| Read | For |
+|---|---|
+| [GUIDEBOOK.md](GUIDEBOOK.md) | using the site, and maintaining it |
+| [WORKSPACE_REFERENCE.md](WORKSPACE_REFERENCE.md) | every tool with its formulas, inputs and where its results go |
+| [TOOL_SPECS.md](TOOL_SPECS.md) | the original workbook specs and the teams' requests |
+| [supabase/README.md](supabase/README.md) | the database: setup, migrations, inviting members |
+| [CLAUDE.md](CLAUDE.md), [BRIEF.md](BRIEF.md) | the project's ground rules |
+| [docs/MASTER_BUILD_PLAN.md](docs/MASTER_BUILD_PLAN.md) | the build plan the code comments cite by section |
+| [docs/archive/](docs/archive/) | finished plans and older audits, for history only |
 
-### 3. Create the Supabase project (free)
-- Sign up at supabase.com → new project (pick the nearest region).
-- Copy the **Project URL** and the **anon public key** — Claude Code puts these in
-  a config file. (The anon key is public by design; security comes from row-level
-  security, not key secrecy.)
-- You don't design the tables — Claude Code creates them from `TOOL_SPECS.md §0`.
+## Run it locally
 
-### 4. Enable GitHub Pages (after the first successful build)
-- Settings → Pages → deploy from branch (or the Actions workflow Claude sets up).
-- The site lives at `https://<you>.github.io/blitz-workspace/`. Paths are
-  base-aware, so a custom domain later needs no rewrite.
+Needs Node 24 (see `.nvmrc`).
 
-### 5. Tyre toolset download
-- Repo → Releases → draft a release → attach `MIST_Blitz_TTC_Tyre_Toolset.zip`.
-- Copy the asset URL; Claude wires it into the Tyre page.
+```bash
+npm install
+npm run dev      # http://localhost:4321/blitz-technical-house/
+npm run check    # types
+npm test         # formulas, stores and database rules
+npm run build
+```
 
----
+On Windows PowerShell, use `npm.cmd` if `npm` is blocked by the execution policy.
 
-## Starting with Claude Code
+The local site talks to the **live** database, so what you type while signed in is
+saved for the whole team.
 
-Open the repo in VS Code with Claude Code, then kick off:
+## Change it
 
-> Read `CLAUDE.md`, `BRIEF.md`, and `TOOL_SPECS.md` in full. We're building Phase 1,
-> step 1 (foundation): the design system (portfolio Section T), the Astro scaffold
-> with discipline-first navigation, Supabase auth, and the Vehicle Spec (Master)
-> store schema. Show me the plan and the file structure before writing code, and
-> commit in small reviewable steps.
+1. Work on a branch and open a pull request. GitHub runs the type check, the tests and
+   the build on it.
+2. Merging to `main` publishes the site, if the same checks pass.
+3. A new file in `supabase/migrations/` has to be run by hand in the Supabase SQL
+   editor, once, in number order.
 
-Then follow the build order in `BRIEF.md §K`, reviewing each step:
-foundation → prove the shared-input loop with one Vehicle Dynamics (or Powertrain)
-tool → Cooling (re-skinned, under Powertrain) → Tyre page → the rest of the tools
-by discipline → Gates/Resources/Change Log → polish → deploy.
+## Ground rules
 
----
-
-## Four things Claude Code will ask you (BRIEF §M)
-1. **Repo name** + confirm the GitHub Pages subdomain for now.
-2. **How members sign up** — invite-only vs open sign-up (Supabase Auth).
-3. **Where the tyre zip is hosted** + its URL.
-4. **Which tool to build first** — recommend Vehicle Dynamics or Powertrain (both
-   read a lot from the Master, so they prove the shared-input loop best).
-
-## Guardrails (don't skip)
-- **Never invent a formula** — port what the workbook computes; ask when unclear.
-- **Licence:** no raw `.mat` / full `.tir` in the repo; anonymise tyres in shared
-  results; cite TTC / acknowledge Calspan for external use.
-- **Keep the Excel `Master` as the source of truth** until the web store is
-  cross-checked against it; Supabase free tier has no auto-backups.
+- **Never invent a formula.** Port it from the workbook, a team's written request or a
+  cited source, and add a test with a value worked out by hand.
+- **No private copies of a shared number.** Read it from Vehicle Spec or from the tool
+  that contributes it.
+- **A blank shows "—"**, never 0.
+- **This repository and the site's files are public.** Keep out raw TTC data (`.mat`),
+  full `.tir` sets, rulebook PDFs, other teams' reports and our own parts list. Those
+  belong in the site's private storage, behind the login.
+- The Supabase key in the code is the public one. The `service_role` key must never
+  appear here.

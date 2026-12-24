@@ -1,341 +1,170 @@
 # MIST Blitz FS Workspace — Guidebook
 
-The complete guide to the team's engineering workspace: what it does, how to use
-every feature, how it works under the hood, its limits, and how to extend it.
+How to use the team's engineering workspace, and how to maintain it.
 
 **Live site:** https://auhin-hub.github.io/blitz-technical-house/
-**Audience:** MIST Blitz members (users) + whoever maintains or extends the site.
+**For:** Blitz members (Part 1 and 2) and whoever maintains the site (Part 3).
 
-> This is an internal, members-only tool. It is not indexed and not meant to be
-> shared outside the team. It is a faithful **web re-creation** of the
-> `MIST_Blitz_FS_Master_Workbook.xlsx` set — the original Excel remains the
-> authoritative archive.
+For the formulas behind each tool, see [WORKSPACE_REFERENCE.md](WORKSPACE_REFERENCE.md).
 
 ---
 
-## Part 1 — For members (using the site)
+## Part 1 — Using the site
 
-### 1.1 What this is
-One site that brings every subteam's calculators together, backed by a single
-shared set of car parameters (the **Master**). Enter a number once in **Vehicle
-Spec** and every tool that uses it reads the same value — no more "which
-spreadsheet has the right mass?". It also tracks design **gates**, enforces
-**freezes** with a change log, hosts the **tyre** toolset + results, and keeps
-**reference docs** in one place.
+### 1.1 Signing in
+- Access is by **invitation**. A lead adds your email; you cannot register yourself.
+- Enter your email → **Send magic link** → click the link in the email, on the same device.
+  Check spam, and wait a minute: the free mailer only sends a few emails per hour.
+- After signing in you land on the page you wanted.
 
-### 1.2 Getting in (sign-in)
-- Access is **invite-only**. An admin adds your email in Supabase; you can't
-  self-register.
-- Go to the site → you'll land on **Sign in**. Enter your team email → **Send
-  magic link**.
-- Check your email (and spam — the free mailer is rate-limited to a few/hour),
-  click the link, and you're in. No password to remember.
-- **Sign out** is in the top-right of the nav once you're signed in.
+### 1.2 Finding things
+- **Teams** in the menu opens each team's page with its calculators. **Programme** has gates, tasks,
+  readiness and reports. **Resources** has documents and the tyre page.
+- `Ctrl`/`⌘`+`K` or `/` searches every page, tool and Vehicle Spec parameter.
+- On a phone, use the ☰ menu. The browser's **Install** option puts the site on your home screen.
 
-### 1.3 Finding your way around
-- **Home** is a grid of six **discipline** cards (Vehicle Dynamics, Powertrain,
-  Electronics, Chassis, Aerodynamics, Ergonomics). Click one to open its tools.
-- The **top nav** carries the cross-cutting pages: Home · Vehicle Spec · Tyre ·
-  Gates/Phases · Resources · Change Log. The logo returns Home.
-- On a phone, the nav collapses behind the **☰ menu** button.
-- The **sun/moon** button toggles light ("blueprint") and dark ("night-shift").
+### 1.3 The colours
+- **Blue** boxes are yours to fill in.
+- **Green** boxes come from Vehicle Spec or from another tool. Change them at their source.
+- **Black** numbers are results.
+- **"—"** means a number is missing. Look for an empty box or an unset Vehicle Spec value.
 
-### 1.4 The colour legend (used everywhere)
-Carried over from the workbook so a field's colour tells you what it is:
-- **Blue = input** — you type it. It's yours (well, the team's — see 1.6).
-- **Green = linked** — pulled live from the Master (read-only in the tool). Edit
-  it in **Vehicle Spec**, not here.
-- **Black = computed** — a formula output. Read-only; it recalculates live.
+### 1.4 Everything is shared
+What you type is saved for the **whole team** a moment later ("Saved ✓"), and teammates see it on
+their open page within seconds. There is no private copy.
 
-### 1.5 Vehicle Spec — the shared Master (the backbone)
-This is the one live set of canonical car numbers (mass, CoG, wheelbase, tracks,
-tyre μ, etc. — 14 parameters from the workbook's Master/MassBudget/Tyre sheets).
-- **Edit** a blue/green value → it saves for the **whole team**.
-- **Axle loads** are computed (black) from mass × g × mass-fraction and update
-  the moment you change mass or front mass fraction.
-- **Freeze** a parameter at a gate: tick its **Freeze** box (pick the gate in the
-  "Freeze at" dropdown). A frozen value is locked.
-- **Editing a frozen value** then asks you for a **reason** and records the change
-  in the **Change Log** — this is enforced, you can't skip it.
-- **Download master workbook (.xlsx)** button fetches the original Excel (behind
-  login) for archiving/cross-check.
+- To try something out without changing it for others, use **Coupling & sensitivity**. It saves nothing.
+- If a teammate saved the same tool first, the page asks: **Load theirs** or **Keep mine**.
+- A page that says **"Example numbers"** has not been filled in yet. Its numbers are not our car's.
 
-### 1.6 How "shared" works (important)
-Every editable field — Vehicle Spec values **and** each tool's own inputs — is
-**shared across the team**, mirroring the fact that each subteam has one working
-file. If you change a brake pedal ratio, the next member sees your value. Changes
-save automatically (you'll see "Saved ✓"). **They are not real-time**: another
-member sees your change when they next load or refresh the page.
+### 1.5 Vehicle Spec
+The one list of the car's numbers: mass, CoG, wheelbase, tracks, tyre values, targets.
+- Change a value and every tool that uses it follows.
+- An underlined value is outside the usual range. Check for a typing mistake; it is not blocked.
+- **Freeze** locks a value at a gate. Only a lead can freeze, or change a frozen value, and has to
+  give a reason.
+- Every change is in the **Change Log**.
 
-### 1.7 The discipline tools
-Open a discipline page to see its tools. Each tool shows **From Master** (green,
-read-only), **Inputs** (blue, editable, team-shared), **Outputs** (black,
-computed live), sometimes a **chart**, and often a **Contribute to Master**
-button that writes that tool's results back to the shared store. Every tool was
-ported directly from the real workbook formula-by-formula, and each cites its
-`TOOL_SPECS` section.
+### 1.6 Contribute
+A tool's results stay on its page until somebody presses **Contribute**. Then other tools, the Home
+page and the report can read them.
+- **"The team still sees older numbers for …"** means the page has changed since. Press Contribute
+  again if the new numbers are meant.
+- **"Out of date"** beside a result elsewhere means that something it was worked out from has changed.
+  Open the tool, check, contribute again.
+- The suspension tools form a chain. After a change, contribute in this order:
+  **Geometry → Springs → Balance → Load transfer**.
 
-| Discipline | Tools |
-|---|---|
-| **Vehicle Dynamics** | Setup/kinematics · Suspension geometry (+ hardpoint table to freeze at G3) · Springs & dampers (ride-frequency sizing) · Suspension loads (pushrod/wishbone + anti-dive/squat) · Steering (Ackermann + rack&pinion) · Brakes (clamp → torque → achieved vs Olley-optimum bias, with a decel-sweep chart) |
-| **Powertrain** | Drivetrain & traction (wheel torque, tractive force vs traction limit, launch accel) · **Cooling Dyno Analyzer** (see 1.8) |
-| **Electronics** | Power budget (load currents vs stator, margin) · Wiring/harness list (shared editable grid) · DAQ & Telemetry (CAN bus load + utilisation) |
-| **Chassis** | Tube stress & factor of safety (+ torsional stiffness) · Component-mass tracker (CAD vs measured, feeds MassBudget) |
-| **Aerodynamics** | Downforce / drag vs speed (40–120 km/h sweep + chart) |
-| **Ergonomics** | Driver fit dimensions + egress/fit checklist |
+### 1.7 A few tools to know
+- **Suspension geometry** has a **front** and a **rear** corner. Contribute sends the front one; the rear
+  roll-centre height has its own button that writes it to Vehicle Spec.
+- **Mass budget:** the Driver and Battery rows fill themselves from Ergonomics and Electronics. Type a
+  number to override one, and use ↺ to go back.
+- **Cost report** starts empty. Load the parts list with **↑ CSV**, once, for everybody.
+- **Tyre:** reads your `.tir` file and offers its values for Vehicle Spec. Rig grip is not track grip.
+  Keep shared results anonymous, and cite the TTC and Calspan.
+- **DAQ log interpretation** compares a logged run with the design values.
+- **Setup sheet** collects the current setup for the track, and prints.
 
-Each discipline page also has a **Download original workbook (.xlsx)** button.
+### 1.8 Gates, tasks and readiness
+- **Gates:** G0–G9. Leads sign them off.
+- **Task Map:** who waits on whom. Set a status, and it shows what can start now.
+- **Design Readiness:** per component, which numbers it still needs and who owns it. Amber = there, but
+  it can still move, or is out of date. Green = there, and what it stands on is frozen.
+- **Design report:** one printable document of everything, with a list of what is still open.
 
-### 1.8 Cooling — Dyno Analyzer
-A full thermal tool (dyno data in → engine heat load → radiator performance via
-the NTU-effectiveness method, with fan model, gearing and power/torque curves),
-embedded inside the Powertrain page and re-skinned to match. It carries its own
-inputs (KTM 390 RC defaults). Its **"From Vehicle Spec"** strip shows the live
-rolling radius + mass; the button sets tyre Ø ≈ 2 × rolling radius (labelled —
-adjust as needed). Use **Open full-screen ↗** for the big view.
+### 1.9 Backups
+- **Snapshots** (button on the Gates page) hold Vehicle Spec, every tool's inputs, the results, and the
+  gates, tasks and lists. You can compare one with today and restore single values or one tool.
+- One is taken **automatically each week**, when somebody opens Home. Home shows when the last one was.
+- Take one yourself at every gate, and download it: that file is the only copy outside the database.
+- Uploaded files (documents, plots, `.tir`) are not in snapshots.
 
-### 1.9 Tyre
-- **Download the MATLAB toolset** (served behind login from private storage).
-- **Results library:** share a fit — anonymised tyre label, run, scope, R²/RMS,
-  LMUX/LMUY, a link to the `.tir`, and a plot image. Browse everyone's fits.
-- **Round 8 reference** table (populate from the TTC run matrix).
-- **Always visible:** the belt-to-track grip caveat and the licence reminder —
-  TTC rig grip ≠ track grip; anonymise tyres; cite the TTC; acknowledge Calspan.
-
-### 1.10 Gates / Phases
-G0–G9 cards with status (open / in review / signed off). **Sign off** a gate —
-it's attributed to you and timestamped. The **freeze-list** shows every parameter
-currently locked and at which gate.
-
-### 1.11 Change Log
-Append-only record of every change to a frozen parameter and every
-freeze/unfreeze: who, what, old → new, when, and the reason. You can't edit or
-delete entries.
-
-### 1.12 Resources
-Reference docs organised into **folders by system**. In a folder you can add:
-- an **uploaded document** (private storage, ≤ 50 MB), or
-- a **link** to a book/website — links store no file, saving space.
-Create/rename/delete folders and entries as the team needs.
+### 1.10 Without a signal
+After one visit with a connection, the whole site opens offline with the last numbers your device
+loaded, and says how old they are. Tool inputs are kept and saved when you reconnect, as long as you
+leave the page open. Vehicle Spec cannot be changed offline.
 
 ---
 
-### 1.x What was added in v2 (and what it changes for you)
+## Part 2 — Limits to know
 
-| Feature | Where | Why you care |
-| --- | --- | --- |
-| **Live updates** | every calculator | A teammate's Master edit recomputes your open tool and tells you which key moved. |
-| **Conflict bar** | every calculator | Two people on one tool no longer overwrite each other silently. |
-| **Roles** | `/gates` → Members | Freezing a parameter and signing off a gate are **lead-only**. While nobody is a lead, everyone is — appoint your leads first. |
-| **Snapshots** | `/snapshots` | Capture the whole spec at a gate, diff it against today, restore selected values (logged, key by key). |
-| **Design report** | `/report` | One printable document of everything, including an honest "still floating" list. Print to PDF for design events. |
-| **Coupling & sensitivity** | `/sensitivity` | Pick a parameter, choose a step, see exactly which results move and by how much — computed with the real tool formulas. |
-| **Range guards** | `/vehicle-spec` | A value outside its cited typical FS range gets an amber underline and a note. Advisory, never a block. |
-| **Activity feed** | Home | Last eight changes: who, what, old → new, why. |
-| **Search** | `Ctrl`/`⌘`+`K` or `/` | Jump to any page, tool or Master parameter by name. |
-| **Install / offline** | browser menu → Install | Works with no signal: cached pages, calculators computing from the last Master this device loaded (labelled with its age). Offline edits are **refused, not queued** — so you never save over a number you could not see. |
-| **3D hardpoints** | `/geometry` | Rotate the corner; the fore/aft (x) coordinates finally have a view that shows a typo. |
-| **Task Map** | `/taskmap` | The whole programme as a graph: 13 subteams x 10 phases, 109 activities, 385 hand-offs. Set a status and it tells you what is unblocked today, who is waiting on whom, and which activity is stalling the most work. |
-
-**Physics corrections you should know about** (older results differ):
-- **Roll gradient** now uses the **sprung** mass and the lever from the CoG to the
-  **roll axis**, not total mass × full CoG height. Springs gained roll-centre
-  height inputs, and the reference figure moved 2.197 → **1.664 deg/g**.
-- **μ is two numbers.** The traction limit and the brake cases use
-  `mu_long_peak`; cornering uses `mu_lat_peak`. Leave the longitudinal one unset
-  and both fall back to the lateral value (the old behaviour), so nothing changed
-  silently — fill it in from the Tyre tool to get the honest number.
-- **DAQ** roll gradient now divides damper travel by the motion ratio, and the
-  understeer gradient subtracts the Ackermann term when a wheelbase is in the
-  Master (it says "raw steer gradient" when it can't).
-- **Lap sim** has its own longitudinal μ, which now actually caps launch and
-  braking.
-- **Readiness** shows a contributed result as **amber** while the Master keys
-  behind it are unfrozen — green means "and its inputs are locked".
+- **The free database pauses after about a week without use.** Whoever owns the Supabase project un-pauses it in its
+  dashboard with one click.
+- **The pages are public files; the data is not.** Without a sign-in the database returns nothing, but
+  anything written into the site's code or the repository can be read by anyone.
+- **The models are design-stage models.** Geometry is a front-view model (3D stays in ADAMS), and the lap
+  sim is a point mass. Use them to compare choices.
+- **The Excel workbooks remain** as the origin of the formulas. Where the site differs on purpose, the
+  reference lists it in Part 8.
 
 ---
 
-## Part 2 — How the website works (overview)
+## Part 3 — Maintaining it
 
-- **Front-end:** [Astro](https://astro.build) — a static site (plain HTML/CSS
-  with small sprinkles of JavaScript called "islands"). No heavy framework, so
-  it's fast even on a mid-range phone. Hosted free on **GitHub Pages**.
-- **Back-end:** [Supabase](https://supabase.com) free tier — the shared brain:
-  - **Auth** — the invite-only magic-link login.
-  - **Postgres database** — the Master parameters, each tool's shared inputs and
-    contributed outputs, gates, the change log, tyre results, and resources.
-  - **Storage** — private buckets for the workbooks, the tyre toolset + plots,
-    and reference docs.
-- **The golden rule** ("no private copy of a shared number — read it from
-  Master") is enforced by having every shared field read from one database row.
-- **Security model (be honest about this):** the login screen is a convenience —
-  a determined person could still fetch the static HTML directly. The **real**
-  protection is **Row-Level Security (RLS)** on every database table: with no
-  valid session, the database returns **nothing**. So the data is protected even
-  though the pages are technically reachable. The Supabase "anon key" in the code
-  is public **by design**; it is not a secret.
-- **Charts** use Chart.js and follow the site's light/dark theme.
-
----
-
-## Part 3 — Limitations & things to know
-
-- **Live, with one caveat.** A Master change reaches an open tool within a second
-  or two and the tool recomputes with a note saying which key moved. Two members
-  editing the *same tool's inputs* get a "Load theirs / Keep mine" bar rather than
-  a silent overwrite. This needs migration 0010; without it you are back to
-  "refresh to see their work".
-- **Free-tier Supabase pauses after ~7 days of no activity.** Un-pause with one
-  click in the Supabase dashboard; then the site works again.
-- **No automatic backups on the free tier.** The **Excel Master stays the
-  authoritative archive**. Use **Snapshots** (`/snapshots`) to capture the whole
-  shared state — take one at every gate sign-off, and download the CSV or JSON for
-  the archive. Treat the web store as the working copy, not the only copy.
-- **Auth gating is cosmetic; RLS is the real wall** (see Part 2). Don't put
-  anything in the page source you wouldn't want public.
-- **Shared, not per-member inputs.** A tool has one set of inputs for the whole
-  team. There's no "my private scenario" — if you want to try numbers without
-  disturbing others, note the originals first, or use **Coupling & sensitivity**
-  (`/sensitivity`), which is a pure what-if and writes nothing.
-- **Cooling tool** is the original standalone app, re-skinned. It isn't deeply
-  wired into Master beyond the rolling-radius → tyre-Ø helper (it has no vehicle
-  mass input and computes speed itself).
-- **Wiring list and the Round 8 table are manual** — they're data you fill in,
-  not calculators.
-- **Some "Contribute to Master" outputs** (e.g. spring rate, brake torque) are
-  stored but their governed destinations (Validation/Springs/Brakes hand-off
-  tabs) aren't built yet — they'll be surfaced when those governance tabs exist.
-- **Licence:** raw TTC `.mat` / full `.tir` coefficient sets must **never** enter
-  the repo or a public link; the toolset lives only in private storage. Keep
-  shared tyre results anonymised.
-- **Browser storage** (theme choice) is per-device; your theme won't follow you
-  to another computer.
-
----
-
-## Part 4 — For maintainers (how it's built & how to change it)
-
-### 4.1 Tech stack & layout
-- Astro 5 (static, `output: 'static'`), TypeScript, **no UI framework** — islands
-  are vanilla `<script>` tags. `@supabase/supabase-js` + `chart.js`.
-- **Base-aware paths:** `astro.config.mjs` sets `site` + `base`
-  (`/blitz-technical-house`). Never hard-code the base — build links with
-  `url()` from `src/lib/config.ts`. Moving to a custom domain later needs no code
-  change (just update the base + Supabase redirect URLs).
+### 3.1 How it is put together
 
 ```
 src/
-  styles/            tokens.css · base.css · components.css  (design system)
+  pages/             one file per page
+  components/        CalcTool (a calculator from a list of inputs and outputs), CockpitShell, …
+  layouts/Base.astro shell, menu, sign-in gate
+  styles/            design tokens and components
   lib/
-    config.ts        site config + disciplines/tools + url() helper
-    supabase.ts      browser Supabase client (public anon key)
-    master.ts        the 14 Master parameters (seed + types)
-    store.ts         all data access (Master, tool state, gates, log, tyre, resources)
-    chart-theme.ts   Chart.js theming from the design tokens
-    calc/
-      engine.ts      mountCalculator() — the generic calculator engine
-      *.ts           one pure compute() per tool, ported from the workbook
-  components/        Masthead · ThemeToggle · AuthGuard · CalcTool · LegendKey · …
-  layouts/Base.astro shell: fonts, theme init, masthead, auth gate, footer
-  pages/             one page per discipline + cross-cutting pages + /auth/callback
-public/tools/cooling.html   the re-skinned Cooling app (served as-is)
-supabase/migrations/*.sql    the database schema (run in order)
-workbooks/                   source .xlsx (git-ignored; upload to the private bucket)
+    config.ts        teams, tools, menus, contributed results and what they depend on
+    input-links.ts   which boxes are really somebody else's number
+    master.ts        the Vehicle Spec parameters
+    store.ts         all database access
+    team-doc.ts      saving a tool's inputs, conflicts, offline
+    publish.ts       Contribute
+    stale.ts         when a result is out of date
+    snapshots.ts     backups
+    calc/            one pure function per tool, with tests beside it
+public/              files served as they are: icons, templates, cost tables, sw.js
+supabase/migrations/ the database, in number order
 ```
 
-### 4.2 The calculator pattern (how every tool is built)
-1. **Read the real workbook.** Open the `.xlsx`, read the actual inputs/formulas
-   (a stdlib Python dump script lives in the scratchpad; `openpyxl` isn't
-   needed). **Never invent or "improve" a formula** — `TOOL_SPECS.md` is the
-   build list, and even it has had errors (the Steering Ackermann formula), so
-   the workbook wins. Ambiguous → ask Tahmid.
-2. **Write a pure `compute(inputs, master) → outputs`** in `src/lib/calc/<tool>.ts`,
-   with the workbook cell trail in comments so it stays auditable.
-3. **Render the UI** with `<CalcTool>` (declarative: linked/inputs/outputs/stats/
-   chart/contribute) — or hand-write a table for grid-style tools (Aero sweep,
-   Chassis mass, DAQ) — using the data attributes the engine expects
-   (`data-master`, `data-in`, `data-out`, `data-contribute`, `data-save-status`).
-4. **Mount it** in the page's `<script>`: `mountCalculator({ root, tool, compute,
-   digits, charts, toMaster })`. The engine loads the Master, applies shared
-   inputs, computes, renders, charts, autosaves inputs to `tool_state`, and
-   contributes outputs to `tool_outputs`.
+Astro (static), TypeScript, no UI framework. Build links with `url()` from `config.ts`, never by hand.
 
-### 4.3 Database (Supabase)
-Run the migrations **in order** in the SQL editor (see `supabase/README.md`):
+### 3.2 Add or change a calculator
+1. **Find the source**: the workbook, a team's written request, or a cited book. Never invent a formula.
+2. Write `compute(inputs, master) → results` in `src/lib/calc/`, with the source in a comment and a test
+   against a number worked out by hand. Return `NaN` when something is missing; the page shows "—".
+3. Put a `<CalcTool>` on the team's page and start it with `mountCalculator`.
+4. An input that already exists somewhere is a link: add it to `input-links.ts`.
+5. A result that others need goes in `toMaster`, **and** in `TOOL_OUTPUT_KEYS` with everything it depends on
+   (`upstream` = Vehicle Spec keys, `results` = other contributed results). That list drives "out of date"
+   and the readiness colours.
+6. Add it to the team's list in `config.ts` and to `WORKSPACE_REFERENCE.md`.
 
-| Migration | Adds |
-|---|---|
-| `0001_master_store` | `vehicle_spec` (14 seeded params), `change_log`, `gates` (G0–G9), `tyre_results`; RLS |
-| `0002_storage_workbooks` | private `workbooks` bucket |
-| `0003_tool_state` | `tool_state` (shared inputs, JSON per tool) + `tool_outputs` |
-| `0004_freeze_and_log` | `edit_param()` RPC + guard trigger + freeze/unfreeze logger (freeze enforcement) |
-| `0005_tyre_storage` | private `tyre` bucket + `author_email` |
-| `0006_resources` | `resource_folders` + `resources` + private `resources` bucket |
-| `0007_vehicle_spec_blank` | the Master starts blank (no inherited numbers) |
-| `0008_promote_keys` | `vehicle_spec.text_value` + `edit_param_text()`; the promoted rules/procurement keys |
-| `0009_mu_long` | `mu_long_peak` (longitudinal μ, falls back to lateral while unset) |
-| `0010_realtime` | puts the shared tables in the realtime publication (live updates) |
-| `0011_roles` | `members` + `is_lead()`; lead-only gate sign-off, freezing and frozen edits |
-| `0012_snapshots` | `spec_snapshots` (immutable design baselines; lead-only delete) |
-| `0013_taskmap` | the Task Map: buckets, phases, loops, activities + dependencies, with status/owner/notes on each activity |
+**Add a Vehicle Spec parameter:** a row in `PARAM_SEED` (`master.ts`) and a new migration that inserts it.
 
-> **Run order matters.** Until `0008` runs, the Master loads in legacy mode and
-> every page shows an amber banner saying so. `0010`–`0012` each degrade safely if
-> skipped — the site works, the features they back stay inert. After `0011`,
-> appoint your leads on **Gates → Members** before anyone needs to freeze.
+### 3.3 Database
+See [supabase/README.md](supabase/README.md) for setup and for what each migration does. In short:
+- Run each new migration once, by hand, in number order. **Never re-run an old one.** If that happened, run
+  `0016` again: it ends with a table where every line should say `true`.
+- Rules (who may freeze, sign off, edit) are enforced in the database, and tested by `npm test`.
 
-- Every table has **RLS** limited to authenticated members. Freeze enforcement:
-  a frozen `vehicle_spec` value can only change via `edit_param(key, value,
-  reason)`, which logs it; a trigger blocks any other path.
-- **Admin tasks** (Supabase dashboard): invite members (Auth → Users → Invite);
-  un-pause the project; upload the tyre toolset to the `tyre` bucket; set Auth
-  redirect URLs.
+### 3.4 Everyday admin
+- **Invite a member:** Supabase → Authentication → Users → Invite user. They appear under
+  Gates → Members after their first sign-in, where a lead sets their role.
+- **Someone leaves:** delete the user there.
+- **Appoint a lead first.** While nobody is one, everyone has lead rights.
+- **Emails don't arrive:** Supabase's built-in mailer is limited to a few per hour. For a whole team, set
+  up your own mail service under Authentication → Emails → SMTP settings.
+- **New season:** new cost tables go in `public/data/cost-tables.json`; rulebook values are in
+  `src/lib/ergo/rules.ts`.
 
-### 4.4 Local dev & deploy
-- **Node 24** (`.nvmrc`; 22.23.4 is the oldest that works). `npm install`, then `npm run dev` →
-  `http://localhost:4321/blitz-technical-house/`. `npm run check` (types),
-  `npm test` and `npm run build` before committing.
-- **Deploy:** push to `main` → GitHub Actions (`.github/workflows/deploy.yml`)
-  runs the type check, the tests and the build, and publishes only if all pass.
-  Pull requests get the same checks without the publish. **Pitfall:** re-running an
-  *old* failed workflow run republishes that old build — if a deploy looks stale,
-  trigger **one** fresh "Run workflow" on `main` (newest run wins).
-- Pages requires a **public repo** on the free plan. Keep raw data out of the
-  repo (`.gitignore` blocks `*.xlsx/*.rar/*.mat/*.tir`); the tyre toolset was
-  purged from git history before going public.
+### 3.5 Run, check, deploy
+- **Node 24** (`.nvmrc`). `npm install`, `npm run dev`, then `npm run check`, `npm test` and
+  `npm run build` before committing. The local site uses the **live** database.
+- Open a pull request: GitHub runs the same checks. Merging to `main` publishes, only if they pass.
+- If the live site looks old, start **one** new "Run workflow" on `main`. Re-running an old run publishes
+  the old version.
+- Pages needs a **public repository** on the free plan. Never commit raw TTC data, full `.tir` sets,
+  rulebook PDFs, other teams' reports or our parts list.
 
-### 4.5 Common changes
-- **Add a Master parameter:** add a row to `master.ts` `PARAM_SEED` **and** the
-  seed `insert` in `0001` (or a new migration); re-run.
-- **Add a tool:** follow 4.2; if it's a new discipline page, set `built: true` on
-  that discipline in `config.ts`.
-- **Change a seed/default:** edit the workbook-sourced default in the relevant
-  `calc/*.ts` or `master.ts` — and note it, since defaults should match the
-  workbook.
-
-### 4.6 Suggested future improvements (roadmap)
-- **Real-time sync** via Supabase Realtime subscriptions, so edits appear live
-  without a refresh.
-- **MassBudget sub-tool** so mass/CoG/mass-fraction are computed from components
-  (currently editable directly in Vehicle Spec as an interim).
-- **Governance tabs** (Validation / Springs / Brakes hand-off / LoadCases /
-  LapSim / Targets) so `tool_outputs` have real destinations and more of the
-  workbook's Master-level sheets are ported.
-- **Wiring grid**: CSV import/export; the Round 8 table: load the real run matrix.
-- **Cooling**: deeper Master integration / a native re-port instead of the
-  embedded app.
-- **Per-member scratch vs team values** toggle for experimenting safely.
-- **Periodic data export/snapshot** (CSV/JSON) to back up the free tier, and a
-  one-click "export Master to Excel".
-- **Custom domain** (base-aware, so no rewrite) + removing the public-repo
-  requirement via a host that allows private repos (Cloudflare Pages/Netlify) or
-  GitHub Pro.
-- **Tests** for the `calc/*.ts` pure functions (they're ideal for unit tests
-  against the workbook's known values).
-- **Accessibility/perf**: keep auditing contrast and bundle size as tools grow.
-
----
-
-*Built to mirror the Blitz workbook set faithfully — dramatic presentation,
-accurate verbs. When in doubt, the Excel Master and the real workbook formulas
-are the source of truth.*
+### 3.6 Ideas not built
+- Custom domain (paths are ready for it).
+- Private per-member scenarios.
+- An Excel export of Vehicle Spec (CSV and JSON exist).

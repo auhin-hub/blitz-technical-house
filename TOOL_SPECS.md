@@ -88,7 +88,10 @@ contributed `cd_a` (engine `data-output` link), not re-typed — axle loads show
 - `Fᵢ = ½ρV²·ClAᵢ`; `Nf,aero = ΣFᵢ(l−xᵢ)/l`; `Nr,aero = ΣFᵢxᵢ/l`;
   `%front = Nf,aero/(Nf,aero+Nr,aero)·100`; `x_cp = Σ(Fᵢxᵢ)/ΣFᵢ`;
   `Nf = m·g·ff + Nf,aero − F_drag·h_drag/l`; `Nr = m·g·(1−ff) + Nr,aero + F_drag·h_drag/l`.
-**Writes:** aero balance (front fraction) → `aero_balance_front`.
+- The drag couple also shifts the share the tyres see:
+  `%front at the tyres = (Nf,aero − F_drag·h_drag/l)/ΣFᵢ·100`, typically some 20 points lower.
+**Writes:** `aero_balance_front` (wings alone) and `aero_balance_tyres` (with the drag; the one
+for balance and the setup sheet).
 
 ## 2. Chassis  (`Blitz_Chassis_WorkingFile.xlsx`)
 **Reads:** mass_total, cog_height, wheelbase, track_front, track_rear,
@@ -104,7 +107,7 @@ tube OD = 25 mm, wall = 2 mm, yield = 435 MPa.
 **(b) ComponentMass tracker** (CAD vs measured, per component): rows for
 front/rear upper & lower arms, pushrod, bell crank, damper, upright, hub, wheel,
 tyre, rotor, caliper, fasteners. Per row: CAD total = `unit·qty`, Δ = `meas−CAD`;
-TOTAL = sums. This feeds the MassBudget.
+TOTAL = sums. **Web:** a part not filled in stays out of the totals (it used to count as 0 kg).
 **Writes:** chassis mass (as built) → MassBudget; torsional stiffness (measured).
 
 **Source for (c)–(d):** the Chassis team's request,
@@ -270,6 +273,12 @@ per point, one corner) to **freeze at G3**. Table + a few derived angles.
 - Re-check freq with chosen rate = `√(k·MR²/m·1000)/(2π)`
 - Spring travel = `(bump+droop)·MR`
 - Critical damping = `2·√(k·m)`; damper rate = `ζ·Cc`
+**Web, on purpose different from the sheet** (`springs.ts`, `sprung.ts`; RCVD p.589, 592, 681–683):
+- The value above is the *ride* rate Kr. The wheel rate takes the tyre out of the series:
+  `Kw = Kr·Kt/(Kt − Kr)`, and `spring rate = Kw/MR²`.
+- Roll gradient `= m_s·g·(h_s − h_RA)/ΣKφ`, with the sprung mass's own CG height and the roll axis, and
+  `Kφ = ½·Kr·t²` because the tyres squash in roll too.
+- The rocker formula gives damper travel per *pushrod* travel; `MR = rocker ratio × pushrod share`.
 **Chart:** optional wheel-rate / frequency readout; mainly a sizing table.
 
 **7e. SuspensionLoads** (F/R):
@@ -281,7 +290,9 @@ per point, one corner) to **freeze at G3**. Table + a few derived angles.
 **7f. Steering** (Ackermann + rack&pinion):
 - Ackermann split δin−δout = `DEGREES(ATAN(L/(R−t/2)) − ATAN(L/(R+t/2)))` where
   R = turning radius (mm). (Earlier drafts wrote `L` in the denominator; the code
-  and the pinned workbook value 7.41° both use R — audit P3-2.)
+  and the pinned workbook value 7.41° both use R — audit P3-2.) **Web:** t is the distance between
+  the steering axes at the ground (the sheet's unused "kingpin-to-kingpin distance", linked from
+  Geometry); the front track is only used while that is blank.
 - Rack & pinion geometry: module = `d/N`, circular pitch = `π·m`, base dia =
   `PCD·cos20°`, addendum `0.8m`, dedendum `1.0m`, tooth thk `1.5708m`,
   rack travel/rev = `π·d`.
@@ -336,9 +347,16 @@ Two Powertrain rail tools (no iframe; `public/tools/cooling.html` deleted):
   Steering (`vd_steering`), Steering effort (`vd_steereffort`) and the R&P gear
   sweep (no saved state). Tool keys unchanged, so saved data survives.
 - **Load transfer** (`vd_loadtransfer`) → section of the Balance page
-  (`balance#loadtransfer`); it writes `tlltd_front`, which the Balance card reads.
+  (`balance#loadtransfer`); it writes `tlltd_achieved`. `tlltd_front` in Vehicle Spec is the target.
 - **Setup / kinematics** (`vd_setup`) → *Targets* section of Suspension geometry.
-- **Rare tools** (`rare: true` in `config.ts`): Event predictors, Intake restrictor,
+- **Event predictors** (`/events`, redirects) → *Acceleration (75 m)* is a section of the Lap-time
+  simulator (`lapsim#accel`, tool `ev_accel`) and *Grip budget* a section of the g–g diagram (`gg#grip`,
+  tool `ev_grip`). The skidpad estimate was dropped: §1b does it, with aero.
+- **VD page:** the cards for Geometry, Springs, Brakes and Balance only linked to those pages; the strip
+  and the workflow map already do.
+- **Cost report:** no longer ships the team's parts list in the public files. It starts empty and is
+  loaded once as CSV.
+- **Rare tools** (`rare: true` in `config.ts`): Acceleration (75 m), Grip budget, Intake restrictor,
   Gear speed, Battery sizing, Wire voltage drop, Bolted joint, Tube buckling. Hidden
   from landing cards / counts / the team "More tools" strip; found by search (hint
   "rarely used"); on a team page they sit in the rail's collapsed *More tools*.

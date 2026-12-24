@@ -42,6 +42,7 @@ MIST_Blitz_TTC_Tyre_Toolset.zip
 # ...except the official competition templates the site serves for download.
 !public/templates/**/*.xlsx
 
-# FSAE-J cost report source (heavy workbooks + PDFs). The app uses the derived
-# public/data/cost-bom-seed.csv + public/templates/cost/ template instead.
-/handoff/63_MIST_FSAEJ_CR/
+# FSAE-J cost report source: other teams' reports and our own parts list. This repo
+# and the site's files are public, so the parts list is loaded on the Cost page (CSV)
+# and lives behind the login.
+/handoff/

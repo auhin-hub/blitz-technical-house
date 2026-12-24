@@ -63,7 +63,6 @@ const STEER_OUTPUTS = [
   { key: 'rackTravelPerRev', label: 'Rack travel per pinion rev = π·d', unit: 'mm/rev' },
 ];
 
-// ---- Brakes --------------------------------------------------------------
 ---
 <Base title="VD Workspace" description="Guided Vehicle Dynamics workflow — the handbook design sequence, wired to the gates.">
   <Crumbs page="vehicle-dynamics" label={vd.title} />
@@ -94,25 +93,9 @@ const STEER_OUTPUTS = [
 
   <div style="margin-top:1.25rem;"></div>
   <CockpitShell tools={[
-    { id: 'geometry', title: 'Suspension geometry' },
-    { id: 'springs', title: 'Springs & dampers' },
     { id: 'loads', title: 'Suspension loads' },
     { id: 'steering', title: 'Steering' },
-    { id: 'brakes', title: 'Brakes' },
-    { id: 'balance', title: 'Balance' },
   ]} railLabel="VD tools">
-  <section id="geometry" class="ct">
-    <header class="ct-head"><h2>Suspension geometry</h2><span class="badge">§6.4</span></header>
-    <p class="ct-sub">Roll-centre / camber / scrub through travel (instant-centre reconstruction), the hardpoint table, and anti-dive/anti-squat — on its own page. Freeze hardpoints at G3.</p>
-    <p style="margin-top:0.9rem;"><a class="btn btn-halftone" href={url('geometry')}>Open Suspension geometry ↗</a></p>
-  </section>
-
-  <section id="springs" class="ct">
-    <header class="ct-head"><h2>Springs &amp; dampers</h2><span class="badge">§6.5</span></header>
-    <p class="ct-sub">Ride-frequency sizing with the tyre in series, MR from rocker geometry, damping, damper catalog and roll gradient — on its own page.</p>
-    <p style="margin-top:0.9rem;"><a class="btn btn-halftone" href={url('springs')}>Open Springs &amp; dampers ↗</a></p>
-  </section>
-
   <CalcTool id="loads" title="Suspension loads" spec="TOOL_SPECS §7e"
     blurb="Vertical / braking / cornering cases → pushrod & wishbone loads, anti-dive/anti-squat."
     cols={FR} linked={LOADS_LINKED} seed={seed} inputs={LOADS_INPUTS} outputs={LOADS_OUTPUTS}
@@ -190,18 +173,6 @@ const STEER_OUTPUTS = [
     </div>
   </section>
 
-  </section>
-
-  <section id="brakes" class="ct">
-    <header class="ct-head"><h2>Brakes</h2><span class="badge">§6.6</span></header>
-    <p class="ct-sub">The full Brake System tool — hydraulic sizing, achieved vs Olley-optimum bias sweep, and (next) Magic-Formula + thermal — lives on its own tabbed page.</p>
-    <p style="margin-top:0.9rem;"><a class="btn btn-halftone" href={url('brakes')}>Open the Brake System tool ↗</a></p>
-  </section>
-
-  <section id="balance" class="ct">
-    <header class="ct-head"><h2>Balance</h2><span class="badge">§6.7</span></header>
-    <p class="ct-sub">Understeer gradient (bicycle model) + roll-stiffness distribution / ARB vs TLLTD — where the car pushes or gets loose.</p>
-    <p style="margin-top:0.9rem;"><a class="btn btn-halftone" href={url('balance')}>Open Balance ↗</a></p>
   </section>
 
   </CockpitShell>

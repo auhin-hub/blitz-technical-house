@@ -26,7 +26,6 @@ import { url } from '../lib/config';
       <button class="btn btn-ghost" type="button" id="cost-export-bom" style="font-size:var(--fs-200);">Export BOM (FSAE-J layout)</button>
       <button class="btn btn-ghost" type="button" id="cost-export-fca" style="font-size:var(--fs-200);">Export FCA detail</button>
       <a class="btn btn-ghost" href={url('templates/cost/FSAEJ_BOM_Template_2026_v0.xlsx')} download style="font-size:var(--fs-200);">Blank template ↓</a>
-      <button class="btn btn-ghost" type="button" id="cost-reset" style="font-size:var(--fs-200);">Reset to team BOM</button>
       <button class="btn btn-ghost" type="button" id="cost-req-toggle" style="font-size:var(--fs-200);">Request table entry</button>
       <span class="mono" id="cost-save" style="font-size:var(--fs-200);color:var(--ink-3);align-self:center;"></span>
     </div>
@@ -128,11 +127,11 @@ import { url } from '../lib/config';
       + f.fasteners.reduce((s, l) => s + fastLinePrice(l), 0) + f.tooling.reduce((s, l) => s + toolLinePrice(l), 0);
   }
   // Per-unit block subtotals: from the FCA when present, else the carried block
-  // costs (from the seed/CSV), else the whole unit falls under "material".
+  // costs (from the CSV), else the whole unit falls under "material".
   function partBlocks(p: Part): Blocks {
     if (p.fca) return { mat: p.fca.materials.reduce((s, l) => s + matLinePrice(l), 0), proc: p.fca.processes.reduce((s, l) => s + procLinePrice(l), 0), fast: p.fca.fasteners.reduce((s, l) => s + fastLinePrice(l), 0), tool: p.fca.tooling.reduce((s, l) => s + toolLinePrice(l), 0) };
     if (p.blocks) return p.blocks;
-    // No FCA and no seeded blocks: we genuinely don't know the split, so report
+    // No FCA and no block costs: we genuinely don't know the split, so report
     // nothing rather than mis-attributing the whole unit to Materials (P2.5).
     return { mat: null, proc: null, fast: null, tool: null };
   }
@@ -163,7 +162,7 @@ import { url } from '../lib/config';
         <td style="padding:0.2rem 0.3rem;"><button class="btn btn-ghost" data-fca="${i}" style="font-size:var(--fs-100);padding:0.1rem 0.4rem;">${p.fca ? 'edit' : '+ FCA'}</button></td>
         <td style="padding:0.2rem 0.3rem;"><button class="btn btn-ghost" data-del="${i}" style="font-size:var(--fs-100);padding:0.1rem 0.4rem;" aria-label="delete ${esc(p.name)}">✕</button></td>
       </tr>`;
-    }).join('');
+    }).join('') || '<tr><td colspan="9" style="padding:0.6rem 0.4rem;color:var(--ink-3);">No parts yet. Load the BOM file with “↑ CSV” above, or add one with “+ Part”.</td></tr>';
     body.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-i]').forEach((el) => {
       const i = +el.dataset.i!, k = el.dataset.k! as keyof Part;
       el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
@@ -186,7 +185,7 @@ import { url } from '../lib/config';
   function renderSummary() {
     const rows = parts.map((p) => ({ system: p.system, total: partTotal(p) }));
     const s = costSummary(rows);
-    document.getElementById('cost-total')!.textContent = s.total.toFixed(2);
+    document.getElementById('cost-total')!.textContent = parts.length ? s.total.toFixed(2) : '—';
     document.getElementById('cost-summary')!.innerHTML = s.bySystem.map((x) => `<tr style="border-bottom:1px solid var(--rule);"><td style="padding:0.25rem 0.4rem;">${esc(x.system)}</td><td style="padding:0.25rem 0.4rem;text-align:right;" class="mono">${x.total.toFixed(2)}</td></tr>`).join('') || '<tr><td style="padding:0.3rem;color:var(--ink-3);">No parts yet.</td></tr>';
     const p = palette();
     const cfg: any = { type: 'bar', data: { labels: s.bySystem.map((x) => x.system), datasets: [{ label: 'cost', data: s.bySystem.map((x) => +x.total.toFixed(2)), backgroundColor: p.sky }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } };
@@ -255,7 +254,7 @@ import { url } from '../lib/config';
     document.getElementById('cost-reqs')!.innerHTML = requests.length ? '<span class="annot">Pending table-entry requests</span>' + requests.map((r) => `<div>· <strong>${esc(r.table)}</strong>: ${esc(r.entry)} <span style="color:var(--ink-3)">— ${esc(r.reason)}</span></div>`).join('') : '';
   }
 
-  // ---- CSV (BOM) — round-trips the simple + the official seed columns ----
+  // ---- CSV (BOM) — round-trips the simple + the official BOM columns ----
   // Export the columns the importer round-trips, including the per-block costs
   // and the official fields — otherwise an FCA/block-costed part came back as a
   // flat manual cost (audit P2-10). The full FCA line detail travels via presets.
@@ -307,13 +306,8 @@ import { url } from '../lib/config';
     } catch { document.getElementById('cost-tbl-status')!.textContent = 'cost tables failed to load.'; }
 
     const saved = await doc.load();
-    if (Array.isArray(saved?.parts) && saved.parts.length) {
-      parts = cleanParts(saved.parts);
-    } else {
-      // First run: seed from the team's real FSAE-J BOM.
-      const seed = await fetch(url('data/cost-bom-seed.csv')).then((r) => r.text()).catch(() => '');
-      parts = seed ? buildParts(seed) : [];
-    }
+    // The parts list lives behind the login only: the site's own files are public.
+    parts = Array.isArray(saved?.parts) ? cleanParts(saved.parts) : [];
     pvf = Number.isFinite(saved?.pvf) ? saved.pvf : 1000;
     requests = Array.isArray(saved?.requests) ? saved.requests : [];
     (document.getElementById('cost-pvf') as HTMLInputElement).value = String(pvf);
@@ -321,11 +315,6 @@ import { url } from '../lib/config';
 
     document.getElementById('cost-pvf')!.addEventListener('input', (e) => { pvf = Number((e.target as HTMLInputElement).value) || 0; parts.forEach((_, i) => refreshPart(i)); renderSummary(); renderFca(); persist(); });
     document.getElementById('cost-add')!.addEventListener('click', () => { parts.push({ system: 'Misc', name: 'New part', subassembly: '', assembly: '', team: 'Misc', qty: 1, unitManual: null }); renderBom(); renderSummary(); persist(); });
-    document.getElementById('cost-reset')!.addEventListener('click', async () => {
-      if (!confirm('Replace the BOM with the team FSAE-J seed?')) return;
-      const seed = await fetch(url('data/cost-bom-seed.csv')).then((r) => r.text()).catch(() => '');
-      if (seed) { parts = buildParts(seed); selected = -1; renderBom(); renderSummary(); renderFca(); persist(); }
-    });
     document.getElementById('cost-req-toggle')!.addEventListener('click', () => { const f = document.getElementById('cost-req-form') as HTMLElement; f.hidden = !f.hidden; });
     (document.getElementById('cost-req-form') as HTMLFormElement).addEventListener('submit', (e) => { e.preventDefault(); const entry = (document.getElementById('cr-entry') as HTMLInputElement).value.trim(); if (!entry) return; requests.push({ table: (document.getElementById('cr-table') as HTMLSelectElement).value, entry, reason: (document.getElementById('cr-reason') as HTMLInputElement).value.trim() }); (document.getElementById('cost-req-form') as HTMLFormElement).reset(); (document.getElementById('cost-req-form') as HTMLElement).hidden = true; renderRequests(); persist(); });
 

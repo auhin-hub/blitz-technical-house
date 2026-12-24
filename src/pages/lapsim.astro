@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import Crumbs from '../components/Crumbs.astro';
 import LegendKey from '../components/LegendKey.astro';
+import CalcTool from '../components/CalcTool.astro';
 import { url } from '../lib/config';
 
 const ni = 'width:84px;text-align:right;font-family:var(--font-mono);background:var(--surface-2);border:1px solid var(--rule);border-radius:var(--radius-sm);color:var(--ink);padding:0.22rem 0.4rem;';
@@ -25,8 +26,9 @@ const PARAMS = [
       A quasi-steady point-mass sim: define a track as straights and corners; it
       caps each corner at the grip-limited speed (with aero), then runs an
       accel/brake pass to get the speed profile and lap time. Use it to set event
-      targets and see what grip, power and downforce buy you. Accel (75 m) and
-      skidpad live in <a href={url('events')}>Events</a>.
+      targets and see what grip, power and downforce buy you. A quick 75 m
+      estimate is <a href="#accel">below</a>; the skidpad is in
+      <a href={`${url('aerodynamics')}#aero`}>Aerodynamics</a>.
     </p>
   </header>
 
@@ -36,7 +38,7 @@ const PARAMS = [
   </div>
   <LegendKey />
 
-  <div style="display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:1.25rem;align-items:start;margin-top:1rem;" class="ls-grid">
+  <div style="display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:1.25rem;align-items:start;margin-top:1rem;" class="ls-grid" id="ls-root">
     <div class="card">
       <h2 style="font-size:var(--fs-600);">Car parameters</h2>
       <div class="ct-wrap" data-example-here><table class="ct-table" style="margin-top:0.4rem;"><tbody>
@@ -90,6 +92,13 @@ const PARAMS = [
       <div style="height:260px;position:relative;"><canvas id="ls-chart"></canvas></div>
     </div>
   </div>
+
+  <h2 style="font-size:var(--fs-700);margin:1.75rem 0 0.5rem;">Acceleration event</h2>
+  <CalcTool id="accel" title="75 m from one steady acceleration"
+    blurb="Quick estimate: the car holds the same acceleration for the whole 75 m, so a real run that becomes power-limited is slower. For the skidpad, see Aerodynamics → Downforce, drag & performance."
+    inputs={[{ key: 'launchG', label: 'Average acceleration', unit: 'g', vals: [0.8], ref: { typ: '0.8–1.3' } }]}
+    outputs={[]}
+    stats={[{ key: 'time75', label: 'Time (75 m)', unit: 's' }, { key: 'trapSpeed', label: 'Trap speed', unit: 'km/h' }]} />
 </Base>
 
 <style>@media (max-width: 860px) { .ls-grid { grid-template-columns: 1fr !important; } }</style>
@@ -97,6 +106,8 @@ const PARAMS = [
 <script>
   import Chart from 'chart.js/auto';
   import { simulateLap, SEED_TRACK, type Segment, type LapParams } from '../lib/calc/lapsim';
+  import { accelCompute } from '../lib/calc/extras';
+  import { mountCalculator } from '../lib/calc/engine';
   import { teamDoc } from '../lib/team-doc';
   import { contributeButton, outNum } from '../lib/publish';
   import { numVal, setNum } from '../lib/fields';
@@ -106,13 +117,14 @@ const PARAMS = [
   import { applyChartDefaults, palette, watchTheme } from '../lib/chart-theme';
 
   const TOOL = 'lapsim';
+  const ROOT = document.getElementById('ls-root')!;      // the 75 m estimate below has its own boxes
   const body = document.getElementById('ls-body')!;
   const saveEl = document.getElementById('ls-save')!;
   let mass = NaN;
   let track: Segment[] = [];
   let chart: Chart | null = null;
 
-  const gi = (k: string) => numVal(document.querySelector(`[data-in="${k}"]`));
+  const gi = (k: string) => numVal(ROOT.querySelector(`[data-in="${k}"]`));
   const lapsEl = document.getElementById('ls-laps') as HTMLInputElement;
   const fuelEl = document.getElementById('ls-fuel') as HTMLInputElement;
   const params = (): LapParams => ({
@@ -121,12 +133,12 @@ const PARAMS = [
   });
 
   const doc = teamDoc<any>({
-    tool: TOOL, status: saveEl, examplesIn: document,
+    tool: TOOL, status: saveEl, examplesIn: ROOT,
     read: () => {
       const p: Record<string, number> = {};
       // Never save a private copy of a value that is linked from the shared store
       // (P2-14): those inputs are read-only mirrors, not this tool's own numbers.
-      document.querySelectorAll<HTMLInputElement>('[data-in]').forEach((el) => { if (!isShared(el)) p[el.dataset.in!] = numVal(el); });
+      ROOT.querySelectorAll<HTMLInputElement>('[data-in]').forEach((el) => { if (!isShared(el)) p[el.dataset.in!] = numVal(el); });
       return { params: p, track, laps: numVal(lapsEl), fuelPerLap: numVal(fuelEl) };
     },
   });
@@ -197,17 +209,17 @@ const PARAMS = [
     mass = shared.mass_total ?? NaN;
     decorateLinkedCells(document, rows);
     const saved = await doc.load();
-    for (const [k, v] of Object.entries(saved?.params ?? {})) setNum(document.querySelector(`[data-in="${k}"]`), v);
+    for (const [k, v] of Object.entries(saved?.params ?? {})) setNum(ROOT.querySelector(`[data-in="${k}"]`), v);
     setNum(lapsEl, saved?.laps); setNum(fuelEl, saved?.fuelPerLap);
 
-    applyInputLinks(TOOL, document, shared, saved?.params);
+    applyInputLinks(TOOL, ROOT, shared, saved?.params);
 
     track = Array.isArray(saved?.track) && saved.track.length ? saved.track : SEED_TRACK.map((s) => ({ ...s }));
     renderTrack();
     recompute();
-    watchShared(TOOL, document, (now) => { mass = now.mass_total ?? NaN; applyInputLinks(TOOL, document, now); recompute(); });
+    watchShared(TOOL, document, (now) => { mass = now.mass_total ?? NaN; applyInputLinks(TOOL, ROOT, now); recompute(); });
 
-    document.querySelectorAll('[data-in]').forEach((el) => el.addEventListener('input', () => { recompute(); persist(); }));
+    ROOT.querySelectorAll('[data-in]').forEach((el) => el.addEventListener('input', () => { recompute(); persist(); }));
     lapsEl.addEventListener('input', () => { recompute(); persist(); });
     fuelEl.addEventListener('input', persist);
     checkPublished = contributeButton({
@@ -231,4 +243,7 @@ const PARAMS = [
 
     watchTheme(() => { applyChartDefaults(); recompute(); });
   })();
+
+  // Tool key from the former Event predictors page, so saved numbers carry over.
+  mountCalculator({ root: 'accel', tool: 'ev_accel', compute: accelCompute, digits: { time75: 2, trapSpeed: 1 } });
 </script>
