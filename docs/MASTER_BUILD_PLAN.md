@@ -1,5 +1,8 @@
 # MIST Blitz FS Workspace — MASTER BUILD PLAN
 
+> **Finished plan, kept because comments in the code cite its sections.** For how the site works today,
+> read `GUIDEBOOK.md` and `WORKSPACE_REFERENCE.md`.
+
 **The single source of truth. Hand this one file to Claude Code.** It merges the
 whole planning pack (build-brief, tool-specs, enrichment, upgrade-brief,
 upgrade-v2, additional-tools) and adds the guided **VD Workspace**. Where this and
