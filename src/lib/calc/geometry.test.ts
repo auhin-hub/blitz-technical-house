@@ -1,6 +1,6 @@
 /** Suspension geometry reconstruction (MASTER_BUILD_PLAN §6.4). */
 import { describe, it, expect } from 'vitest';
-import { geometrySweep, staticRcHeight, antiGeometry, frontViewConstruction, staticCamber, type Hardpoints } from './geometry';
+import { geometrySweep, staticRcHeight, antiGeometry, frontViewConstruction, kingpinInclination, type Hardpoints } from './geometry';
 
 // Both arm lines are constructed to pass through (0, 150), so the instant centre
 // is on the centreline at z = 150 → the roll-centre height must be 150 mm.
@@ -37,9 +37,17 @@ describe('geometry · construction + camber', () => {
     expect(ic!.y).toBeCloseTo(0, 1);   // both arm lines meet on the centreline here
     expect(ic!.z).toBeCloseTo(150, 1);
   });
-  it('static camber is negative when the top of the upright is inboard', () => {
-    const c = staticCamber({ ...hp, lbj: { y: 500, z: 135 }, ubj: { y: 480, z: 365 } });
-    expect(c).toBeLessThan(0);
+  it('kingpin inclination is positive when the top ball joint is inboard', () => {
+    expect(kingpinInclination({ ...hp, lbj: { y: 500, z: 135 }, ubj: { y: 480, z: 365 } })).toBeCloseTo(4.97, 2);  // atan(20/230)
+  });
+  it('parallel sloping arms put the roll centre off the ground (REIM p.167)', () => {
+    // Both arms fall 30 mm over 300 mm towards the wheel. A line with that slope
+    // through the contact patch at y = 600 crosses the centreline 60 mm up.
+    const par: Hardpoints = { lip: { y: 200, z: 150 }, lbj: { y: 500, z: 120 }, uip: { y: 200, z: 330 }, ubj: { y: 500, z: 300 }, wc: { y: 560, z: 228 }, cp: { y: 600, z: 0 } };
+    expect(staticRcHeight(par)).toBeCloseTo(60, 6);
+    // …and it is the limit of nearly parallel ones.
+    expect(staticRcHeight({ ...par, ubj: { y: 500, z: 300.001 } })).toBeCloseTo(60, 1);
+    expect(staticRcHeight({ ...par, lbj: { y: 500, z: 150 }, ubj: { y: 500, z: 330 } })).toBeCloseTo(0, 6);
   });
 });
 

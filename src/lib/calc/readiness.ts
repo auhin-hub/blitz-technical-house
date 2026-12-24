@@ -107,7 +107,8 @@ export function componentReadiness(c: Component, master: Record<string, MasterCe
   const blocking = statuses.filter((s) => s.prereq.bin === 'blocking');
   const blockingGreen = blocking.filter((s) => s.status === 'green').length;
   const pending = blocking.filter((s) => s.status !== 'green').map((s) => ({ label: s.prereq.label, team: s.prereq.produced_by_team, source_key: s.prereq.source_key, status: s.status }));
-  return { ready: blocking.length > 0 ? pending.length === 0 : true, blockingTotal: blocking.length, blockingGreen, pending, statuses };
+  // No blocking prerequisites listed yet is "not set up", not "ready to start".
+  return { ready: blocking.length > 0 && pending.length === 0, blockingTotal: blocking.length, blockingGreen, pending, statuses };
 }
 
 /** Which unfrozen/unset source gates the most components (team-lead's top lever). */

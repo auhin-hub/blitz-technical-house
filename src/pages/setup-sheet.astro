@@ -69,6 +69,7 @@ import Crumbs from '../components/Crumbs.astro';
 
     const mv = (k: string) => { const v = master[k]?.value; return v == null ? null : Number(v); };
     const ov = (k: string) => outs[k]?.value ?? null;
+    const pct = (v: number | null) => (v === null ? null : v * 100);
     const sv = (k: string) => (Number.isFinite(setup[k]) ? setup[k] : null);
     const s = (v: number | null, d = 2) => v == null || !Number.isFinite(v) ? '—' : fmt(v, d);
 
@@ -92,7 +93,9 @@ import Crumbs from '../components/Crumbs.astro';
       { group: 'Platform', label: 'Ride height — front', value: '', source: 'track', manualKey: 'rideF', unit: 'mm' },
       { group: 'Platform', label: 'Ride height — rear', value: '', source: 'track', manualKey: 'rideR', unit: 'mm' },
       { group: 'Platform', label: 'Ride height (Master)', value: s(mv('ride_height')) + ' mm', source: 'Master' },
-      { group: 'Platform', label: 'Front LLT distribution (TLLTD)', value: s(mv('tlltd_front'), 3), source: 'Master' },
+      { group: 'Platform', label: 'Front TLLTD — achieved', value: s(ov('tlltd_achieved'), 3), source: 'Load transfer' },
+      { group: 'Platform', label: 'Front TLLTD — target', value: s(mv('tlltd_front'), 3), source: 'Master' },
+      { group: 'Platform', label: 'Aero balance, front share at the tyres', value: s(pct(ov('aero_balance_tyres')), 1) + ' %', source: 'Aerodynamics' },
       { group: 'Brakes', label: 'Achieved front bias', value: s(ov('achieved_front_bias'), 3), source: 'Brakes' },
       { group: 'Brakes', label: 'Bias-bar setting', value: '', source: 'track', manualKey: 'biasBar', unit: 'notes' },
       { group: 'Corner weights', label: 'Front L / R', value: `${s(Number(corner.l_f), 0)} / ${s(Number(corner.r_f), 0)} N`, source: 'Measurement' },

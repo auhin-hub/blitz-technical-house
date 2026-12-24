@@ -11,6 +11,7 @@ const LINKED = [
   { k: 'cog_height', l: 'CoG height', s: 'h', u: 'mm' },
   { k: 'track_front', l: 'Front track', s: 'tf', u: 'mm' },
   { k: 'track_rear', l: 'Rear track', s: 'tr', u: 'mm' },
+  { k: 'rolling_radius', l: 'Wheel-centre height', s: 'Re', u: 'mm' },
 ];
 const INPUTS = [
   { key: 'targetFreq', label: 'Target ride frequency', unit: 'Hz', f: 2.6, r: 2.8, ref: '2.3–2.9' },
@@ -20,7 +21,7 @@ const INPUTS = [
   { key: 'bump', label: 'Wheel travel — bump', unit: 'mm', f: 30, r: 25, ref: '' },
   { key: 'droop', label: 'Wheel travel — droop', unit: 'mm', f: 25, r: 25, ref: '' },
   { key: 'dampingRatio', label: 'Target damping ratio ζ', unit: '-', f: 0.65, r: 0.65, ref: '0.6–0.7' },
-  { key: 'rcHeight', label: 'Roll-centre height (rear links to Geometry)', unit: 'mm', f: 30, r: 45, ref: '40–60' },
+  { key: 'rcHeight', label: 'Roll-centre height (from Geometry)', unit: 'mm', f: 30, r: 45, ref: '40–60' },
 ];
 const OUTPUTS = [
   { key: 'sprungCorner', label: 'Sprung corner mass', unit: 'kg' },
@@ -28,6 +29,7 @@ const OUTPUTS = [
   { key: 'wheelRate', label: 'Wheel rate (tyre in series)', unit: 'N/mm' },
   { key: 'springRate', label: 'Spring rate Ks = Kw/MR²', unit: 'N/mm' },
   { key: 'recheckFreq', label: 'Re-check freq (chosen spring)', unit: 'Hz' },
+  { key: 'rollSprings', label: 'Roll stiffness at the wheels, ½·Kw·t² (→ Balance)', unit: 'N·m/deg' },
   { key: 'springTravel', label: 'Spring travel', unit: 'mm' },
   { key: 'critDamping', label: 'Critical damping Cc', unit: 'N·s/m' },
   { key: 'damperRate', label: 'Damper rate ζ·Cc', unit: 'N·s/m' },
@@ -73,14 +75,15 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
           ))}</tbody></table></div>
 
         <h3 class="ct-h3">Motion ratio from rocker geometry</h3>
-        <p style="color:var(--ink-2);font-size:var(--fs-300);">MR = L_damper·cosθ_damper / (L_pushrod·cosθ_pushrod). Fill and apply to both sides.</p>
+        <p style="color:var(--ink-2);font-size:var(--fs-300);">Rocker ratio = L_damper·cosθ_damper / (L_pushrod·cosθ_pushrod): damper travel per <strong>pushrod</strong> travel. The pushrod moves less than the wheel, so MR = rocker ratio × pushrod share. Read the share off the CAD (move the wheel 1 mm, measure the pushrod), usually 0.6–0.8.</p>
         <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
           <label style="font-size:var(--fs-200);">L_d<input type="number" step="any" style={ni} id="mr-ld" value="180" /></label>
           <label style="font-size:var(--fs-200);">θ_d°<input type="number" step="any" style={ni} id="mr-thd" value="10" /></label>
           <label style="font-size:var(--fs-200);">L_p<input type="number" step="any" style={ni} id="mr-lp" value="200" /></label>
           <label style="font-size:var(--fs-200);">θ_p°<input type="number" step="any" style={ni} id="mr-thp" value="15" /></label>
-          <span class="mono" style="font-size:var(--fs-300);">MR = <span id="mr-out">—</span></span>
-          <button class="btn btn-ghost" type="button" id="mr-apply" style="font-size:var(--fs-200);">Apply</button>
+          <label style="font-size:var(--fs-200);">Pushrod share<input type="number" step="any" style={ni} id="mr-share" placeholder="0.6–0.8" /></label>
+          <span class="mono" style="font-size:var(--fs-300);">rocker <span id="mr-rocker">—</span> → MR = <span id="mr-out">—</span></span>
+          <button class="btn btn-ghost" type="button" id="mr-apply" style="font-size:var(--fs-200);">Apply to both sides</button>
         </div>
 
         <h3 class="ct-h3">Damper catalog</h3>
@@ -93,8 +96,8 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
 
       <div class="ct-col">
         <div class="ct-stats">
-          <div class="ct-stat"><span class="annot">Roll gradient</span><div class="val"><span data-out="rollGradient">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> deg/g</span></div><span class="ct-ref">1.0–1.5</span></div>
-          <div class="ct-stat"><span class="annot">Roll stiffness F / R</span><div class="val" style="font-size:var(--fs-500)"><span data-out="rollStiffFront">—</span> / <span data-out="rollStiffRear">—</span></div><span class="ct-unit">N·m/deg</span></div>
+          <div class="ct-stat"><span class="annot">Roll gradient (no anti-roll bars)</span><div class="val"><span data-out="rollGradient">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> deg/g</span></div><span class="ct-ref">1.0–1.5</span></div>
+          <div class="ct-stat"><span class="annot">Roll stiffness F / R (springs + tyres)</span><div class="val" style="font-size:var(--fs-500)"><span data-out="rollStiffFront">—</span> / <span data-out="rollStiffRear">—</span></div><span class="ct-unit">N·m/deg</span></div>
         </div>
         <h3 class="ct-h3">Outputs</h3>
         <div class="ct-wrap"><table class="ct-table"><thead><tr><th>Result</th><th class="ct-num">Front</th><th class="ct-num">Rear</th><th>Unit</th></tr></thead>
@@ -116,11 +119,11 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
 <script>
   import Chart from 'chart.js/auto';
   import { springsCompute, mrFromGeometry, DAMPER_PRESETS, type SpringSide, type SpringsMaster } from '../lib/calc/springs';
-  import { loadMaster, fmt } from '../lib/store';
+  import { fmt } from '../lib/store';
   import { teamDoc } from '../lib/team-doc';
   import { publishOutputs, outNum } from '../lib/publish';
-  import { numVal, setNum, toNum } from '../lib/fields';
-  import { decorateLinkedCells } from '../lib/linked';
+  import { numVal, setNum } from '../lib/fields';
+  import { decorateLinkedCells, loadShared, applyInputLinks, isShared } from '../lib/linked';
   import { applyChartDefaults, palette, watchTheme } from '../lib/chart-theme';
   import { mountIterations } from '../lib/iterations';
 
@@ -141,10 +144,10 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
   function recompute() {
     const m: SpringsMaster = { mass: master.mass_total, ff: master.mass_frac_front, kt: master.tyre_vert_stiffness,
       cogHeight: master.cog_height, trackFront: master.track_front, trackRear: master.track_rear,
-      rcFront: gi('f_rcHeight'), rcRear: gi('r_rcHeight') };
+      rcFront: gi('f_rcHeight'), rcRear: gi('r_rcHeight'), unsprungCog: master.rolling_radius };
     const r = springsCompute(sideIn('f'), sideIn('r'), m);
     last = r;
-    const outs = ['sprungCorner', 'rideRate', 'wheelRate', 'springRate', 'recheckFreq', 'springTravel', 'critDamping', 'damperRate'];
+    const outs = ['sprungCorner', 'rideRate', 'wheelRate', 'springRate', 'recheckFreq', 'rollSprings', 'springTravel', 'critDamping', 'damperRate'];
     for (const k of outs) { put(`f_${k}`, r[`f_${k}`] as number, k === 'critDamping' || k === 'damperRate' ? 1 : 2); put(`r_${k}`, r[`r_${k}`] as number, k === 'critDamping' || k === 'damperRate' ? 1 : 2); }
     put('rollGradient', r.rollGradient as number, 2); put('rollStiffFront', r.rollStiffFront as number, 1); put('rollStiffRear', r.rollStiffRear as number, 1);
     const p = palette();
@@ -156,8 +159,10 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
   }
 
   function recomputeMr() {
-    const mr = mrFromGeometry(gid('mr-ld'), gid('mr-thd'), gid('mr-lp'), gid('mr-thp'));
-    (document.getElementById('mr-out') as HTMLElement).textContent = Number.isFinite(mr) ? fmt(mr, 3) : '—';
+    const rocker = mrFromGeometry(gid('mr-ld'), gid('mr-thd'), gid('mr-lp'), gid('mr-thp'));
+    const mr = rocker * gid('mr-share');
+    (document.getElementById('mr-rocker') as HTMLElement).textContent = fmt(rocker, 3);
+    (document.getElementById('mr-out') as HTMLElement).textContent = Number.isFinite(mr) ? fmt(mr, 3) : '— (needs the pushrod share)';
     return mr;
   }
 
@@ -165,8 +170,7 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
     tool: TOOL, status: saveStatus,
     read: () => {
       const data: Record<string, number> = {};
-      // Skip inputs that mirror a shared Master value (P1-10 rear RC).
-      document.querySelectorAll<HTMLInputElement>('[data-in]').forEach((el) => { if (!el.dataset.shared) data[el.dataset.in!] = numVal(el); });
+      document.querySelectorAll<HTMLInputElement>('[data-in]').forEach((el) => { if (!isShared(el)) data[el.dataset.in!] = numVal(el); });
       return data;
     },
   });
@@ -174,29 +178,24 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
 
   (async () => {
     applyChartDefaults();
-    const rows = await loadMaster();
-    master = Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, toNum(v.value)]));
+    const { rows, shared } = await loadShared(TOOL);
+    master = shared;
     decorateLinkedCells(document, rows);
     const saved = await doc.load();
     for (const [k, v] of Object.entries(saved ?? {})) setNum(document.querySelector(`[data-in="${k}"]`), v);
 
-    // Rear roll-centre height is written to the Master by Geometry — link it so
-    // the roll gradient uses the frozen geometry, not a stale local copy (P1-10).
-    // Front has no Master key, so it stays an editable local input.
-    if (Number.isFinite(master.rear_rc_height)) {
-      const r = document.querySelector('[data-in="r_rcHeight"]') as HTMLInputElement;
-      r.value = String(master.rear_rc_height); r.readOnly = true; r.dataset.shared = '1';
-      r.classList.add('field-linked'); r.title = 'Linked from Geometry · rear_rc_height — set it there.';
-    }
+    applyInputLinks(TOOL, document, shared, saved);
 
     recompute(); recomputeMr();
     document.querySelectorAll('[data-in]').forEach((el) => el.addEventListener('input', () => { recompute(); persist(); }));
-    ['mr-ld', 'mr-thd', 'mr-lp', 'mr-thp'].forEach((id) => document.getElementById(id)!.addEventListener('input', recomputeMr));
+    ['mr-ld', 'mr-thd', 'mr-lp', 'mr-thp', 'mr-share'].forEach((id) => document.getElementById(id)!.addEventListener('input', recomputeMr));
     document.getElementById('mr-apply')!.addEventListener('click', () => {
       const mr = recomputeMr(); if (!Number.isFinite(mr)) return;
-      (document.querySelector('[data-in="f_motionRatio"]') as HTMLInputElement).value = fmt(mr, 3);
-      (document.querySelector('[data-in="r_motionRatio"]') as HTMLInputElement).value = fmt(mr, 3);
-      recompute(); persist();
+      for (const p of ['f', 'r']) {
+        const el = document.querySelector(`[data-in="${p}_motionRatio"]`) as HTMLInputElement;
+        el.value = fmt(mr, 3);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      }
     });
     document.getElementById('damper-preset')!.addEventListener('change', (e) => {
       const d = DAMPER_PRESETS[(e.target as HTMLSelectElement).value];
@@ -212,7 +211,10 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
         outputs: [
           { key: 'spring_rate_front', label: 'Front spring rate', value: outNum(last.f_springRate), unit: 'N/mm' },
           { key: 'spring_rate_rear', label: 'Rear spring rate', value: outNum(last.r_springRate), unit: 'N/mm' },
-          { key: 'roll_gradient', label: 'Roll gradient (springs)', value: outNum(last.rollGradient), unit: 'deg/g' },
+          { key: 'roll_gradient', label: 'Roll gradient (springs + tyres, no bars)', value: outNum(last.rollGradient), unit: 'deg/g' },
+          { key: 'roll_gradient_dampers', label: 'Roll gradient seen by the front dampers', value: outNum(last.rollGradientDampers), unit: 'deg/g' },
+          { key: 'roll_stiff_springs_front', label: 'Front roll stiffness from springs, at the wheels', value: outNum(last.f_rollSprings, 1), unit: 'N·m/deg' },
+          { key: 'roll_stiff_springs_rear', label: 'Rear roll stiffness from springs, at the wheels', value: outNum(last.r_rollSprings, 1), unit: 'N·m/deg' },
         ],
       });
     });

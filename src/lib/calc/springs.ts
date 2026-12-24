@@ -11,20 +11,27 @@
  * fix and MR-from-rocker-geometry from the FRS 2.0 method.
  */
 import type { Out } from './engine';
+import { sprungBody, rollStiffness } from './sprung';
 const TWO_PI = 2 * Math.PI;
 
 export interface SpringsMaster {
   mass: number; ff: number; kt: number; cogHeight: number; trackFront: number; trackRear: number;
   /** Roll-centre heights (mm) — the roll moment acts on the lever above the roll
-   *  axis, not the full CoG height. Omit → treated as 0 (roll axis on the ground). */
-  rcFront?: number; rcRear?: number;
+   *  axis, not the full CoG height. */
+  rcFront: number; rcRear: number;
+  /** CG height of the unsprung mass (mm): the wheel centre, i.e. the loaded radius. */
+  unsprungCog: number;
 }
 export interface SpringSide {
   targetFreq: number; unsprung: number; motionRatio: number;
   chosenSpringRate: number; bump: number; droop: number; dampingRatio: number;
 }
 
-/** Motion ratio from 3D rocker geometry (FRS 2.0): MR = L_d·cosθ_d / (L_p·cosθ_p). */
+/**
+ * Rocker ratio from 3D rocker geometry (FRS 2.0): L_d·cosθ_d / (L_p·cosθ_p).
+ * That is damper travel per PUSHROD travel. The pushrod itself moves less than the
+ * wheel (a share of about 0.6–0.8), so MR = rocker ratio × pushrod share.
+ */
 export function mrFromGeometry(Ldamper: number, thDamper: number, Lpushrod: number, thPushrod: number): number {
   const rad = (d: number) => (d * Math.PI) / 180;
   return (Ldamper * Math.cos(rad(thDamper))) / (Lpushrod * Math.cos(rad(thPushrod)));
@@ -45,10 +52,9 @@ function side(s: SpringSide, sprungCorner: number, ktNmm: number) {
   const springTravel = (s.bump + s.droop) * s.motionRatio;
   const critDamping = 2 * Math.sqrt(Kw * sprungCorner);     // N·s/m at the wheel
   const damperRate = s.dampingRatio * critDamping;
-  // Roll stiffness contribution from this axle's springs: Kφ = ½·Kw·t² (N·m/rad).
   return {
     sprungCorner, rideRate: Kr / 1000, wheelRate: Kw / 1000, springRate: Ks / 1000,
-    recheckFreq, springTravel, critDamping, damperRate, _Kw: Kw,
+    recheckFreq, springTravel, critDamping, damperRate, _Kw: Kw, _Kr: Kr,
   };
 }
 
@@ -70,26 +76,28 @@ export function springsCompute(front: SpringSide, rear: SpringSide, m: SpringsMa
     out[`${p}_damperRate`] = o.damperRate;
   }
 
-  // Roll stiffness (springs only; ARBs come in §6.7) and roll gradient.
-  const tf = m.trackFront / 1000, tr = m.trackRear / 1000; // mm → m
-  const kRollFront = 0.5 * f._Kw * tf * tf;                // N·m/rad
-  const kRollRear = 0.5 * r._Kw * tr * tr;
-  const kRollTotal = kRollFront + kRollRear;
-  out.rollStiffFront = (kRollFront * Math.PI) / 180;       // N·m/deg
-  out.rollStiffRear = (kRollRear * Math.PI) / 180;
-  // Roll moment = SPRUNG weight × the lever ABOVE THE ROLL AXIS (not total mass ×
-  // full CoG height, which over-read the gradient and disagreed with the
-  // load-transfer tool). Roll-axis height under the CG is interpolated between the
-  // two roll-centre heights, as in vd-loadtransfer.ts.
-  const sprungMass = m.mass - 2 * front.unsprung - 2 * rear.unsprung;
-  const rcF = (m.rcFront ?? 0) / 1000, rcR = (m.rcRear ?? 0) / 1000;
-  const hRollAxis = rcF + (rcR - rcF) * (1 - m.ff);
-  const rollLever = m.cogHeight / 1000 - hRollAxis;          // m
-  out.sprungMass = sprungMass;
-  out.rollLever = rollLever * 1000;                           // mm, for display
-  const rollMomentPerG = sprungMass * 9.81 * rollLever;       // N·m at 1 g
-  out.rollGradient = Number.isFinite(kRollTotal) && kRollTotal > 0
-    ? (rollMomentPerG / kRollTotal) * (180 / Math.PI) : NaN;  // deg/g
+  // Roll stiffness and roll gradient (springs only; ARBs come in §6.7).
+  //
+  // In roll the tyres squash too, so the car rolls on its RIDE rate, spring and
+  // tyre in series: Kφ = ½·Kr·t² (RCVD p.589, worked example 57,660 lb·ft/rad).
+  // Using the wheel rate left the tyre out and read the roll gradient about a
+  // fifth too low. The wheel-rate value is still what an anti-roll bar adds to,
+  // before the tyre comes in series (RCVD p.592), so Balance gets that one.
+  const kF = rollStiffness(f._Kr, m.trackFront), kR = rollStiffness(r._Kr, m.trackRear);     // N·m/deg
+  const kSpringF = rollStiffness(f._Kw, m.trackFront), kSpringR = rollStiffness(r._Kw, m.trackRear);
+  out.rollStiffFront = kF;
+  out.rollStiffRear = kR;
+  out.f_rollSprings = kSpringF;
+  out.r_rollSprings = kSpringR;
+  // Roll moment = SPRUNG weight × its own lever above the roll axis (sprung.ts).
+  const body = sprungBody({ mass: m.mass, ff: m.ff, cogHeight: m.cogHeight, unsprungF: front.unsprung, unsprungR: rear.unsprung,
+    unsprungCog: m.unsprungCog, rcFront: m.rcFront, rcRear: m.rcRear });
+  out.sprungMass = body.mass;
+  out.rollLever = body.lever;                                 // mm
+  out.rollGradient = kF + kR > 0 ? (body.mass * 9.81 * (body.lever / 1000)) / (kF + kR) : NaN;  // deg/g
+  // The dampers don't see the tyre squash. This is the part a log can check: the
+  // front axle's roll between body and wheels (series springs share one moment).
+  out.rollGradientDampers = (out.rollGradient as number) * (kF / kSpringF);
   return out;
 }
 

@@ -9,10 +9,11 @@
  *   Yaw-rate gain(V)     = (V/L) / (1 + (K/57.3)·V²/(g·L))
  * K>0 understeer · K≈0 neutral · K<0 oversteer.
  *
- * Plus roll-stiffness distribution: front roll-rate fraction (springs + ARBs)
- * vs the target TLLTD — the balance knob.
+ * Plus roll-stiffness distribution: front roll-rate fraction (springs + ARBs,
+ * with the tyres in series) vs the target TLLTD — the balance knob.
  */
 import type { Out } from './engine';
+import { inSeries } from './sprung';
 const G = 9.81;
 
 export interface BalanceMaster { mass: number; ff: number; wheelbase: number; } // wheelbase mm
@@ -43,18 +44,27 @@ export function yawGainCurve(K: number, wheelbaseMm: number, speedsKmh: number[]
 
 export interface RollDist { kTotalFront: number; kTotalRear: number; frontFraction: number; }
 
-/** Front roll-stiffness fraction from spring-derived roll rates + ARB rates. */
-export function rollDistribution(kSpringF: number, kSpringR: number, arbF: number, arbR: number): RollDist {
-  const kTotalFront = kSpringF + arbF;
-  const kTotalRear = kSpringR + arbR;
+/**
+ * Whole-axle roll stiffness and its front share. The spring and the bar act side by
+ * side at the wheel, and the tyre is in series with the pair (RCVD p.592):
+ *   K_axle = (K_spring + K_bar) in series with K_tyre,   K_tyre = ½·kt·t²
+ * Spring and bar values are "at the wheel" (½·Kw·t²), before the tyre.
+ */
+export function rollDistribution(kSpringF: number, kSpringR: number, arbF: number, arbR: number, kTyreF: number, kTyreR: number): RollDist {
+  const kTotalFront = inSeries(kSpringF + arbF, kTyreF);
+  const kTotalRear = inSeries(kSpringR + arbR, kTyreR);
   const total = kTotalFront + kTotalRear;
   return { kTotalFront, kTotalRear, frontFraction: total > 0 ? kTotalFront / total : NaN };
 }
 
-/** ARB rate to add to the front to hit a target front roll-stiffness fraction. */
-export function arbForTarget(targetFrac: number, kSpringF: number, kSpringR: number, arbR: number): number {
-  // (kSpringF + x) / (kSpringF + x + kSpringR + arbR) = targetFrac
-  const kR = kSpringR + arbR;
-  const x = (targetFrac * kR - (1 - targetFrac) * kSpringF) / (1 - targetFrac);
-  return x; // may be negative → front bar not needed / soften
+/**
+ * Front ARB rate (at the wheel) that gives a target front share of roll stiffness:
+ * the axle rate wanted, with the tyre taken back out of the series (RCVD p.592),
+ * minus what the springs already give. Negative = the springs alone are too stiff.
+ */
+export function arbForTarget(targetFrac: number, kSpringF: number, kSpringR: number, arbR: number, kTyreF: number, kTyreR: number): number {
+  const rear = inSeries(kSpringR + arbR, kTyreR);
+  const wanted = (targetFrac / (1 - targetFrac)) * rear;
+  if (!(wanted < kTyreF)) return NaN;      // softer than the tyre alone, or not reachable
+  return 1 / (1 / wanted - 1 / kTyreF) - kSpringF;
 }

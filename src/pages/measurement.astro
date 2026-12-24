@@ -24,12 +24,17 @@ import LegendKey from '../components/LegendKey.astro';
       inputs={[
         { key: 'dWeight', label: 'Axle load change ΔW', unit: 'N', vals: [200] },
         { key: 'wheelbase', label: 'Wheelbase L', unit: 'mm', vals: [1550] },
-        { key: 'totalWeight', label: 'Total weight W', unit: 'N', vals: [2590] },
+        { key: 'totalWeight', label: 'Total weight W, as tested', unit: 'N', vals: [2590] },
         { key: 'tiltDeg', label: 'Tilt angle θ', unit: 'deg', vals: [30] },
         { key: 'wheelRadius', label: 'Wheel radius', unit: 'mm', vals: [228] },
       ]}
       outputs={[{ key: 'cogAboveAxle', label: 'CoG above axle line', unit: 'mm' }]}
       stats={[{ key: 'cogHeight', label: 'CoG height', unit: 'mm' }]} />
+    <p id="cog-write" data-cog-write hidden style="margin-top:0.6rem;">
+      <button class="btn btn-heritage" type="button" id="cog-contribute">Write measured CoG height → Master</button>
+      <span class="mono" id="cog-status" style="margin-left:0.6rem;font-size:var(--fs-200);color:var(--ink-3);"></span>
+      <span style="display:block;color:var(--ink-2);font-size:var(--fs-300);margin-top:0.3rem;">Replaces <span class="mono">cog_height</span>. Test with the driver (or ballast) in, as Vehicle Spec's mass includes the driver.</span>
+    </p>
     <CalcTool id="corner" title="Corner-weight balance" spec="§9"
       blurb="Front %, left % and cross-weight (diagonal) % from the four corner scales."
       cols={[{ prefix: 'l', label: 'Left' }, { prefix: 'r', label: 'Right' }]}
@@ -93,15 +98,23 @@ import LegendKey from '../components/LegendKey.astro';
   mountCalculator({ root: 'quarter', tool: 'ms_quarter', compute: quarterCarCompute, digits: { fnSprung: 2, fnHop: 2 } });
 
   mountCalculator({ root: 'trifilar', tool: 'ms_trifilar', compute: trifilarCompute, digits: { izz: 1 } });
-  // Measured Izz can overwrite the CAD estimate in Master (vehicle_spec, freeze-aware).
-  document.getElementById('trifilar-contribute')!.addEventListener('click', async () => {
-    const st = document.getElementById('trifilar-status')!;
-    const gi = (k: string) => numVal(document.querySelector(`#trifilar [data-in="${k}"]`));
-    const { izz } = trifilarCompute({ mass: gi('mass'), radius: gi('radius'), wireLength: gi('wireLength'), period: gi('period') });
-    if (!Number.isFinite(izz as number)) { st.textContent = 'Enter valid inputs first.'; st.style.color = 'var(--heritage)'; return; }
-    st.textContent = 'Saving…'; st.style.color = 'var(--ink-3)';
-    const err = await contributeMaster('yaw_inertia', +(izz as number).toFixed(4));
-    st.textContent = err ? 'Failed (frozen?): ' + err : 'Written to Master ✓';
-    st.style.color = err ? 'var(--heritage)' : 'var(--state-linked)';
-  });
+  // A measured value can overwrite the CAD estimate in Master (freeze-aware).
+  function writeBack(button: string, status: string, key: string, digits: number, value: () => number) {
+    document.getElementById(button)!.addEventListener('click', async () => {
+      const st = document.getElementById(status)!;
+      const say = (text: string, colour: string) => { st.textContent = text; st.style.color = colour; };
+      const v = value();
+      if (!Number.isFinite(v)) return say('Enter valid inputs first.', 'var(--heritage)');
+      say('Saving…', 'var(--ink-3)');
+      const err = await contributeMaster(key, +v.toFixed(digits));
+      say(err ? 'Not written: ' + err : 'Written to Master ✓', err ? 'var(--heritage)' : 'var(--state-linked)');
+    });
+  }
+  const inputsOf = (id: string) => Object.fromEntries([...document.querySelectorAll<HTMLInputElement>(`#${id} [data-in]`)].map((el) => [el.dataset.in!, numVal(el)]));
+  writeBack('trifilar-contribute', 'trifilar-status', 'yaw_inertia', 4, () => trifilarCompute(inputsOf('trifilar')).izz as number);
+  writeBack('cog-contribute', 'cog-status', 'cog_height', 1, () => cogTiltCompute(inputsOf('cog')).cogHeight as number);
+  // The button belongs to the tilt-test card, which is a shared component.
+  const cogWrite = document.getElementById('cog-write')!;
+  document.querySelector('#cog .ct-foot')?.before(cogWrite);
+  cogWrite.hidden = false;
 </script>

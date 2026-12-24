@@ -88,7 +88,8 @@ describe('VD · Suspension loads (SuspensionLoads sheet)', () => {
 
 describe('VD · Steering (Steering sheet)', () => {
   const out = steeringCompute(
-    { turningRadius: 3.5, pinionPitchDia: 50, teeth: 18, kingpinDist: 1100, steeringArm: 90, rackTravel: 120, swTurns: 1.5 },
+    { turningRadius: 3.5, pinionPitchDia: 50, teeth: 18, kingpinDist: NaN, steeringArm: 90,   // blank → the sheet's own track
+      rackTravel: 120, swTurns: 1.5 },
     { wheelbase: L, track_front: 1200 },
   );
   it('ackermann + gear geometry', () => {

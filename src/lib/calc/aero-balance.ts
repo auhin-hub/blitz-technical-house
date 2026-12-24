@@ -9,9 +9,15 @@
  *                                              has xi < 0: it loads the front by
  *                                              more than Fi and lifts the rear)
  *   %front    = Nf,aero / (Nf,aero + Nr,aero) · 100
+ *   %front at the tyres = (Nf,aero − F_drag · h_drag / l) / (Nf,aero + Nr,aero) · 100
  *   x_cp      = Σ(Fi · xi) / Σ Fi
  *   Nf        = m·g·(static %front) + Nf,aero − F_drag · h_drag / l
  *   Nr        = m·g·(static %rear)  + Nr,aero + F_drag · h_drag / l
+ *
+ * There are two front shares and they are not close. %front is the wings alone, the
+ * number for whoever places them. The drag also pulls backwards up high, which lifts
+ * the nose: %front at the tyres has that in it, is typically some 20 points lower on
+ * an FS car, and is the one the balance and the set-up sheet need.
  *
  * Because every Fi scales with V², %front and x_cp don't depend on speed —
  * only the loads do. Supersedes the two-number front/rear Cl·A balance: two
@@ -66,6 +72,8 @@ export function aeroBalanceCompute(inp: Flat, m: Flat): Out {
     nfAero, nrAero,
     pctFront: balanceFront * 100,
     balanceFront,
+    pctFrontTyres: ok ? ((nfAero - pitch) / sumF) * 100 : NaN,
+    balanceTyres: ok ? (nfAero - pitch) / sumF : NaN,
     xcp: ok ? sumFx / sumF : NaN,
     xcg: haveMass && l > 0 ? (1 - ff) * l : NaN,
     cpMinusCg: haveMass ? balanceFront - ff : NaN,  // >0 = downforce front-biased vs weight

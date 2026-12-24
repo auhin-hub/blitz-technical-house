@@ -27,8 +27,8 @@ const ni = 'width:84px;text-align:right;font-family:var(--font-mono);background:
       much lateral and longitudinal acceleration the car can use together. The top
       is capped by the power/traction launch limit, the bottom by max braking, and
       the whole envelope grows with speed as aero downforce adds grip. Peak μ and
-      mass come from the Master; set the longitudinal μ and limits from the
-      Powertrain, Brakes and Aero tools.
+      mass come from the Master and Cl·A from Aerodynamics; set the launch and
+      braking limits from the Powertrain and Brakes tools.
     </p>
   </header>
 
@@ -83,10 +83,10 @@ const ni = 'width:84px;text-align:right;font-family:var(--font-mono);background:
 <script>
   import Chart from 'chart.js/auto';
   import { ggCurve, ggLimits, type GgInput } from '../lib/calc/gg';
-  import { loadMaster, fmt } from '../lib/store';
+  import { fmt } from '../lib/store';
   import { teamDoc } from '../lib/team-doc';
-  import { numVal, setNum, toNum } from '../lib/fields';
-  import { decorateLinkedCells } from '../lib/linked';
+  import { numVal, setNum } from '../lib/fields';
+  import { decorateLinkedCells, loadShared, applyInputLinks, isShared } from '../lib/linked';
   import { applyChartDefaults, palette, watchTheme } from '../lib/chart-theme';
   import { mountIterations } from '../lib/iterations';
 
@@ -136,7 +136,7 @@ const ni = 'width:84px;text-align:right;font-family:var(--font-mono);background:
     read: () => {
       const data: Record<string, number> = { speed: numVal(speedEl) };
       // Don't save a private copy of a value that is linked from the Master (P1-5).
-      document.querySelectorAll<HTMLInputElement>('[data-in]').forEach((el) => { if (!el.dataset.shared) data[el.dataset.in!] = numVal(el); });
+      document.querySelectorAll<HTMLInputElement>('[data-in]').forEach((el) => { if (!isShared(el)) data[el.dataset.in!] = numVal(el); });
       return data;
     },
   });
@@ -144,21 +144,14 @@ const ni = 'width:84px;text-align:right;font-family:var(--font-mono);background:
 
   (async () => {
     applyChartDefaults();
-    const rows = await loadMaster();
-    master = Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, toNum(v.value)]));
+    const { rows, shared } = await loadShared(TOOL);
+    master = shared;
     decorateLinkedCells(document, rows);
 
     const saved = await doc.load();
     for (const [k, v] of Object.entries(saved ?? {})) setNum(k === 'speed' ? speedEl : document.querySelector(`[data-in="${k}"]`), v);
 
-    // Lateral μ is a shared number: the Master wins over any saved local copy and
-    // the field becomes a read-only linked mirror (audit P1-5). Local stays a
-    // fallback only while the Master is unset.
-    if (Number.isFinite(master.mu_lat_peak)) {
-      const muY = document.querySelector('[data-in="muY"]') as HTMLInputElement;
-      muY.value = String(master.mu_lat_peak); muY.readOnly = true; muY.dataset.shared = '1';
-      muY.classList.add('field-linked'); muY.title = 'Linked from Vehicle Spec · mu_lat_peak — set it there.';
-    }
+    applyInputLinks(TOOL, document, shared, saved);
     (document.getElementById('speed-val') as HTMLElement).textContent = (document.getElementById('speed') as HTMLInputElement).value;
 
     recompute();

@@ -53,7 +53,9 @@ import { url } from '../lib/config';
 <script>
   import Chart from 'chart.js/auto';
   import { interpretLog, type LogRow } from '../lib/calc/daq-interp';
-  import { loadMaster, loadToolOutputsMap, fmt } from '../lib/store';
+  import { loadMaster, loadToolOutputsMap, loadToolState, fmt } from '../lib/store';
+  import { torquePerPressure, brakeSideOf } from '../lib/calc/vd-brakes';
+  import { numVal } from '../lib/fields';
   import { showMasterAlert } from '../lib/linked';
   import { parseCsv, readFileText } from '../lib/csv';
   import { applyChartDefaults, palette } from '../lib/chart-theme';
@@ -77,11 +79,12 @@ import { url } from '../lib/config';
     if (!lastRows.length) return;
     const master = await loadMaster();
     showMasterAlert();
-    const outs = await loadToolOutputsMap();
+    const [outs, brakes] = await Promise.all([loadToolOutputsMap(), loadToolState('brakes', {})]);
     const mv = (k: string) => { const v = master[k]?.value; return v == null ? NaN : Number(v); };
     const ov = (k: string) => outs[k]?.value ?? null;
-    const r = interpretLog(lastRows, { trackFront: mv('track_front'), steeringRatio: Number(ratioEl.value),
-      motionRatio: mv('motion_ratio'), wheelbase: mv('wheelbase') });
+    const r = interpretLog(lastRows, { trackFront: mv('track_front'), steeringRatio: numVal(ratioEl),
+      motionRatio: mv('motion_ratio'), wheelbase: mv('wheelbase'),
+      torquePerPressure: { front: torquePerPressure(brakeSideOf(brakes, 'f')), rear: torquePerPressure(brakeSideOf(brakes, 'r')) } });
 
     const rows: string[] = [];
     const add = (name: string, meas: number, design: number | null, unit: string, cmp: 'approx' | 'min' | 'max', band = 0.2) => {
@@ -101,8 +104,11 @@ import { url } from '../lib/config';
     };
     add(r.understeerIsRawSteer ? 'Steer gradient (raw — set wheelbase in Vehicle Spec for understeer)' : 'Understeer gradient',
       r.understeerGradient, r.understeerIsRawSteer ? null : ov('understeer_gradient'), 'deg/g', 'approx');
-    add('Roll gradient', r.rollGradient, ov('roll_gradient') ?? mv('roll_grad_target'), 'deg/g', 'approx');
-    add('Brake bias (front)', r.brakeBias, ov('achieved_front_bias'), '-', 'approx', 0.08);
+    // The dampers can't see the tyres squash, so compare with the design's damper part.
+    add(Number.isFinite(r.rollGradient) ? 'Roll gradient at the front dampers' : 'Roll gradient (set front track and motion ratio in Vehicle Spec)',
+      r.rollGradient, ov('roll_gradient_dampers'), 'deg/g', 'approx');
+    if (Number.isFinite(r.brakeTorqueBias)) add('Brake bias, front share of torque', r.brakeTorqueBias, ov('achieved_front_bias'), '-', 'approx', 0.08);
+    add(`Brake bias, front share of pressure${Number.isFinite(r.brakeTorqueBias) ? '' : ' (save your hardware in Brakes to compare as torque)'}`, r.brakeBias, null, '-', 'approx');
     add('Drive slip (rear)', r.driveSlip, null, '-', 'approx');
     for (const [t, v] of Object.entries(r.tyreTempSpread)) add(`Tyre temp spread ${t} (in−out)`, v, null, '°C', 'approx');
     tableEl.innerHTML = rows.join('');

@@ -212,9 +212,9 @@ import { url } from '../lib/config';
 
   function card(c: Component, idx: number): string {
     const r = componentReadiness(c, master, outputs, UPSTREAM);
-    const pct = r.blockingTotal ? Math.round((r.blockingGreen / r.blockingTotal) * 100) : 100;
+    const pct = Math.round((r.blockingGreen / r.blockingTotal) * 100);
     const ring = `<span class="mono" style="font-size:var(--fs-200);color:${r.ready ? 'var(--state-linked)' : 'var(--amber-text)'}">${r.blockingGreen}/${r.blockingTotal} blocking</span>`;
-    const go = r.ready ? `<span class="badge badge-live">GO</span>` : `<span class="badge">${pct}%</span>`;
+    const go = r.ready ? `<span class="badge badge-live">GO</span>` : r.blockingTotal ? `<span class="badge">${pct}%</span>` : `<span class="badge" title="No blocking prerequisites listed yet">not set up</span>`;
     const chip = (p: Prereq, pi: number) => {
       const st = r.statuses.find((s) => s.prereq === p)!.status;
       const floating = p.source_type === 'tool_output' && st === 'amber'

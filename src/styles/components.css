@@ -157,6 +157,19 @@
 }
 /* Linked-cell Master-state warnings (handoff P1.4). Shape (solid vs dashed) +
    text carry the meaning, not colour alone (WCAG). */
+.follow-note {
+  display: block;
+  margin: 0.15rem 0 0 auto;
+  padding: 0.1rem 0.3rem;
+  font-family: var(--font-mono);
+  font-size: var(--fs-100);
+  color: var(--amber-text);
+  background: none;
+  border: 1px dashed var(--amber);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+}
 .linked-unset {
   color: var(--amber-text);
   border: 1px solid var(--amber); border-radius: var(--radius-sm);

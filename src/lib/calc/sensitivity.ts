@@ -23,6 +23,7 @@ import { tractionCompute } from './pt-traction';
 import { aeroCompute } from './aero';
 import { springsCompute, type SpringSide } from './springs';
 import { loadTransfer } from './vd-loadtransfer';
+import { linksOf, withLinks } from '../input-links';
 
 type Flat = Record<string, number>;
 
@@ -31,7 +32,8 @@ export interface Downstream {
   /** Tool id, matching the `tool_state` row so real inputs can be loaded. */
   tool: string;
   label: string;
-  /** Master keys this calculation reads — used to skip irrelevant work. */
+  /** Master keys the maths itself reads. Inputs that are linked to the Master, and
+   *  what the derived rows are made of, are added by `readsOf`. */
   reads: string[];
   /** Outputs to report: output key → display label + unit. */
   outputs: Record<string, { label: string; unit: string }>;
@@ -57,7 +59,7 @@ export const DOWNSTREAM: Downstream[] = [
   {
     tool: 'brakes',
     label: 'Brakes',
-    reads: ['mass_total', 'mass_frac_front', 'cog_height', 'wheelbase', 'mu_long_peak', 'mu_lat_peak'],
+    reads: ['mass_frac_front', 'cog_height', 'wheelbase', 'mu_long_peak', 'mu_lat_peak'],
     outputs: {
       achievedFrontBias: { label: 'Achieved front bias', unit: '-' },
       olleyOptimum: { label: 'Olley optimum bias', unit: '-' },
@@ -107,14 +109,14 @@ export const DOWNSTREAM: Downstream[] = [
   {
     tool: 'aero',
     label: 'Aerodynamics (downforce %)',
-    reads: ['mass_total', 'mass_frac_front'],
+    reads: ['mass_total'],
     outputs: { pct_100: { label: 'Downforce at 100 km/h, % of weight', unit: '%' } },
     run: (m, inp) => aeroCompute(inp, m),
   },
   {
     tool: 'springs',
     label: 'Springs & dampers',
-    reads: ['mass_total', 'mass_frac_front', 'cog_height', 'track_front', 'track_rear', 'tyre_vert_stiffness'],
+    reads: ['mass_total', 'mass_frac_front', 'cog_height', 'track_front', 'track_rear', 'tyre_vert_stiffness', 'rolling_radius'],
     outputs: {
       f_springRate: { label: 'Front spring rate', unit: 'N/mm' },
       r_springRate: { label: 'Rear spring rate', unit: 'N/mm' },
@@ -123,26 +125,45 @@ export const DOWNSTREAM: Downstream[] = [
     run: (m, inp) => springsCompute(springSide(inp, 'f'), springSide(inp, 'r'), {
       mass: m.mass_total, ff: m.mass_frac_front, kt: m.tyre_vert_stiffness,
       cogHeight: m.cog_height, trackFront: m.track_front, trackRear: m.track_rear,
-      rcFront: inp.f_rcHeight, rcRear: inp.r_rcHeight,
+      rcFront: inp.f_rcHeight, rcRear: inp.r_rcHeight, unsprungCog: m.rolling_radius,
     }),
   },
   {
     tool: 'vd_loadtransfer',
     label: 'Lateral load transfer',
-    reads: ['mass_total', 'mass_frac_front', 'cog_height', 'track_front', 'track_rear', 'unsprung_corner', 'rear_rc_height'],
+    reads: ['mass_total', 'mass_frac_front', 'cog_height', 'track_front', 'track_rear', 'unsprung_corner'],
     outputs: {
       tlltdFront: { label: 'Front TLLTD', unit: '-' },
       dWFront: { label: 'Front axle load transfer', unit: 'N' },
       dWRear: { label: 'Rear axle load transfer', unit: 'N' },
     },
     run: (m, inp) => loadTransfer(
-      { ay: inp.ay, rcFront: inp.rcFront, rcRear: Number.isFinite(m.rear_rc_height) ? m.rear_rc_height : inp.rcRear,
+      { ay: inp.ay, rcFront: inp.rcFront, rcRear: inp.rcRear,
         kRollFront: inp.kRollFront, kRollRear: inp.kRollRear, unsprungCog: inp.unsprungCog },
       { mass: m.mass_total, ff: m.mass_frac_front, cogHeight: m.cog_height,
         trackFront: m.track_front, trackRear: m.track_rear, unsprungCorner: m.unsprung_corner },
     ) as unknown as Record<string, number>,
   },
 ];
+
+/** The Vehicle Spec rows the database works out itself (migration 0015), and from what. */
+export const DERIVED_FROM: Record<string, string[]> = {
+  weight: ['mass_total'],
+  axle_load_front: ['mass_total', 'mass_frac_front'],
+  axle_load_rear: ['mass_total', 'mass_frac_front'],
+  avg_track: ['track_front', 'track_rear'],
+};
+/** Recompute them, so "5 kg more" also puts more load on each axle. */
+function derive(m: Flat): Flat {
+  const W = m.mass_total * 9.81;
+  return { ...m, weight: W, axle_load_front: W * m.mass_frac_front, axle_load_rear: W * (1 - m.mass_frac_front), avg_track: (m.track_front + m.track_rear) / 2 };
+}
+
+/** Every Vehicle Spec key that can move this calculation. */
+export function readsOf(d: Downstream): string[] {
+  const direct = [...d.reads, ...Object.values(linksOf(d.tool)).filter((l) => l.from === 'spec').map((l) => l.key)];
+  return [...new Set([...direct, ...direct.flatMap((k) => DERIVED_FROM[k] ?? [])])];
+}
 
 export interface SensitivityRow {
   tool: string;
@@ -162,8 +183,16 @@ export interface SensitivityRow {
 export interface SensitivityOptions {
   /** Absolute step in the parameter's own unit. Defaults to 1% of the value. */
   step?: number;
-  /** Tool inputs by tool id — the team's real saved inputs. */
+  /** Tool inputs by tool id — the team's real saved inputs. Contributed results the
+   *  tools link to go into `master` alongside the Vehicle Spec values. */
   inputsByTool?: Record<string, Flat>;
+}
+
+/** The derived rows that `key` feeds, where all their ingredients are known. */
+function onlyKnown(next: Flat, was: Flat, key: string): Flat {
+  const out: Flat = {};
+  for (const [k, from] of Object.entries(DERIVED_FROM)) if (from.includes(key)) out[k] = Number.isFinite(next[k]) ? next[k] : was[k];
+  return out;
 }
 
 /**
@@ -179,15 +208,17 @@ export function sensitivity(
   if (!Number.isFinite(x)) return [];
   const step = opts.step && opts.step > 0 ? opts.step : Math.max(Math.abs(x) * 0.01, 1e-6);
   const rows: SensitivityRow[] = [];
+  // Changing a derived row itself ("what if the axle carried 10 N more") leaves the
+  // rest alone; changing what it is made of carries through.
+  const at = (v: number): Flat => { const m = { ...master, [key]: v }; return key in DERIVED_FROM ? m : { ...m, ...onlyKnown(derive(m), m, key) }; };
 
   for (const d of DOWNSTREAM) {
-    if (!d.reads.includes(key)) continue;
+    if (!readsOf(d).includes(key)) continue;
     const inputs = opts.inputsByTool?.[d.tool] ?? {};
     let base: Flat, up: Flat, down: Flat;
     try {
-      base = nums(d.run(master, inputs));
-      up = nums(d.run({ ...master, [key]: x + step }, inputs));
-      down = nums(d.run({ ...master, [key]: x - step }, inputs));
+      const run = (m: Flat) => nums(d.run(m, withLinks(d.tool, inputs, m)));
+      base = run(at(x)); up = run(at(x + step)); down = run(at(x - step));
     } catch { continue; }   // a tool missing its inputs must not break the panel
 
     for (const [outKey, meta] of Object.entries(d.outputs)) {
@@ -211,4 +242,4 @@ export function sensitivity(
 }
 
 /** Which Master keys any downstream calculation actually consumes. */
-export const SENSITIVE_KEYS: string[] = [...new Set(DOWNSTREAM.flatMap((d) => d.reads))].sort();
+export const SENSITIVE_KEYS: string[] = [...new Set(DOWNSTREAM.flatMap(readsOf))].sort();

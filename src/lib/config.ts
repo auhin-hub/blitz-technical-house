@@ -223,6 +223,10 @@ export function pageParent(slug: string): { label: string; href?: string } | nul
   return null;
 }
 
+/** What the spring sizing stands on, then what body roll adds. Used in the lists below. */
+const SPRING_KEYS = ['mass_total', 'mass_frac_front', 'unsprung_corner', 'motion_ratio', 'tyre_vert_stiffness'];
+const ROLL_KEYS = [...SPRING_KEYS, 'ride_freq_front', 'ride_freq_rear', 'track_front', 'track_rear', 'cog_height', 'rolling_radius', 'rear_rc_height'];
+
 /**
  * Every tool_outputs key the workspace can produce, with the owning tool/team
  * (Handoff v2 Part 0.2). The Component Readiness requirement picker (P4) is the
@@ -240,10 +244,11 @@ export const TOOL_OUTPUT_KEYS: { key: string; label: string; team: string; upstr
   { key: 'cl_a', label: 'Cl·A (downforce)', team: 'Aero' },
   { key: 'cd_a', label: 'Cd·A (drag)', team: 'Aero' },
   // Computed from per-element positions relative to the wheelbase (aero-balance.ts).
-  { key: 'aero_balance_front', label: 'Aero balance (front)', team: 'Aero', upstream: ['wheelbase'] },
+  { key: 'aero_balance_front', label: 'Aero balance front, wings alone', team: 'Aero', upstream: ['wheelbase'] },
+  { key: 'aero_balance_tyres', label: 'Aero balance front, at the tyres', team: 'Aero', upstream: ['wheelbase'] },
   { key: 'engine_peak_power', label: 'Engine peak power', team: 'Powertrain' },
   { key: 'final_drive', label: 'Final drive ratio', team: 'Powertrain' },
-  { key: 'max_wheel_torque', label: 'Max wheel torque', team: 'Powertrain' },
+  { key: 'max_wheel_torque', label: 'Max drive torque (whole axle)', team: 'Powertrain' },
   { key: 'battery_mass', label: 'Battery mass', team: 'ECS' },
   { key: 'total_current_draw', label: 'Total current draw', team: 'ECS' },
   { key: 'bus_utilisation', label: 'CAN bus utilisation', team: 'ECS' },
@@ -252,19 +257,28 @@ export const TOOL_OUTPUT_KEYS: { key: string; label: string; team: string; upstr
   { key: 'seat_back_angle', label: 'Seat-back angle', team: 'Ergonomics' },
   { key: 'torsional_stiffness', label: 'Torsional stiffness', team: 'Chassis' },
   { key: 'chassis_mass_built', label: 'Chassis mass (as built)', team: 'Chassis' },
-  { key: 'brake_torque_front', label: 'Front brake torque / wheel', team: 'Brake', upstream: ['mass_total', 'mass_frac_front', 'cog_height', 'wheelbase', 'rolling_radius', 'accel_brake_target'] },
-  { key: 'brake_torque_rear', label: 'Rear brake torque / wheel', team: 'Brake', upstream: ['mass_total', 'mass_frac_front', 'cog_height', 'wheelbase', 'rolling_radius', 'accel_brake_target'] },
-  { key: 'achieved_front_bias', label: 'Achieved front brake bias', team: 'Brake', upstream: ['mass_total', 'mass_frac_front', 'cog_height', 'wheelbase', 'accel_brake_target'] },
-  { key: 'spring_rate_front', label: 'Front spring rate', team: 'VD', upstream: ['mass_total', 'mass_frac_front', 'tyre_vert_stiffness'] },
-  { key: 'spring_rate_rear', label: 'Rear spring rate', team: 'VD', upstream: ['mass_total', 'mass_frac_front', 'tyre_vert_stiffness'] },
-  { key: 'roll_gradient', label: 'Roll gradient (springs)', team: 'VD', upstream: ['mass_total', 'mass_frac_front', 'cog_height', 'track_front', 'track_rear', 'tyre_vert_stiffness'] },
+  // Hardware only: pedal, bores, pads and rotors. No Vehicle Spec value moves them.
+  { key: 'brake_torque_front', label: 'Front brake torque / wheel', team: 'Brake' },
+  { key: 'brake_torque_rear', label: 'Rear brake torque / wheel', team: 'Brake' },
+  { key: 'achieved_front_bias', label: 'Achieved front brake bias', team: 'Brake' },
+  { key: 'spring_rate_front', label: 'Front spring rate', team: 'VD', upstream: [...SPRING_KEYS, 'ride_freq_front'] },
+  { key: 'spring_rate_rear', label: 'Rear spring rate', team: 'VD', upstream: [...SPRING_KEYS, 'ride_freq_rear'] },
+  { key: 'roll_stiff_springs_front', label: 'Front roll stiffness from springs, at the wheels', team: 'VD', upstream: [...SPRING_KEYS, 'ride_freq_front', 'track_front'] },
+  { key: 'roll_stiff_springs_rear', label: 'Rear roll stiffness from springs, at the wheels', team: 'VD', upstream: [...SPRING_KEYS, 'ride_freq_rear', 'track_rear'] },
+  { key: 'roll_gradient', label: 'Roll gradient (springs + tyres, no bars)', team: 'VD', upstream: ROLL_KEYS },
+  { key: 'roll_gradient_dampers', label: 'Roll gradient at the front dampers', team: 'VD', upstream: ROLL_KEYS },
+  { key: 'roll_stiff_front', label: 'Front axle roll stiffness (springs, bar, tyres)', team: 'VD', upstream: [...SPRING_KEYS, 'ride_freq_front', 'track_front'] },
+  { key: 'roll_stiff_rear', label: 'Rear axle roll stiffness (springs, bar, tyres)', team: 'VD', upstream: [...SPRING_KEYS, 'ride_freq_rear', 'track_rear'] },
+  { key: 'tlltd_achieved', label: 'Achieved front TLLTD', team: 'VD', upstream: ROLL_KEYS },
+  { key: 'scrub_radius', label: 'Scrub radius', team: 'VD' },
+  { key: 'kingpin_distance', label: 'Distance between the steering axes at the ground', team: 'VD' },
   { key: 'rc_height_static', label: 'Static roll-centre height', team: 'VD' },
   { key: 'rc_migration', label: 'RC migration over travel', team: 'VD' },
   { key: 'camber_gain_bump', label: 'Camber gain per 10 mm bump', team: 'VD' },
   { key: 'understeer_gradient', label: 'Understeer gradient', team: 'VD', upstream: ['mass_total', 'mass_frac_front', 'wheelbase', 'corner_stiffness'] },
   { key: 'static_margin', label: 'Static margin', team: 'VD', upstream: ['mass_total', 'mass_frac_front', 'wheelbase', 'corner_stiffness'] },
-  { key: 'arb_front_needed', label: 'Front ARB needed', team: 'VD', upstream: ['mass_total', 'mass_frac_front', 'wheelbase', 'corner_stiffness'] },
-  // tlltd_front is NOT a tool_output — it's a Master key written by Load transfer,
+  { key: 'arb_front_needed', label: 'Front ARB needed', team: 'VD', upstream: ['tlltd_front', 'tyre_vert_stiffness', 'track_front', 'track_rear'] },
+  // tlltd_front is NOT a tool_output — it's the TARGET in the Master (tlltd_achieved is the result),
   // so it stays selectable in the Readiness picker under "Master", not here, where
   // it could never go green (audit P1-7).
   { key: 'pushrod_force_front', label: 'Pushrod force (front)', team: 'VD', upstream: ['mass_total', 'mass_frac_front', 'wheelbase', 'cog_height'] },
@@ -272,10 +286,10 @@ export const TOOL_OUTPUT_KEYS: { key: string; label: string; team: string; upstr
   { key: 'anti_pct_front', label: 'Anti-dive (front)', team: 'VD', upstream: ['wheelbase', 'cog_height'] },
   { key: 'anti_pct_rear', label: 'Anti-squat (rear)', team: 'VD', upstream: ['wheelbase', 'cog_height'] },
   { key: 'ackermann_split', label: 'Ackermann split', team: 'VD', upstream: ['wheelbase', 'track_front'] },
-  { key: 'steering_wheel_torque', label: 'Steering-wheel torque', team: 'VD', upstream: ['mu_lat_peak', 'axle_load_front', 'rolling_radius'] },
-  { key: 'rack_force', label: 'Rack force', team: 'VD', upstream: ['mu_lat_peak', 'axle_load_front', 'rolling_radius'] },
-  { key: 'lap_time_s', label: 'Lap time', team: 'VD', upstream: ['mass_total', 'mu_lat_peak'] },
-  { key: 'endurance_fuel_l', label: 'Endurance fuel', team: 'Powertrain', upstream: ['mass_total', 'mu_lat_peak'] },
+  { key: 'steering_wheel_torque', label: 'Steering-wheel torque', team: 'VD', upstream: ['mu_lat_peak', 'mass_total', 'mass_frac_front', 'rolling_radius'] },
+  { key: 'rack_force', label: 'Rack force', team: 'VD', upstream: ['mu_lat_peak', 'mass_total', 'mass_frac_front', 'rolling_radius'] },
+  { key: 'lap_time_s', label: 'Lap time', team: 'VD', upstream: ['mass_total', 'mu_lat_peak', 'mu_long_peak'] },
+  { key: 'endurance_fuel_l', label: 'Endurance fuel', team: 'Powertrain' },
   // Cooling analysis (native tool, src/lib/calc/cooling.ts). Upstream: the tyre Ø behind the vehicle speed
   // (hence ram air) is 2 × rolling_radius; the final drive is a tool output, which `upstream` (Master keys only)
   // cannot name — see TOOL_SPECS BRIEF §E2.
@@ -319,6 +333,7 @@ export interface ValidationRow {
 /** Targets & Validation rows (MASTER_BUILD_PLAN §8 + §6.4/§6.5 EDP targets). */
 export const VALIDATION_ROWS: ValidationRow[] = [
   { label: 'Roll gradient', targetMaster: 'roll_grad_target', achievedKey: 'roll_gradient', cmp: 'approx', unit: 'deg/g' },
+  { label: 'Front TLLTD', targetMaster: 'tlltd_front', achievedKey: 'tlltd_achieved', cmp: 'approx', unit: '-' },
   { label: 'Understeer gradient (≥0 = understeer)', targetFixed: 0, achievedKey: 'understeer_gradient', cmp: 'min', unit: 'deg/g' },
   { label: 'Camber gain / 10 mm bump', targetFixed: 0.5, achievedKey: 'camber_gain_bump', cmp: 'max', unit: 'deg' },
   { label: 'RC migration over travel', targetFixed: 60, achievedKey: 'rc_migration', cmp: 'max', unit: 'mm' },

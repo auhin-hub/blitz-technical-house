@@ -33,12 +33,20 @@ it('interprets a small synthetic log', () => {
     brake_pres_F: 30, brake_pres_R: 10, wheelspd_RL: 52, wheelspd_RR: 52, speed_gps_kmh: 50,
     tyre_temp_FL_in_C: 80, tyre_temp_FL_out_C: 70,
   } as LogRow));
-  const r = interpretLog(rows, { trackFront: 1200, steeringRatio: 1 });
+  const r = interpretLog(rows, { trackFront: 1200, steeringRatio: 1, motionRatio: 1, torquePerPressure: { front: 1, rear: 2 } });
   expect(r.nSamples).toBe(3);
   expect(r.understeerIsRawSteer).toBe(true);   // no wheelbase ⇒ raw steer gradient
   expect(r.understeerGradient).toBeCloseTo(3, 1);
   expect(r.rollGradient).toBeCloseTo(2, 1);
-  expect(r.brakeBias).toBeCloseTo(0.75, 6);         // 30/40
+  expect(r.brakeBias).toBeCloseTo(0.75, 6);         // 30/40 of the pressure…
+  expect(r.brakeTorqueBias).toBeCloseTo(0.6, 6);    // …is 30/(30 + 10·2) of the torque
   expect(r.driveSlip).toBeCloseTo(0.04, 6);         // (52−50)/50
   expect(r.tyreTempSpread.FL).toBeCloseTo(10, 6);
+});
+
+it('does not guess a track, motion ratio or steering ratio', () => {
+  const rows = [0, 0.5, 1].map((ay) => ({ time_s: ay, ay_g: ay, steer_deg: 3 * ay, damper_FL: 40 * ay, damper_FR: 0, brake_pres_F: 30, brake_pres_R: 10 }) as LogRow);
+  const r = interpretLog(rows, {});
+  expect([r.rollGradient, r.understeerGradient, r.brakeTorqueBias].every(Number.isNaN)).toBe(true);
+  expect(r.brakeBias).toBeCloseTo(0.75, 6);
 });

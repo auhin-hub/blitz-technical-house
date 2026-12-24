@@ -66,11 +66,14 @@ function lineIntersect(p1: Pt, p2: Pt, p3: Pt, p4: Pt): Pt | null {
 function rollCentreHeight(lip: Pt, lbj: Pt, uip: Pt, ubj: Pt, cp: Pt): number {
   const ic = lineIntersect(lip, lbj, uip, ubj);
   if (!ic) {
-    // Parallel arms: IC at infinity along the arm direction → RC at CP height level.
-    return cp.z;
+    // Parallel arms meet at infinity, along their own direction: the line from the
+    // contact patch runs parallel to them (REIM Fig 3.25, p.167). Level arms put the
+    // roll centre on the ground, sloping ones do not.
+    const slope = (lbj.z - lip.z) / (lbj.y - lip.y);
+    return cp.z - cp.y * slope;
   }
-  // Line CP→IC crossed with the centreline y = 0.
-  if (Math.abs(ic.y - cp.y) < 1e-9) return cp.z;
+  // IC straight above the contact patch: that line never crosses the centreline.
+  if (Math.abs(ic.y - cp.y) < 1e-9) return NaN;
   const t = (0 - cp.y) / (ic.y - cp.y);
   return cp.z + t * (ic.z - cp.z);
 }
@@ -126,10 +129,13 @@ export function frontViewConstruction(hp: Hardpoints): { ic: Pt | null; rc: Pt }
   return { ic, rc: { y: 0, z: staticRcHeight(hp) } };
 }
 
-/** Static camber from the upright line (ubj−lbj): negative = top inboard (deg).
- *  On a right-side corner (y+ outboard), top-inboard means Δy<0 → negative. */
-export function staticCamber(hp: Hardpoints): number {
-  const dy = hp.ubj.y - hp.lbj.y, dz = hp.ubj.z - hp.lbj.z;
+/**
+ * Kingpin inclination: the lean of the line through the two ball joints, deg,
+ * positive = top inboard. (Not the wheel's camber, which depends on how the hub sits
+ * on the upright and can't be read from these points. It used to be labelled so.)
+ */
+export function kingpinInclination(hp: Hardpoints): number {
+  const dy = hp.lbj.y - hp.ubj.y, dz = hp.ubj.z - hp.lbj.z;
   return (Math.atan2(dy, dz) * 180) / Math.PI;
 }
 

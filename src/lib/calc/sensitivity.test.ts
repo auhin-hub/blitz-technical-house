@@ -4,7 +4,7 @@
  * a plausible-looking number in the panel.
  */
 import { it, expect } from 'vitest';
-import { sensitivity, SENSITIVE_KEYS, DOWNSTREAM } from './sensitivity';
+import { sensitivity, readsOf, SENSITIVE_KEYS, DOWNSTREAM } from './sensitivity';
 
 const MASTER = {
   mass_total: 264, mass_frac_front: 0.4568670576735, cog_height: 263.409090909091,
@@ -86,4 +86,27 @@ it('downstream tool ids are the real page tool_state keys (P1-2 regression guard
   expect(new Set(DOWNSTREAM.map((d) => d.tool))).toEqual(new Set([
     'brakes', 'vd_loads', 'vd_steering', 'vd_steereffort', 'pt_traction', 'aero', 'springs', 'vd_loadtransfer',
   ]));
+});
+
+it('mass carries through to the axle loads', () => {
+  const rows = sensitivity('mass_total', MASTER, { inputsByTool: INPUTS, step: 10 });
+  // Traction limit = μ·W·(1 − ff), so 10 kg adds μ·98.1·(1 − ff).
+  const limit = rows.find((r) => r.outputKey === 'tractionLimit')!;
+  expect(limit.delta).toBeCloseTo(1.5 * 98.1 * (1 - MASTER.mass_frac_front), 6);
+  // Rack force follows the front axle load the same way.
+  expect(rows.find((r) => r.outputKey === 'rackForce')!.relative).toBeCloseTo(10 / 264, 6);
+});
+
+it('moving weight forward unloads the driven axle', () => {
+  const rows = sensitivity('mass_frac_front', MASTER, { inputsByTool: INPUTS, step: 0.01 });
+  expect(rows.find((r) => r.outputKey === 'tractionLimit')!.delta).toBeCloseTo(-1.5 * 264 * 9.81 * 0.01, 6);
+});
+
+it('follows the inputs a tool takes from Vehicle Spec', () => {
+  const springs = DOWNSTREAM.find((d) => d.tool === 'springs')!;
+  for (const k of ['ride_freq_front', 'rear_rc_height', 'unsprung_corner']) expect(readsOf(springs), k).toContain(k);
+  const side = (p: string) => ({ [`${p}_unsprung`]: 12, [`${p}_motionRatio`]: 0.9, [`${p}_chosenSpringRate`]: 0, [`${p}_bump`]: 30, [`${p}_droop`]: 25, [`${p}_dampingRatio`]: 0.65, [`${p}_rcHeight`]: 30 });
+  const rows = sensitivity('ride_freq_front', { ...MASTER, ride_freq_front: 2.6, ride_freq_rear: 2.8 }, { inputsByTool: { springs: { ...side('f'), ...side('r') } } });
+  expect(rows.find((r) => r.outputKey === 'f_springRate')!.slope).toBeGreaterThan(0);
+  expect(rows.find((r) => r.outputKey === 'r_springRate')!.slope).toBeCloseTo(0, 9);
 });
