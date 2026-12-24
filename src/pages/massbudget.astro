@@ -116,8 +116,9 @@ const LINKED = [
 
 <script>
   import Chart from 'chart.js/auto';
-  import { massBudget, MB_COMPONENTS, type MbRow } from '../lib/calc/massbudget';
-  import { loadMaster, loadToolJson, saveToolJson, fmt, debounce } from '../lib/store';
+  import { massBudget, massBudgetGaps, MB_COMPONENTS, type MbRow } from '../lib/calc/massbudget';
+  import { loadMaster, fmt } from '../lib/store';
+  import { teamDoc } from '../lib/team-doc';
   import { contributeMaster } from '../lib/master-write';
   import { decorateLinkedCells } from '../lib/linked';
   import { mountListControls } from '../lib/list-controls';
@@ -190,17 +191,18 @@ const LINKED = [
       if (!(typeof r.mass === 'number' && r.mass > 0)) continue;
       const a = r.assembly || '—';
       (by[a] ||= { mass: 0, mx: 0, my: 0, mz: 0 });
-      by[a].mass += r.mass; by[a].mx += r.mass * (r.x ?? 0); by[a].my += r.mass * (r.y ?? 0); by[a].mz += r.mass * (r.z ?? 0);
+      by[a].mass += r.mass; by[a].mx += r.mass * (r.x ?? NaN); by[a].my += r.mass * (r.y ?? NaN); by[a].mz += r.mass * (r.z ?? NaN);
     }
     const sb = document.getElementById('mb-subtotals-body')!;
     const names = Object.keys(by).sort();
+    const pos = (v: number) => (Number.isFinite(v) ? v.toFixed(0) : '—');   // a blank position is unknown, not 0
     sb.innerHTML = names.map((a) => {
       const g = by[a];
-      return `<tr style="border-bottom:1px solid var(--rule);"><td style="padding:0.25rem 0.5rem;">${a}</td>
+      return `<tr style="border-bottom:1px solid var(--rule);"><td style="padding:0.25rem 0.5rem;">${esc(a)}</td>
         <td style="padding:0.25rem 0.5rem;text-align:right;" class="mono">${g.mass.toFixed(2)}</td>
-        <td style="padding:0.25rem 0.5rem;text-align:right;" class="mono">${(g.mx / g.mass).toFixed(0)}</td>
-        <td style="padding:0.25rem 0.5rem;text-align:right;" class="mono">${(g.my / g.mass).toFixed(0)}</td>
-        <td style="padding:0.25rem 0.5rem;text-align:right;" class="mono">${(g.mz / g.mass).toFixed(0)}</td></tr>`;
+        <td style="padding:0.25rem 0.5rem;text-align:right;" class="mono">${pos(g.mx / g.mass)}</td>
+        <td style="padding:0.25rem 0.5rem;text-align:right;" class="mono">${pos(g.my / g.mass)}</td>
+        <td style="padding:0.25rem 0.5rem;text-align:right;" class="mono">${pos(g.mz / g.mass)}</td></tr>`;
     }).join('') || `<tr><td colspan="5" style="padding:0.4rem 0.5rem;color:var(--ink-3);">Enter component masses to see subtotals.</td></tr>`;
   }
 
@@ -247,12 +249,8 @@ const LINKED = [
     renderCharts(r);
   }
 
-  const persist = debounce(async () => {
-    rowStatus.textContent = 'Saving…';
-    const err = await saveToolJson(TOOL, { components: rows });
-    rowStatus.textContent = err ? 'Save failed: ' + err : 'Saved ✓';
-    rowStatus.style.color = err ? 'var(--heritage)' : 'var(--state-linked)';
-  }, 600);
+  const doc = teamDoc<any>({ tool: TOOL, status: rowStatus, read: () => ({ components: rows }) });
+  const persist = doc.save;
 
   // ---- CSV + presets (P1.5) ----
   const MB_CSV_COLS = ['name', 'assembly', 'subassembly', 'unsprung', 'mass_kg', 'x_mm', 'y_mm', 'z_mm', 'local_izz_kgm2'];
@@ -286,7 +284,7 @@ const LINKED = [
     decorateLinkedCells(document, mrows);
 
     // Load saved rows; migrate the old keyed shape ({rows:{key:{mass,x,y,z}}}).
-    const saved = await loadToolJson<any>(TOOL, {});
+    const saved = await doc.load();
     if (Array.isArray(saved?.components)) {
       rows = saved.components.map((r: any) => ({ name: r.name ?? '', assembly: r.assembly ?? '', subassembly: r.subassembly ?? '', unsprung: !!r.unsprung, mass: r.mass ?? null, x: r.x ?? null, y: r.y ?? null, z: r.z ?? null, localIzz: r.localIzz ?? null }));
     } else if (saved?.rows && typeof saved.rows === 'object') {
@@ -312,6 +310,11 @@ const LINKED = [
 
     document.getElementById('mb-contribute')!.addEventListener('click', async () => {
       if (!Number.isFinite(last.total) || last.total <= 0) { saveStatus.textContent = 'Enter component masses first.'; saveStatus.style.color = 'var(--heritage)'; return; }
+      if (doc.loadFailed) { saveStatus.textContent = 'Not contributed: the saved rows did not load. Reload the page first.'; saveStatus.style.color = 'var(--heritage)'; return; }
+      const ask = massBudgetGaps(rows);
+      if (ask && !confirm(`${ask}\n\nWrite ${fmt(last.total, 1)} kg to the Master for the whole team anyway?`)) {
+        saveStatus.textContent = 'Not contributed.'; saveStatus.style.color = 'var(--ink-3)'; return;
+      }
       saveStatus.textContent = 'Saving…'; saveStatus.style.color = 'var(--ink-3)';
       const errs: string[] = [];
       for (const [k, v] of [['mass_total', last.total], ['mass_frac_front', last.frontFraction], ['cog_height', last.zCg], ['yaw_inertia', last.izz]] as [string, number][]) {

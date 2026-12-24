@@ -69,3 +69,15 @@ export function massBudget(rows: MbRow[], wheelbase: number): MbResult {
   const frontFraction = Number.isFinite(wheelbase) && wheelbase > 0 ? 1 - xCg / wheelbase : NaN;
   return { total, xCg, yCg, zCg, izz, frontFraction, sprung, unsprung, bySubsystem };
 }
+
+/** What is still missing before these rows describe the whole car; null when nothing is. */
+export function massBudgetGaps(rows: { name: string; mass: number | null; x: number | null; y: number | null; z: number | null }[]): string | null {
+  const list = (names: string[]) => names.slice(0, 6).join(', ') + (names.length > 6 ? ` and ${names.length - 6} more` : '');
+  const named = rows.filter((r) => r.name.trim() !== '' || r.mass !== null);
+  const noMass = named.filter((r) => r.mass === null).map((r) => r.name || 'unnamed row');
+  const noPos = named.filter((r) => r.mass !== null && r.mass > 0 && (r.x === null || r.y === null || r.z === null)).map((r) => r.name || 'unnamed row');
+  const out: string[] = [];
+  if (noMass.length) out.push(`${noMass.length} of ${named.length} rows have no mass, so the total is too low: ${list(noMass)}.`);
+  if (noPos.length) out.push(`${noPos.length} rows have a mass but no full position, so front fraction, CoG height or yaw inertia cannot be worked out: ${list(noPos)}.`);
+  return out.length ? out.join('\n\n') : null;
+}

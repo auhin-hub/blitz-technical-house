@@ -190,7 +190,10 @@ const SYNTH = [
   import { geometrySweep, geometrySummary, antiGeometry, frontViewConstruction, staticCamber, type Hardpoints } from '../lib/calc/geometry';
   import { toScreen, fitView, wheelRing, VIEWS, type Camera, type Pt3 } from '../lib/calc/iso3d';
   import { synthesize, solvedScrub, solvedKpiDeg, type SynthInput } from '../lib/calc/geometry-synth';
-  import { loadMaster, saveToolJson, loadToolJson, saveToolOutputs, fmt, debounce } from '../lib/store';
+  import { loadMaster, fmt } from '../lib/store';
+  import { teamDoc } from '../lib/team-doc';
+  import { publishOutputs, outNum } from '../lib/publish';
+  import { numVal, setNum, toNum } from '../lib/fields';
   import { contributeMaster } from '../lib/master-write';
   import { toCsv, downloadText } from '../lib/csv';
   import { decorateLinkedCells } from '../lib/linked';
@@ -202,9 +205,9 @@ const SYNTH = [
   let master: Record<string, number> = {};
   const charts = new Map<string, Chart>();
   let last: any = {};
-  const gh = (k: string) => Number((document.querySelector(`[data-hp="${k}"]`) as HTMLInputElement)?.value);
-  const gi = (k: string) => Number((document.querySelector(`#geo-main [data-in="${k}"]`) as HTMLInputElement)?.value);
-  const gsy = (k: string) => Number((document.querySelector(`[data-synth="${k}"]`) as HTMLInputElement)?.value);
+  const gh = (k: string) => numVal(document.querySelector(`[data-hp="${k}"]`));
+  const gi = (k: string) => numVal(document.querySelector(`#geo-main [data-in="${k}"]`));
+  const gsy = (k: string) => numVal(document.querySelector(`[data-synth="${k}"]`));
   const put = (k: string, v: number, d = 1) => { const el = document.querySelector(`[data-out="${k}"]`); if (el) el.textContent = Number.isFinite(v) ? fmt(v, d) : '—'; };
   const setText = (k: string, s: string) => { const el = document.querySelector(`[data-out="${k}"]`); if (el) el.textContent = s; };
   // Retained synthesis targets (survive hand-edits), for target-vs-achieved.
@@ -414,17 +417,18 @@ const SYNTH = [
       scales: { x: { title: { display: true, text: 'wheel heave (mm)' } }, y: { position: 'left', title: { display: true, text: 'camber °' } }, y1: { position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'scrub mm' } } } } });
   }
 
-  const persist = debounce(async () => {
-    const data: Record<string, any> = {};
-    document.querySelectorAll('[data-hp]').forEach((el) => { data[(el as HTMLInputElement).dataset.hp!] = Number((el as HTMLInputElement).value); });
-    document.querySelectorAll('#geo-main [data-in]').forEach((el) => { data['in_' + (el as HTMLInputElement).dataset.in!] = Number((el as HTMLInputElement).value); });
-    document.querySelectorAll('[data-synth]').forEach((el) => { data['sy_' + (el as HTMLInputElement).dataset.synth!] = Number((el as HTMLInputElement).value); });
-    if (targets) data.targets = targets;
-    saveStatus.textContent = 'Saving…';
-    const err = await saveToolJson(TOOL, data);
-    saveStatus.textContent = err ? 'Save failed: ' + err : 'Saved ✓';
-    saveStatus.style.color = err ? 'var(--heritage)' : 'var(--state-linked)';
-  }, 600);
+  const doc = teamDoc<Record<string, any>>({
+    tool: TOOL, status: saveStatus,
+    read: () => {
+      const data: Record<string, any> = {};
+      document.querySelectorAll<HTMLInputElement>('[data-hp]').forEach((el) => { data[el.dataset.hp!] = numVal(el); });
+      document.querySelectorAll<HTMLInputElement>('#geo-main [data-in]').forEach((el) => { data['in_' + el.dataset.in!] = numVal(el); });
+      document.querySelectorAll<HTMLInputElement>('[data-synth]').forEach((el) => { data['sy_' + el.dataset.synth!] = numVal(el); });
+      if (targets) data.targets = targets;
+      return data;
+    },
+  });
+  const persist = doc.save;
 
   function readSynth(): SynthInput {
     const k = (x: string) => gsy(x);
@@ -457,15 +461,13 @@ const SYNTH = [
   (async () => {
     applyChartDefaults();
     const rows = await loadMaster();
-    master = Object.fromEntries(Object.entries(rows).map(([k, v]) => { const val = (v as any).value; return [k, val === null || val === undefined ? NaN : Number(val)]; }));
+    master = Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, toNum(v.value)]));
     decorateLinkedCells(document, rows);
-    const saved = await loadToolJson<Record<string, any>>(TOOL, {});
-    for (const [k, v] of Object.entries(saved)) {
-      if (v == null) continue;
-      if (k === 'targets') { targets = v as any; continue; }
-      if (k.startsWith('in_')) { const el = document.querySelector(`[data-in="${k.slice(3)}"]`) as HTMLInputElement | null; if (el) el.value = String(v); }
-      else if (k.startsWith('sy_')) { const el = document.querySelector(`[data-synth="${k.slice(3)}"]`) as HTMLInputElement | null; if (el) el.value = String(v); }
-      else { const el = document.querySelector(`[data-hp="${k}"]`) as HTMLInputElement | null; if (el) el.value = String(v); }
+    const saved = await doc.load();
+    for (const [k, v] of Object.entries(saved ?? {})) {
+      if (k === 'targets') { targets = v ?? null; continue; }
+      setNum(document.querySelector(k.startsWith('in_') ? `#geo-main [data-in="${k.slice(3)}"]`
+        : k.startsWith('sy_') ? `[data-synth="${k.slice(3)}"]` : `[data-hp="${k}"]`), v);
     }
     recompute();
     // ---- 3D view controls (feature review Tier 4 #11) ----
@@ -514,7 +516,7 @@ const SYNTH = [
     // Rear roll-centre height → Master (freeze-aware), for the rear corner.
     document.getElementById('geo-rear-rc-write')!.addEventListener('click', async () => {
       const st = document.getElementById('geo-rear-rc-status')!;
-      const v = Number((document.getElementById('geo-rear-rc') as HTMLInputElement).value);
+      const v = numVal(document.getElementById('geo-rear-rc'));
       if (!Number.isFinite(v)) { st.textContent = 'Enter a value.'; st.style.color = 'var(--heritage)'; return; }
       st.textContent = 'Saving…'; st.style.color = 'var(--ink-3)';
       const err = await contributeMaster('rear_rc_height', +v.toFixed(2));
@@ -531,17 +533,15 @@ const SYNTH = [
       downloadText('hardpoints.csv', note + header);
     });
 
-    document.getElementById('geo-contribute')!.addEventListener('click', async () => {
-      const st = document.getElementById('geo-contribute-status')!;
-      st.textContent = 'Saving…'; st.style.color = 'var(--ink-3)';
-      const num = (v: any) => Number.isFinite(v) ? +(+v).toFixed(2) : null;
-      const err = await saveToolOutputs(TOOL, [
-        { key: 'rc_height_static', label: 'Static roll-centre height', value: num(last.sum?.staticRc), unit: 'mm' },
-        { key: 'rc_migration', label: 'RC migration over travel', value: num(last.sum?.rcMigration), unit: 'mm' },
-        { key: 'camber_gain_bump', label: 'Camber gain per 10 mm bump', value: num(last.sum?.camberGainBump), unit: 'deg' },
-      ]);
-      st.textContent = err ? 'Failed: ' + err : 'Contributed ✓';
-      st.style.color = err ? 'var(--heritage)' : 'var(--state-linked)';
+    document.getElementById('geo-contribute')!.addEventListener('click', () => {
+      void publishOutputs({
+        tool: TOOL, doc, status: document.getElementById('geo-contribute-status'),
+        outputs: [
+          { key: 'rc_height_static', label: 'Static roll-centre height', value: outNum(last.sum?.staticRc, 2), unit: 'mm' },
+          { key: 'rc_migration', label: 'RC migration over travel', value: outNum(last.sum?.rcMigration, 2), unit: 'mm' },
+          { key: 'camber_gain_bump', label: 'Camber gain per 10 mm bump', value: outNum(last.sum?.camberGainBump, 2), unit: 'deg' },
+        ],
+      });
     });
 
     watchTheme(() => { applyChartDefaults(); recompute(); });

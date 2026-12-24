@@ -22,8 +22,10 @@
  * `${tool}__iters`, so no migration and no new table.
  */
 import Chart from 'chart.js/auto';
-import { loadToolJson, saveToolJson, fmt } from './store';
+import { fmt } from './store';
+import { readToolRow, mutateToolRow } from './team-doc';
 import { toCsv, downloadText } from './csv';
+import { esc } from './html';
 import { applyChartDefaults, palette } from './chart-theme';
 
 export interface Iteration {
@@ -38,13 +40,8 @@ export interface Iteration {
 export const MAX_ITERATIONS = 15;
 const keyFor = (tool: string) => `${tool}__iters`;
 
-export async function loadIterations(tool: string): Promise<Iteration[]> {
-  const d = await loadToolJson<{ iters?: Iteration[] }>(keyFor(tool), {});
-  return Array.isArray(d.iters) ? d.iters.slice(0, MAX_ITERATIONS) : [];
-}
-export async function saveIterations(tool: string, iters: Iteration[]): Promise<string | null> {
-  return saveToolJson(keyFor(tool), { iters });
-}
+type IterRow = { iters?: Iteration[] };
+const listOf = (d: IterRow | null): Iteration[] => (Array.isArray(d?.iters) ? d!.iters!.slice(0, MAX_ITERATIONS) : []);
 
 export interface IterationOpts {
   tool: string;
@@ -58,7 +55,6 @@ export interface IterationOpts {
   contributeSelector?: string | null;
 }
 
-const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 const uid = () => `it${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 /** Label for an output cell: its stat-tile annotation, or its table-row label. */
@@ -139,9 +135,19 @@ export function mountIterations(opts: IterationOpts): void {
   const listEl = q('list'), statusEl = q('status'), panel = q<HTMLElement>('comparePanel');
   const say = (m: string, ok = true) => { statusEl.textContent = m; statusEl.style.color = ok ? 'var(--state-linked)' : 'var(--heritage)'; };
 
-  async function persist(msg?: string) {
-    const err = await saveIterations(opts.tool, iters);
-    if (err) say('Save failed: ' + err, false); else if (msg) say(msg);
+  /**
+   * Apply one change to the team's CURRENT list, not to the copy this page loaded:
+   * two people saving a setup at the same time both keep theirs.
+   */
+  async function change(edit: (list: Iteration[]) => Iteration[], msg?: string): Promise<boolean> {
+    let next: Iteration[] = [];
+    const err = await mutateToolRow<IterRow>(keyFor(opts.tool), (cur) => { next = edit(listOf(cur)); return { iters: next }; });
+    if (err) { say('Save failed: ' + err, false); return false; }
+    iters = next;
+    renderList();
+    if (!panel.hidden) renderCompare();
+    if (msg) say(msg);
+    return true;
   }
 
   function renderList() {
@@ -165,14 +171,14 @@ export function mountIterations(opts: IterationOpts): void {
     listEl.querySelectorAll<HTMLButtonElement>('[data-load]').forEach((b) =>
       b.addEventListener('click', () => { const it = iters.find((x) => x.id === b.dataset.load); if (it) { applyInputs(it.inputs); say(`loaded “${it.name}”`); } }));
     listEl.querySelectorAll<HTMLButtonElement>('[data-del]').forEach((b) =>
-      b.addEventListener('click', async () => { iters = iters.filter((x) => x.id !== b.dataset.del); selected.delete(b.dataset.del!); renderList(); if (!panel.hidden) renderCompare(); await persist('deleted'); }));
+      b.addEventListener('click', () => { const id = b.dataset.del!; selected.delete(id); void change((l) => l.filter((x) => x.id !== id), 'deleted'); }));
     listEl.querySelectorAll<HTMLButtonElement>('[data-star]').forEach((b) =>
       b.addEventListener('click', () => finalize(b.dataset.star!)));
     listEl.querySelectorAll<HTMLButtonElement>('[data-rename]').forEach((b) =>
       b.addEventListener('click', async () => {
         const it = iters.find((x) => x.id === b.dataset.rename); if (!it) return;
         const name = window.prompt('Rename iteration:', it.name)?.trim();
-        if (name) { it.name = name; renderList(); if (!panel.hidden) renderCompare(); await persist('renamed'); }
+        if (name) await change((l) => l.map((x) => (x.id === it.id ? { ...x, name } : x)), 'renamed');
       }));
   }
 
@@ -181,19 +187,17 @@ export function mountIterations(opts: IterationOpts): void {
     const { vals } = readOutputs();
     const name = window.prompt('Name this iteration:', `Setup ${iters.length + 1}`)?.trim();
     if (!name) return;
-    iters.push({ id: uid(), name, at: new Date().toISOString(), inputs: readInputs(), outputs: vals });
-    renderList();
-    await persist(`saved “${name}”`);
+    const it: Iteration = { id: uid(), name, at: new Date().toISOString(), inputs: readInputs(), outputs: vals };
+    let full = false;
+    const ok = await change((l) => { full = l.length >= MAX_ITERATIONS; return full ? l : [...l, it]; });
+    if (ok) say(full ? `Not saved: a teammate filled the last of the ${MAX_ITERATIONS} places. Delete one first.` : `saved “${name}”`, !full);
   }
 
   async function finalize(id: string) {
     const it = iters.find((x) => x.id === id); if (!it) return;
-    const wasFinal = !!it.final;
-    iters.forEach((x) => { x.final = false; });
-    it.final = !wasFinal;
-    renderList();
-    await persist();
-    if (it.final) {
+    const makeFinal = !it.final;
+    if (!await change((l) => l.map((x) => ({ ...x, final: x.id === id && makeFinal })))) return;
+    if (makeFinal) {
       applyInputs(it.inputs);                  // load it as the live setup
       // Share it, if the tool contributes to the Master / shared outputs.
       const sel = opts.contributeSelector === undefined ? '[data-contribute]' : opts.contributeSelector;
@@ -275,5 +279,8 @@ export function mountIterations(opts: IterationOpts): void {
 
   applyChartDefaults();
   renderList();
-  loadIterations(opts.tool).then((saved) => { iters = saved; renderList(); });
+  readToolRow<IterRow>(keyFor(opts.tool)).then(({ data, error }) => {
+    if (error) { say('Saved setups did not load: ' + error, false); return; }
+    iters = listOf(data); renderList();
+  });
 }

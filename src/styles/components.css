@@ -362,3 +362,12 @@
 .iters-cmp thead th { color: var(--ink-3); font-family: var(--font-mono); font-size: var(--fs-100); text-transform: uppercase; letter-spacing: 0.06em; }
 .iters-cmp .ct-num { text-align: right; }
 @media (pointer: coarse) { .iters-row .btn, .iters-star { min-height: 40px; } }
+
+/* ---- "Someone else changed this" / "could not load" bar (lib/team-doc.ts) ---- */
+.doc-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem;
+  margin: 0.6rem 0; padding: 0.55rem 0.7rem;
+  border: 1px solid var(--amber); border-left-width: 3px; border-radius: var(--radius);
+  background: var(--surface-2); color: var(--amber-text); font-size: var(--fs-200);
+}
+.doc-bar .btn { font-size: var(--fs-100); }

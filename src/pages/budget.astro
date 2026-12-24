@@ -67,7 +67,7 @@ import Crumbs from '../components/Crumbs.astro';
 <script>
   import Chart from 'chart.js/auto';
   import { teamRollups, totals, topOvershoots, alarmFor, type BudgetRow } from '../lib/calc/budget';
-  import { loadToolJson, saveToolJson, debounce } from '../lib/store';
+  import { teamDoc } from '../lib/team-doc';
   import { mountListControls } from '../lib/list-controls';
   import { esc } from '../lib/html';
   import { toCsv, parseCsv, missingColumns } from '../lib/csv';
@@ -86,12 +86,8 @@ import Crumbs from '../components/Crumbs.astro';
   const inp = 'background:var(--surface-2);border:1px solid var(--rule);border-radius:var(--radius-sm);color:var(--ink);padding:0.2rem 0.35rem;font-size:var(--fs-200);';
   const numI = inp + 'width:72px;text-align:right;font-family:var(--font-mono);';
 
-  const persist = debounce(async () => {
-    saveEl.textContent = 'Saving…';
-    const err = await saveToolJson(TOOL, { rows, log });
-    saveEl.textContent = err ? 'Save failed: ' + err : 'Saved ✓';
-    saveEl.style.color = err ? 'var(--heritage)' : 'var(--state-linked)';
-  }, 600);
+  const doc = teamDoc<any>({ tool: TOOL, status: saveEl, read: () => ({ rows, log }) });
+  const persist = doc.save;
 
   function renderRows() {
     body.innerHTML = rows.map((r, i) => {
@@ -102,7 +98,7 @@ import Crumbs from '../components/Crumbs.astro';
       return `<tr class="${cls}" style="border-bottom:1px solid var(--rule);">
         <td style="padding:0.2rem 0.4rem;"><input data-i="${i}" data-k="item" value="${esc(r.item)}" style="${inp}width:120px;" aria-label="item"></td>
         <td style="padding:0.2rem 0.4rem;"><input data-i="${i}" data-k="subassembly" value="${esc(r.subassembly)}" style="${inp}width:100px;" aria-label="sub-assembly"></td>
-        <td style="padding:0.2rem 0.4rem;"><select data-i="${i}" data-k="team" style="${inp}">${TEAMS.map((t) => `<option${t === r.team ? ' selected' : ''}>${t}</option>`).join('')}</select></td>
+        <td style="padding:0.2rem 0.4rem;"><select data-i="${i}" data-k="team" style="${inp}" aria-label="team">${(TEAMS.includes(r.team) || !r.team ? TEAMS : [r.team, ...TEAMS]).map((t) => `<option${t === r.team ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></td>
         <td style="padding:0.2rem 0.4rem;"><input data-i="${i}" data-k="category" value="${esc(r.category)}" style="${inp}width:90px;" aria-label="category"></td>
         <td style="padding:0.2rem 0.4rem;text-align:right;"><input type="number" step="any" data-i="${i}" data-k="planned" value="${r.planned ?? ''}" ${r.committed ? 'data-locked="1"' : ''} style="${numI}" aria-label="planned cost"></td>
         <td style="padding:0.2rem 0.4rem;text-align:right;"><input type="number" step="any" data-i="${i}" data-k="actual" value="${r.actual ?? ''}" style="${numI}" aria-label="actual cost"></td>
@@ -114,9 +110,12 @@ import Crumbs from '../components/Crumbs.astro';
 
     body.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-i]').forEach((el) => {
       const i = +el.dataset.i!, k = el.dataset.k! as keyof BudgetRow;
-      const ev = (el as HTMLInputElement).type === 'checkbox' ? 'change' : (el.tagName === 'SELECT' ? 'change' : 'input');
+      // A committed plan asks for a reason, so it waits until the number is finished:
+      // on every keystroke, typing 1250 asked four times and logged four changes.
+      const lockedPlan = k === 'planned' && !!rows[i].committed;
+      const ev = (el as HTMLInputElement).type === 'checkbox' || el.tagName === 'SELECT' || lockedPlan ? 'change' : 'input';
       el.addEventListener(ev, () => {
-        if (k === 'committed') { (rows[i] as any).committed = (el as HTMLInputElement).checked; recompute(); persist(); return; }
+        if (k === 'committed') { (rows[i] as any).committed = (el as HTMLInputElement).checked; renderRows(); recompute(); persist(); return; }
         if (k === 'planned') {
           const old = rows[i].planned;
           const next = (el as HTMLInputElement).value.trim() === '' ? null : Number((el as HTMLInputElement).value);
@@ -180,7 +179,7 @@ import Crumbs from '../components/Crumbs.astro';
   (async () => {
     applyChartDefaults();
     (document.getElementById('ba-team') as HTMLSelectElement).innerHTML = TEAMS.map((t) => `<option>${t}</option>`).join('');
-    const saved = await loadToolJson<any>(TOOL, {});
+    const saved = await doc.load();
     rows = Array.isArray(saved?.rows) ? saved.rows : [];
     log = Array.isArray(saved?.log) ? saved.log : [];
     renderRows(); recompute();

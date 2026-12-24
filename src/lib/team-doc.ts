@@ -1,0 +1,205 @@
+/**
+ * A shared document on a page: one `tool_state` row the whole team edits.
+ *
+ *   const doc = teamDoc<Saved>({ tool: 'budget', status: el, read: () => ({ rows, log }) });
+ *   const saved = await doc.load();      // null = nothing saved yet, or load failed
+ *   ...                                  // on every edit:
+ *   doc.save();
+ *
+ * The rules are in doc-sync.ts (tested); this file is the wiring: Supabase, the
+ * status line, the "someone else changed this" bar, and the last-chance save when
+ * the page is closed. There is deliberately no unversioned save any more.
+ */
+import { supabase } from './supabase';
+import { DocSync, STATE_CONFLICT, type DocIo, type DocStatus, type StateVersion, type WriteResult } from './doc-sync';
+import { sendLeaving, leavingUserId, sessionUserId, onLeaving, warnBeforeLeaving, fitsKeepalive } from './leaving';
+import { subscribeLive } from './realtime';
+import { esc } from './html';
+
+export const isOffline = (): boolean => typeof navigator !== 'undefined' && navigator.onLine === false;
+
+/** Read a row with its version. A failed read is an `error`, never "no data". */
+export async function readToolRow<T>(tool: string): Promise<{ data: T | null; version: StateVersion; error: string | null }> {
+  const { data, error } = await supabase.from('tool_state').select('data,updated_at').eq('tool', tool).maybeSingle();
+  if (error) return { data: null, version: null, error: error.message };
+  return { data: ((data as any)?.data ?? null) as T | null, version: (data as any)?.updated_at ?? null, error: null };
+}
+
+/** PostgREST answers with a code; a request that never got an answer has none. */
+const lostRequest = (e: { code?: string }) => !e.code;
+
+/**
+ * Write a row only if it is still the version we read. `unsure` = an earlier write
+ * of ours was cut off, so a row last written by us also counts as "ours".
+ */
+export async function writeToolRow(tool: string, data: unknown, expected: StateVersion, unsure = false): Promise<WriteResult> {
+  const updated_by = await sessionUserId();
+  if (expected === null) {
+    // We believe no row exists. A unique violation means one appeared meanwhile.
+    const { data: ins, error } = await supabase.from('tool_state').insert({ tool, data, updated_by }).select('updated_at').maybeSingle();
+    if (!error) return { error: null, version: (ins as any)?.updated_at ?? null };
+    if (error.code !== '23505') return { error: error.message, version: null, lost: lostRequest(error) };
+    if (!unsure || !updated_by) return { error: STATE_CONFLICT, version: null };
+  }
+  let q = supabase.from('tool_state').update({ data, updated_by }).eq('tool', tool);
+  if (expected === null) q = q.eq('updated_by', updated_by!);
+  else if (unsure && updated_by) q = q.or(`updated_at.eq."${expected}",updated_by.eq.${updated_by}`);
+  else q = q.eq('updated_at', expected);
+  const { data: rows, error } = await q.select('updated_at');
+  if (error) return { error: error.message, version: expected, lost: lostRequest(error) };
+  if (!rows?.length) return { error: STATE_CONFLICT, version: expected };
+  return { error: null, version: (rows[0] as any).updated_at ?? null };
+}
+
+/** The same write, in a form that survives the page closing. */
+async function writeToolRowLeaving(tool: string, data: unknown, expected: StateVersion, unsure: boolean): Promise<WriteResult> {
+  const updated_by = leavingUserId();
+  const q = encodeURIComponent;
+  const match = expected === null ? '' : unsure && updated_by
+    ? `&or=(updated_at.eq.${q(`"${expected}"`)},updated_by.eq.${q(updated_by)})`
+    : `&updated_at=eq.${q(expected)}`;
+  // If our first-ever save was cut off it may or may not have created the row, and an
+  // insert could be refused: upsert, so the newer text wins over our own older one.
+  const sent = expected === null
+    ? sendLeaving('POST', `tool_state?select=updated_at${unsure ? '&on_conflict=tool' : ''}`, { tool, data, updated_by }, unsure)
+    : sendLeaving('PATCH', `tool_state?tool=eq.${q(tool)}${match}&select=updated_at`, { data, updated_by });
+  if (!sent) return writeToolRow(tool, data, expected, unsure);      // too big or signed out: best effort
+  const res = await sent;
+  if (res.status === 409) return { error: STATE_CONFLICT, version: expected };
+  if (!res.ok) return { error: `HTTP ${res.status}`, version: expected };
+  const rows = await res.json().catch(() => []);
+  if (!rows.length) return { error: STATE_CONFLICT, version: expected };
+  return { error: null, version: rows[0].updated_at ?? null };
+}
+
+/**
+ * Change part of a shared row (add one preset, delete one iteration): read, apply,
+ * write, and start over if somebody else got in between. A failed read is an
+ * error, so it can never turn into "the list was empty".
+ */
+export async function mutateToolRow<T>(tool: string, change: (current: T | null) => T): Promise<string | null> {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const cur = await readToolRow<T>(tool);
+    if (cur.error) return cur.error;
+    const res = await writeToolRow(tool, change(cur.data), cur.version);
+    if (res.error !== STATE_CONFLICT) return res.error;
+  }
+  return 'several people are saving this at once, try again';
+}
+
+export interface TeamDocOptions<T> {
+  tool: string;
+  /** Snapshot of the document as it stands on the page. */
+  read: () => T;
+  /** The "Saving…" line. The conflict bar goes just above it. */
+  status?: HTMLElement | null;
+  /** Take over a newer version in place. Without it "Load theirs" reloads the page. */
+  apply?: (data: T) => void;
+  wait?: number;
+  savedText?: string;
+}
+
+export interface TeamDoc<T> {
+  load(): Promise<T | null>;
+  save(): void;
+  readonly loadFailed: boolean;
+  readonly neverSaved: boolean;
+}
+
+const OFFLINE_TEXT = 'Offline: not saved yet. Keep this page open and it will save when you reconnect.';
+const docs = new Map<string, DocSync<any>>();
+let wired = false;
+
+/** One set of page-level listeners and one live channel, however many documents. */
+function wirePage(): void {
+  if (wired) return;
+  wired = true;
+  onLeaving(() => { for (const d of docs.values()) void d.flush(true); });
+  warnBeforeLeaving(() => [...docs.values()].some((d) => d.dirty && (
+    ['conflict', 'save-failed', 'offline'].includes(d.status.phase) || isOffline() || !fitsKeepalive(JSON.stringify(d.current())))));
+  window.addEventListener('online', () => { for (const d of docs.values()) void d.retry(); });
+  subscribeLive({
+    name: 'team-docs', tables: ['tool_state'],
+    onChange: (events) => {
+      for (const e of events) {
+        const tool = (e.row?.tool ?? e.old?.tool) as string | undefined;
+        if (tool && e.row) void docs.get(tool)?.remote((e.row.updated_at as string) ?? null);
+      }
+    },
+  });
+}
+
+export function teamDoc<T>(o: TeamDocOptions<T>): TeamDoc<T> {
+  const io: DocIo<T> = {
+    load: () => readToolRow<T>(o.tool),
+    write: (data, expected, w) => (w.leaving ? writeToolRowLeaving : writeToolRow)(o.tool, data, expected, w.unsure),
+    isOffline,
+  };
+  const say = (text: string, colour: string) => { if (o.status) { o.status.textContent = text; o.status.style.color = colour; } };
+  let bar: HTMLElement | null = null;
+  const closeBar = () => { bar?.remove(); bar = null; };
+
+  function showBar(text: string, buttons: { label: string; run: () => void }[]): void {
+    closeBar();
+    bar = document.createElement('div');
+    bar.setAttribute('data-conflict', '');
+    bar.setAttribute('role', 'alert');
+    bar.className = 'doc-bar';
+    bar.innerHTML = `<span style="flex:1 1 16rem;">${esc(text)}</span>`;
+    for (const b of buttons) {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'btn btn-ghost'; btn.textContent = b.label;
+      btn.addEventListener('click', b.run);
+      bar.appendChild(btn);
+    }
+    const host = o.status?.parentElement;
+    if (host) host.insertBefore(bar, o.status!); else document.querySelector('main')?.prepend(bar);
+  }
+
+  const takeTheirs = async () => {
+    sync.discard();
+    if (!o.apply) { location.reload(); return; }
+    const data = await sync.load();
+    if (data) { o.apply(data); say('Loaded the newer version ✓', 'var(--state-linked)'); }
+  };
+
+  const show = (s: DocStatus): void => {
+    switch (s.phase) {
+      case 'loading': break;
+      case 'clean': closeBar(); break;
+      case 'dirty': say('Not saved yet…', 'var(--ink-3)'); break;
+      case 'saving': say('Saving…', 'var(--ink-3)'); break;
+      case 'saved': closeBar(); say(o.savedText ?? 'Saved ✓', 'var(--state-linked)'); break;
+      case 'offline': say(OFFLINE_TEXT, 'var(--amber-text)'); break;
+      case 'save-failed':
+        say(`Save failed: ${s.message}`, 'var(--heritage)');
+        showBar('Your last change did not save. It is still on this page.', [{ label: 'Try again', run: () => void sync.retry() }]);
+        break;
+      case 'load-failed':
+        say(`Could not load: ${s.message}`, 'var(--heritage)');
+        showBar("The team's saved data could not be loaded, so what you see here is only the example set. Saving is off to protect the real data.",
+          [{ label: 'Try again', run: () => location.reload() }]);
+        break;
+      case 'conflict':
+        say('Not saved: someone else changed this', 'var(--amber-text)');
+        showBar('Another member changed this while you were editing.', [
+          { label: 'Load theirs', run: () => void takeTheirs() },
+          { label: 'Keep mine', run: () => void sync.keepMine() },
+        ]);
+        break;
+      case 'newer':
+        showBar('Another member just saved a newer version.', [{ label: 'Load it', run: () => void takeTheirs() }]);
+        break;
+    }
+  };
+
+  const sync = new DocSync<T>({ io, read: o.read, wait: o.wait, onStatus: show });
+  docs.set(o.tool, sync);
+  wirePage();
+  return {
+    load: () => sync.load(),
+    save: () => sync.touch(),
+    get loadFailed() { return sync.loadFailed; },
+    get neverSaved() { return sync.neverSaved; },
+  };
+}

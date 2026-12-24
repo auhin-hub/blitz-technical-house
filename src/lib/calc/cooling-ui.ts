@@ -10,7 +10,8 @@
  */
 import Chart from 'chart.js/auto';
 import { mountCalculator, type CalcHandle, type Out, type Flat } from './engine';
-import { loadToolJson, saveToolJson, debounce, fmt } from '../store';
+import { fmt } from '../store';
+import { teamDoc } from '../team-doc';
 import { esc } from '../html';
 import { palette, applyChartDefaults, watchTheme } from '../chart-theme';
 import {
@@ -40,18 +41,16 @@ export async function mountCooling(): Promise<void> {
   applyChartDefaults();
 
   // ---- shared tables -------------------------------------------------------------------
-  const saved = await loadToolJson<{ dyno?: unknown; pump?: unknown } | null>(TOOL_DATA, null);
+  const doc = teamDoc<{ dyno?: unknown; pump?: unknown }>({
+    tool: TOOL_DATA, status: $('[data-cool-data-status]', data), wait: 700, savedText: 'Saved for the team ✓', read: () => ({ dyno, pump }),
+  });
+  const saved = await doc.load();
   let dyno: DynoRow[] = cleanDyno(saved?.dyno);
   let pump: PumpRow[] = cleanPump(saved?.pump) ?? clone(KTM_PUMP);
   let handle: CalcHandle | undefined;
 
   const dataStatus = $('[data-cool-data-status]', data)!;
-  const persist = debounce(async () => {
-    dataStatus.textContent = 'Saving…';
-    const err = await saveToolJson(TOOL_DATA, { dyno, pump });
-    dataStatus.textContent = err ? 'Save failed: ' + err : 'Saved for the team ✓';
-    dataStatus.style.color = err ? 'var(--heritage)' : 'var(--state-linked)';
-  }, 700);
+  const persist = doc.save;
   const changed = () => { drawCurves(); handle?.recompute(); persist(); };
 
   // ---- dyno table ------------------------------------------------------------------------

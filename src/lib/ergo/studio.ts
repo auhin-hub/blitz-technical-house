@@ -7,7 +7,9 @@
  * Last save wins for both (no merge) — the page says so.
  * The STL file itself never leaves the browser.
  */
-import { loadToolJson, saveToolJson, saveToolOutputs, debounce, fmt } from '../store';
+import { debounce, fmt } from '../store';
+import { teamDoc } from '../team-doc';
+import { publishOutputs, outNum } from '../publish';
 import { esc } from '../html';
 import { RULES, type RuleId } from './rules';
 import { EXAMPLE_COCKPIT } from './defaults';
@@ -69,8 +71,14 @@ export async function mountStudio(): Promise<void> {
   const rosterRoot = $('#drivers');
   if (!root || !rosterRoot) return;
 
-  let state = mergeState(await loadToolJson<Partial<StudioState> | null>('erg_studio', null));
-  const rosterSaved = await loadToolJson<{ drivers?: Driver[] } | null>('erg_drivers', null);
+  const stateDoc = teamDoc<Partial<StudioState>>({
+    tool: 'erg_studio', status: $<HTMLElement>('[data-studio-status]'), wait: 700, savedText: 'Saved for the team ✓', read: () => state,
+  });
+  const rosterDoc = teamDoc<{ drivers?: Driver[] }>({
+    tool: 'erg_drivers', status: $<HTMLElement>('[data-roster-status]'), wait: 700, savedText: 'Saved for the team ✓', read: () => ({ drivers }),
+  });
+  let state = mergeState(await stateDoc.load());
+  const rosterSaved = await rosterDoc.load();
   let drivers: Driver[] = Array.isArray(rosterSaved?.drivers) ? rosterSaved!.drivers : [];
   for (const d of drivers) d.setup = { ...SETUP_DEFAULT, ...(d.setup ?? {}) };
   let stlTris: Float32Array | null = null;   // raw vertices, this session only
@@ -80,16 +88,8 @@ export async function mountStudio(): Promise<void> {
   const status = (sel: string, text: string, ok = true) => {
     const el = $(sel); if (el) { el.textContent = text; el.style.color = ok ? 'var(--state-linked)' : 'var(--heritage)'; }
   };
-  const saveState = debounce(async () => {
-    status('[data-studio-status]', 'Saving…');
-    const err = await saveToolJson('erg_studio', state);
-    status('[data-studio-status]', err ? 'Save failed: ' + err : 'Saved for the team ✓', !err);
-  }, 700);
-  const saveRoster = debounce(async () => {
-    status('[data-roster-status]', 'Saving…');
-    const err = await saveToolJson('erg_drivers', { drivers });
-    status('[data-roster-status]', err ? 'Save failed: ' + err : 'Saved for the team ✓', !err);
-  }, 700);
+  const saveState = stateDoc.save;
+  const saveRoster = rosterDoc.save;
 
   // ---- inputs → state ----------------------------------------------------------
   function writeInputs(): void {
@@ -486,13 +486,16 @@ export async function mountStudio(): Promise<void> {
     const q = lastPosed.find((x) => x.d.id === state.driverId);
     const set = (t: string, ok: boolean) => { if (out) { out.textContent = t; out.style.color = ok ? 'var(--state-linked)' : 'var(--heritage)'; } };
     if (!q?.pose || !q.cog) return set('Pick a driver with a height and a mass in race gear first.', false);
-    set('Contributing…', true);
-    const err = await saveToolOutputs('erg_studio', [
-      { key: 'driver_mass', label: 'Driver mass', unit: 'kg', value: Number(q.d.measured.mass) },
-      { key: 'driver_cog_height', label: 'Driver CoG height', unit: 'mm', value: q.cog.cog.z },
-      { key: 'seat_back_angle', label: 'Seat-back angle', unit: 'deg', value: state.cockpit.seatBackDeg },
-    ]);
-    set(err ? 'Failed: ' + err : `Contributed ✓ (${q.d.name || 'driver'})`, !err);
+    // The driver is the thing being published, so the roster is what must have loaded.
+    const done = await publishOutputs({
+      tool: 'erg_studio', status: out, doc: rosterDoc,
+      outputs: [
+        { key: 'driver_mass', label: 'Driver mass', unit: 'kg', value: outNum(q.d.measured.mass) },
+        { key: 'driver_cog_height', label: 'Driver CoG height', unit: 'mm', value: outNum(q.cog.cog.z) },
+        { key: 'seat_back_angle', label: 'Seat-back angle', unit: 'deg', value: outNum(state.cockpit.seatBackDeg) },
+      ],
+    });
+    if (done) set(`Contributed ✓ (${q.d.name || 'driver'})`, true);
   });
 
   function renderAngles(): void {

@@ -4,7 +4,8 @@
  * delete). Each tool supplies small callbacks; the bar handles the UI + storage.
  * Keeps every list tool consistent and lets P1.1 / P2.4 reuse it verbatim.
  */
-import { loadPresets, saveNamedPreset, deletePreset } from './store';
+import { loadPresetList, saveNamedPreset, deletePreset } from './store';
+import { esc } from './html';
 import { downloadText, readFileText } from './csv';
 
 export interface ListControlsOpts {
@@ -50,9 +51,10 @@ export function mountListControls(o: ListControlsOpts): void {
   const say = (msg: string, ok = true) => { statusEl.textContent = msg; statusEl.style.color = ok ? 'var(--state-linked)' : 'var(--heritage)'; };
 
   async function refreshPresets() {
-    const presets = await loadPresets(o.tool);
+    const { presets, error } = await loadPresetList(o.tool);
+    if (error) { say('Presets did not load: ' + error, false); return; }
     const names = Object.keys(presets).sort();
-    presetSel.innerHTML = '<option value="">— preset —</option>' + names.map((n) => `<option value="${n.replace(/"/g, '&quot;')}">${n}</option>`).join('');
+    presetSel.innerHTML = '<option value="">— preset —</option>' + names.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
   }
 
   q<HTMLButtonElement>('dl').addEventListener('click', () => { downloadText(o.filename, o.getCsv()); say('downloaded ✓'); });
@@ -82,7 +84,8 @@ export function mountListControls(o: ListControlsOpts): void {
 
   q<HTMLButtonElement>('load').addEventListener('click', async () => {
     const name = presetSel.value; if (!name) { say('Pick a preset first.', false); return; }
-    const presets = await loadPresets(o.tool);
+    const { presets, error } = await loadPresetList(o.tool);
+    if (error) { say('Load failed: ' + error, false); return; }
     if (!(name in presets)) { say('Preset not found.', false); return; }
     o.applyPreset(presets[name]); say(`loaded "${name}" ✓`);
   });

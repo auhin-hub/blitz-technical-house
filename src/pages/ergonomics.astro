@@ -306,7 +306,7 @@ const ni = 'width:84px;text-align:right;font-family:var(--font-mono);';
 </style>
 
 <script>
-  import { loadToolState, saveToolState, debounce } from '../lib/store';
+  import { teamDoc } from '../lib/team-doc';
   import { mountStudio } from '../lib/ergo/studio';
 
   mountStudio();
@@ -315,18 +315,13 @@ const ni = 'width:84px;text-align:right;font-family:var(--font-mono);';
   (async () => {
     const boxes = Array.from(document.querySelectorAll<HTMLInputElement>('[data-check]'));
     const status = document.querySelector<HTMLElement>('[data-check-status]');
-    const defaults: Record<string, number> = {};
-    boxes.forEach((b) => (defaults[b.dataset.check!] = 0));
-    const state = await loadToolState('erg_checklist', defaults);
-    boxes.forEach((b) => (b.checked = state[b.dataset.check!] === 1));
-
-    const save = debounce(async () => {
-      const data: Record<string, number> = {};
-      boxes.forEach((b) => (data[b.dataset.check!] = b.checked ? 1 : 0));
-      if (status) status.textContent = 'Saving…';
-      const err = await saveToolState('erg_checklist', data);
-      if (status) { status.textContent = err ? 'Save failed: ' + err : 'Saved ✓'; status.style.color = err ? 'var(--heritage)' : 'var(--state-linked)'; }
-    }, 300);
-    boxes.forEach((b) => b.addEventListener('change', save));
+    const doc = teamDoc<Record<string, number>>({
+      tool: 'erg_checklist', status, wait: 300,
+      read: () => Object.fromEntries(boxes.map((b) => [b.dataset.check!, b.checked ? 1 : 0])),
+      apply: (state) => boxes.forEach((b) => { b.checked = state[b.dataset.check!] === 1; }),
+    });
+    const state = await doc.load();
+    boxes.forEach((b) => { b.checked = state?.[b.dataset.check!] === 1; });
+    boxes.forEach((b) => b.addEventListener('change', doc.save));
   })();
 </script>

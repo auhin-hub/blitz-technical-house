@@ -83,7 +83,9 @@ const ni = 'width:84px;text-align:right;font-family:var(--font-mono);background:
 <script>
   import Chart from 'chart.js/auto';
   import { ggCurve, ggLimits, type GgInput } from '../lib/calc/gg';
-  import { loadMaster, saveToolJson, loadToolJson, fmt, debounce } from '../lib/store';
+  import { loadMaster, fmt } from '../lib/store';
+  import { teamDoc } from '../lib/team-doc';
+  import { numVal, setNum, toNum } from '../lib/fields';
   import { decorateLinkedCells } from '../lib/linked';
   import { applyChartDefaults, palette, watchTheme } from '../lib/chart-theme';
   import { mountIterations } from '../lib/iterations';
@@ -92,12 +94,13 @@ const ni = 'width:84px;text-align:right;font-family:var(--font-mono);background:
   const saveStatus = document.querySelector('[data-save-status]') as HTMLElement;
   let master: Record<string, number> = {};
   let chart: Chart | null = null;
-  const gi = (k: string) => Number((document.querySelector(`[data-in="${k}"]`) as HTMLInputElement)?.value);
+  const gi = (k: string) => numVal(document.querySelector(`[data-in="${k}"]`));
+  const speedEl = document.getElementById('speed') as HTMLInputElement;
   const put = (k: string, v: number, d = 2) => { const el = document.querySelector(`[data-out="${k}"]`); if (el) el.textContent = Number.isFinite(v) ? fmt(v, d) : '—'; };
 
   function input(): GgInput {
     return { muX: gi('muX'), muY: gi('muY'), accelLimit: gi('accelLimit'), brakeLimit: gi('brakeLimit'),
-      mass: master.mass_total, rho: gi('rho'), clA: gi('clA'), speedKmh: Number((document.getElementById('speed') as HTMLInputElement).value) };
+      mass: master.mass_total, rho: gi('rho'), clA: gi('clA'), speedKmh: numVal(speedEl) };
   }
 
   function recompute() {
@@ -128,27 +131,25 @@ const ni = 'width:84px;text-align:right;font-family:var(--font-mono);background:
     else { const cv = document.getElementById('gg-chart') as HTMLCanvasElement | null; if (cv) chart = new Chart(cv, cfg); }
   }
 
-  const persist = debounce(async () => {
-    const data: Record<string, number> = { speed: Number((document.getElementById('speed') as HTMLInputElement).value) };
-    // Don't save a private copy of a value that is linked from the Master (P1-5).
-    document.querySelectorAll('[data-in]').forEach((el) => { if (!(el as HTMLElement).dataset.shared) data[(el as HTMLInputElement).dataset.in!] = Number((el as HTMLInputElement).value); });
-    saveStatus.textContent = 'Saving…';
-    const err = await saveToolJson(TOOL, data);
-    saveStatus.textContent = err ? 'Save failed: ' + err : 'Saved ✓';
-    saveStatus.style.color = err ? 'var(--heritage)' : 'var(--state-linked)';
-  }, 600);
+  const doc = teamDoc<Record<string, number>>({
+    tool: TOOL, status: saveStatus,
+    read: () => {
+      const data: Record<string, number> = { speed: numVal(speedEl) };
+      // Don't save a private copy of a value that is linked from the Master (P1-5).
+      document.querySelectorAll<HTMLInputElement>('[data-in]').forEach((el) => { if (!el.dataset.shared) data[el.dataset.in!] = numVal(el); });
+      return data;
+    },
+  });
+  const persist = doc.save;
 
   (async () => {
     applyChartDefaults();
     const rows = await loadMaster();
-    master = Object.fromEntries(Object.entries(rows).map(([k, v]) => { const val = (v as any).value; return [k, val === null || val === undefined ? NaN : Number(val)]; }));
+    master = Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, toNum(v.value)]));
     decorateLinkedCells(document, rows);
 
-    const saved = await loadToolJson<Record<string, number>>(TOOL, {});
-    for (const [k, v] of Object.entries(saved)) {
-      if (k === 'speed') { (document.getElementById('speed') as HTMLInputElement).value = String(v); continue; }
-      const el = document.querySelector(`[data-in="${k}"]`) as HTMLInputElement | null; if (el && v != null) el.value = String(v);
-    }
+    const saved = await doc.load();
+    for (const [k, v] of Object.entries(saved ?? {})) setNum(k === 'speed' ? speedEl : document.querySelector(`[data-in="${k}"]`), v);
 
     // Lateral μ is a shared number: the Master wins over any saved local copy and
     // the field becomes a read-only linked mirror (audit P1-5). Local stays a

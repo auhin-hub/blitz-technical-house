@@ -17,8 +17,9 @@ export const LOADS = [
 ];
 
 export function powerCompute(inp: Flat): Out {
-  let total = 0;
-  for (const l of LOADS) total += inp[l.key] || 0;
+  // Sum of the loads filled in; with none at all there is no total to show.
+  const known = LOADS.map((l) => inp[l.key]).filter(Number.isFinite);
+  const total = known.length ? known.reduce((a, b) => a + b, 0) : NaN;
   const margin = inp.stator - total;
   return { total, margin, batteryMass: inp.batteryMass };
 }

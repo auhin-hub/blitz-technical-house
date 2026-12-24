@@ -37,7 +37,9 @@ import Crumbs from '../components/Crumbs.astro';
 </style>
 
 <script>
-  import { loadMaster, loadToolOutputsMap, loadToolState, loadToolJson, saveToolJson, fmt, debounce } from '../lib/store';
+  import { loadMaster, loadToolOutputsMap, loadToolState, fmt } from '../lib/store';
+  import { teamDoc } from '../lib/team-doc';
+  import { esc } from '../lib/html';
   import { showMasterAlert } from '../lib/linked';
   import { toCsv, downloadText } from '../lib/csv';
 
@@ -48,12 +50,11 @@ import Crumbs from '../components/Crumbs.astro';
   let manual: Manual = {};
   let sheetRows: { group: string; label: string; value: string; source: string }[] = [];
 
-  const persist = debounce(async () => {
-    statusEl.textContent = 'Saving…';
-    const err = await saveToolJson(TOOL, { manual, event: (document.getElementById('ss-event') as HTMLInputElement).value });
-    statusEl.textContent = err ? 'Save failed: ' + err : 'Saved ✓';
-    statusEl.style.color = err ? 'var(--heritage)' : 'var(--state-linked)';
-  }, 600);
+  const doc = teamDoc<{ manual?: Manual; event?: string }>({
+    tool: TOOL, status: statusEl,
+    read: () => ({ manual, event: (document.getElementById('ss-event') as HTMLInputElement).value }),
+  });
+  const persist = doc.save;
 
   (async () => {
     const master = await loadMaster();
@@ -62,9 +63,9 @@ import Crumbs from '../components/Crumbs.astro';
     const outs = await loadToolOutputsMap();
     const setup = await loadToolState('vd_setup', {});
     const corner = await loadToolState('ms_corner', {});
-    const saved = await loadToolJson<{ manual?: Manual; event?: string }>(TOOL, {});
-    manual = saved.manual ?? {};
-    if (saved.event) (document.getElementById('ss-event') as HTMLInputElement).value = saved.event;
+    const saved = await doc.load();
+    manual = saved?.manual ?? {};
+    if (saved?.event) (document.getElementById('ss-event') as HTMLInputElement).value = saved.event;
 
     const mv = (k: string) => { const v = master[k]?.value; return v == null ? null : Number(v); };
     const ov = (k: string) => outs[k]?.value ?? null;
@@ -107,7 +108,7 @@ import Crumbs from '../components/Crumbs.astro';
       for (const d of defs.filter((x) => x.group === g)) {
         let valCell: string;
         if (d.manualKey) {
-          valCell = `<input class="ss-in" data-manual="${d.manualKey}" value="${(manual[d.manualKey] ?? '').replace(/"/g, '&quot;')}"> ${d.unit ?? ''}`;
+          valCell = `<input class="ss-in" data-manual="${d.manualKey}" aria-label="${esc(d.label)}" value="${esc(manual[d.manualKey] ?? '')}"> ${d.unit ?? ''}`;
         } else {
           valCell = `<span class="mono">${d.value}</span>`;
         }

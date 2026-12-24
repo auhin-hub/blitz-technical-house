@@ -73,7 +73,7 @@ import { url } from '../lib/config';
   function gateCard(g: Gate): string {
     const signed = g.status === 'signed_off';
     const meta = signed && g.signed_off_email
-      ? `<p class="mono" style="font-size:var(--fs-200);color:var(--ink-3);margin-top:0.5rem;">by ${g.signed_off_email}<br>${g.signed_off_at ? new Date(g.signed_off_at).toLocaleString() : ''}</p>`
+      ? `<p class="mono" style="font-size:var(--fs-200);color:var(--ink-3);margin-top:0.5rem;">by ${esc(g.signed_off_email)}<br>${g.signed_off_at ? new Date(g.signed_off_at).toLocaleString() : ''}</p>`
       : '';
     return `
       <div class="card">

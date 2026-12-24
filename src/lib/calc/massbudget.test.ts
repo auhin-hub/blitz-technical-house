@@ -1,6 +1,6 @@
 /** MassBudget maths vs hand-computed values (MASTER_BUILD_PLAN §6.2). */
 import { describe, it, expect } from 'vitest';
-import { massBudget, type MbRow } from './massbudget';
+import { massBudget, massBudgetGaps, type MbRow } from './massbudget';
 
 describe('MassBudget · CG / Izz / front fraction', () => {
   // 120 kg at the front axle (x=0), 80 kg at the rear axle (x=1500), L=1500.
@@ -42,4 +42,13 @@ describe('MassBudget · CG / Izz / front fraction', () => {
     expect(e.total).toBe(0);
     expect(Number.isNaN(e.frontFraction)).toBe(true);
   });
+});
+
+describe('massBudgetGaps', () => {
+  const row = (name: string, mass: number | null, x: number | null = 1, y: number | null = 0, z: number | null = 1) => ({ name, mass, x, y, z });
+  it('is silent when every row is filled in, and ignores empty rows', () => {
+    expect(massBudgetGaps([row('Engine', 60), row('', null, null, null, null)])).toBeNull();
+  });
+  it('names the rows with no mass', () => { expect(massBudgetGaps([row('Engine', 60), row('Driver', null)])).toMatch(/1 of 2 rows have no mass.*Driver/); });
+  it('names the rows with a mass but no position', () => { expect(massBudgetGaps([row('Engine', 60, 1100, 0, null)])).toMatch(/no full position.*Engine/); });
 });
