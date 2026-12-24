@@ -23,12 +23,13 @@ function groupCurrent(g: NavGroup): boolean {
 ---
 <header class="masthead">
   <div class="container masthead-inner">
-    <a class="brand" href={url('')} aria-label={`${SITE.name} — home`}>
+    <a class="brand" href={url('')}>
       <img src={logo.src} width={logo.width} height={logo.height} alt="" />
       <span class="wordmark">
         {SITE.name}
         <small>{SITE.tagline}</small>
       </span>
+      <span class="visually-hidden">home page</span>
     </a>
 
     <!-- Hamburger (mobile only). Toggles the collapsible nav below. -->

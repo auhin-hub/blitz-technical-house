@@ -12,8 +12,14 @@ import Base from '../../layouts/Base.astro';
 
 <script>
   import { supabase, siteUrl } from '../../lib/supabase';
+  import { returnUrl } from '../../lib/return-to';
 
   const msg = document.getElementById('cb-msg') as HTMLParagraphElement;
+
+  // Back to the page that asked for the sign-in, or Home. Worked out once: both
+  // paths below can fire.
+  let dest = '';
+  const onward = () => { dest ||= returnUrl(); window.location.replace(dest); };
 
   // detectSessionInUrl (set on the client) consumes the token in the URL and
   // establishes the session; we just wait for it, then route onward.
@@ -25,7 +31,7 @@ import Base from '../../layouts/Base.astro';
       return;
     }
     if (data.session) {
-      window.location.replace(siteUrl(''));
+      onward();
     } else {
       // No session resolved — link expired or already used.
       msg.innerHTML = 'That link did not sign you in. <a href="' + siteUrl('login') + '">Try again</a>.';
@@ -34,7 +40,7 @@ import Base from '../../layouts/Base.astro';
 
   // Give the client a tick to process the URL hash, then confirm.
   supabase.auth.onAuthStateChange((event) => {
-    if (event === 'SIGNED_IN') window.location.replace(siteUrl(''));
+    if (event === 'SIGNED_IN') onward();
   });
   setTimeout(finish, 600);
 </script>

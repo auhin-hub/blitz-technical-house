@@ -7,6 +7,7 @@ function server(initial: { data: string; version: string } | null) {
   const s = {
     row: initial as { data: string; version: string } | null,
     loadError: null as string | null,
+    cachedAt: undefined as string | undefined,
     writeError: null as string | null,
     offline: false,
     writes: [] as { data: string; expected: StateVersion; leaving: boolean; unsure: boolean }[],
@@ -17,7 +18,7 @@ function server(initial: { data: string; version: string } | null) {
     isOffline: () => s.offline,
     async load() {
       if (s.loadError) return { data: null, version: null, error: s.loadError };
-      return { data: s.row?.data ?? null, version: s.row?.version ?? null, error: null };
+      return { data: s.row?.data ?? null, version: s.row?.version ?? null, error: null, cachedAt: s.cachedAt };
     },
     async write(data, expected, opts) {
       s.writes.push({ data, expected, ...opts });
@@ -151,6 +152,49 @@ describe('saving a shared document', () => {
     s.offline = false;
     await doc.retry();
     expect(s.row!.data).toBe('new');
+  });
+});
+
+describe('opened without a connection, on the copy this device kept', () => {
+  const offline = async (page: () => string) => {
+    const { s, io } = server({ data: 'yesterday', version: 'v1' });
+    s.offline = true; s.cachedAt = '2026-12-24T08:00:00Z';
+    const doc = new DocSync({ io, read: page });
+    expect(await doc.load()).toBe('yesterday');
+    expect(doc.status).toEqual({ phase: 'cached', message: '2026-12-24T08:00:00Z' });
+    return { s, doc, back: async () => { s.offline = false; s.cachedAt = undefined; await doc.reconnect(); } };
+  };
+
+  it('says nothing more once back online if nobody changed it', async () => {
+    const { doc, back } = await offline(() => 'yesterday');
+    await back();
+    expect(doc.status.phase).toBe('clean');
+  });
+  it('offers the newer version if a teammate saved meanwhile', async () => {
+    const { s, doc, back } = await offline(() => 'yesterday');
+    s.teammateSaves('today');
+    await back();
+    expect(doc.status.phase).toBe('newer');
+  });
+  it('saves an offline edit on reconnect, but not over a teammate', async () => {
+    const a = await offline(() => 'mine');
+    a.doc.touch(); await vi.runAllTimersAsync();
+    expect(a.s.writes).toHaveLength(0);
+    await a.back();
+    expect(a.s.row!.data).toBe('mine');
+
+    const b = await offline(() => 'mine');
+    b.doc.touch(); await vi.runAllTimersAsync();
+    b.s.teammateSaves('theirs');
+    await b.back();
+    expect(b.doc.status.phase).toBe('conflict');
+    expect(b.s.row!.data).toBe('theirs');
+  });
+  it('waits when the connection is not really back', async () => {
+    const { s, doc } = await offline(() => 'yesterday');
+    s.offline = false;                                  // still answered from the copy
+    await doc.reconnect();
+    expect(doc.status.phase).toBe('cached');
   });
 });
 

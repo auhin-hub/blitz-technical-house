@@ -79,7 +79,7 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
               {Object.keys(CALIPER_PRESETS).map((n) => <option value={n}>{n}</option>)}
             </select></label>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.4rem 1.5rem;align-items:start;" class="ct-body">
+        <div class="ct-body" style="margin-top:0.7rem;">
           <div>
             <h3 class="ct-h3">Inputs</h3>
             <div class="ct-wrap"><table class="ct-table"><thead><tr><th>Parameter</th><th class="ct-num">Front</th><th class="ct-num">Rear</th><th>Unit</th></tr></thead>
@@ -194,7 +194,7 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
   import { teamDoc } from '../lib/team-doc';
   import { publishOutputs, outNum } from '../lib/publish';
   import { numVal, setNum, toNum } from '../lib/fields';
-  import { decorateLinkedCells } from '../lib/linked';
+  import { decorateLinkedCells, watchShared } from '../lib/linked';
   import { applyChartDefaults, palette, watchTheme } from '../lib/chart-theme';
   import { mountIterations } from '../lib/iterations';
 
@@ -316,16 +316,17 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
     // when accel_brake_target is set, local blue input (with a note) when it isn't.
     const decelEl = document.getElementById('target-decel') as HTMLInputElement;
     const decelNote = document.getElementById('target-decel-note')!;
-    if (Number.isFinite(master.accel_brake_target)) {
-      decelEl.value = String(master.accel_brake_target);
-      decelEl.readOnly = true;
-      decelEl.classList.add('field', 'field-linked');
-      decelNote.textContent = 'linked ← Master (accel_brake_target)';
-    } else {
-      decelEl.readOnly = false;
-      decelNote.textContent = 'not set in Vehicle Spec — using local value';
-      decelNote.style.color = 'var(--state-input)';
-    }
+    const linkDecel = () => {
+      const set = Number.isFinite(master.accel_brake_target);
+      if (set) decelEl.value = String(master.accel_brake_target);
+      decelEl.readOnly = set;
+      decelEl.classList.toggle('field', set);
+      decelEl.classList.toggle('field-linked', set);
+      decelNote.textContent = set ? 'linked ← Master (accel_brake_target)' : 'not set in Vehicle Spec — using local value';
+      decelNote.style.color = set ? '' : 'var(--state-input)';
+    };
+    linkDecel();
+    watchShared(TOOL, document, (now) => { master = now; linkDecel(); recompute(); recomputeAdvanced(); });
 
     recompute();
     recomputeAdvanced();

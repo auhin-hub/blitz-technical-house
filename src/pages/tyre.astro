@@ -57,7 +57,7 @@ const R8_COLS = ['Run', 'Tyre (anon)', 'Size', 'Rim width', 'Test', 'Notes'];
       <strong>Belt-rig (TTC) grip ≠ track grip</strong> — derate μ for the real surface.
     </p>
     <div style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center;margin-top:0.8rem;">
-      <input type="file" accept=".tir,text/plain" id="tir-file" />
+      <input type="file" accept=".tir,text/plain" id="tir-file" aria-label="Tyre .tir file" />
       <label style="font-size:var(--fs-300);">Operating Fz <input type="number" step="any" id="tir-fz" placeholder="FNOMIN" style="width:90px;text-align:right;font-family:var(--font-mono);background:var(--surface-2);border:1px solid var(--rule);border-radius:var(--radius-sm);color:var(--ink);padding:0.2rem 0.4rem;" /> N</label>
       <label style="font-size:var(--fs-300);display:inline-flex;gap:0.3rem;align-items:center;"><input type="checkbox" id="tir-eff" /> use effective rolling radius (0.97×)</label>
     </div>

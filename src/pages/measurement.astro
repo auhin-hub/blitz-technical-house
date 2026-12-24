@@ -58,15 +58,15 @@ import LegendKey from '../components/LegendKey.astro';
     <section id="trifilar" class="ct">
       <header class="ct-head"><h2>Trifilar pendulum — yaw inertia</h2><span class="badge">§9</span></header>
       <p class="ct-sub">Hang the car (or a sub-assembly) on three equal wires and time the yaw oscillation. Izz = m·g·r²·T² / (4π²·L). Measures the real yaw inertia — the point-mass MassBudget estimate under-counts it.</p>
-      <div class="ct-body" style="display:grid;grid-template-columns:1fr 1fr;gap:0.4rem 1.5rem;align-items:start;margin-top:0.6rem;">
+      <div class="ct-body" style="margin-top:0.6rem;">
         <div>
           <h3 class="ct-h3">Inputs</h3>
-          <table class="ct-table"><tbody>
+          <div class="ct-wrap"><table class="ct-table"><tbody>
             <tr><td>Swung mass m</td><td class="ct-num"><input type="number" step="any" data-in="mass" value="250" style="width:84px;text-align:right;font-family:var(--font-mono);background:var(--surface-2);border:1px solid var(--rule);border-radius:var(--radius-sm);color:var(--ink);padding:0.22rem 0.4rem;" aria-label="Swung mass m" /></td><td class="ct-unit">kg</td></tr>
             <tr><td>Suspension radius r</td><td class="ct-num"><input type="number" step="any" data-in="radius" value="600" style="width:84px;text-align:right;font-family:var(--font-mono);background:var(--surface-2);border:1px solid var(--rule);border-radius:var(--radius-sm);color:var(--ink);padding:0.22rem 0.4rem;" aria-label="Suspension radius r" /></td><td class="ct-unit">mm</td></tr>
             <tr><td>Wire length L</td><td class="ct-num"><input type="number" step="any" data-in="wireLength" value="2000" style="width:84px;text-align:right;font-family:var(--font-mono);background:var(--surface-2);border:1px solid var(--rule);border-radius:var(--radius-sm);color:var(--ink);padding:0.22rem 0.4rem;" aria-label="Wire length L" /></td><td class="ct-unit">mm</td></tr>
             <tr><td>Oscillation period T</td><td class="ct-num"><input type="number" step="any" data-in="period" value="3.0" style="width:84px;text-align:right;font-family:var(--font-mono);background:var(--surface-2);border:1px solid var(--rule);border-radius:var(--radius-sm);color:var(--ink);padding:0.22rem 0.4rem;" aria-label="Oscillation period T" /></td><td class="ct-unit">s</td></tr>
-          </tbody></table>
+          </tbody></table></div>
         </div>
         <div>
           <div class="ct-stats"><div class="ct-stat"><span class="annot">Measured yaw inertia</span><div class="val"><span class="field field-computed mono" data-out="izz">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> kg·m²</span></div></div></div>

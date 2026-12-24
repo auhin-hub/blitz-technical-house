@@ -60,11 +60,12 @@
 
   --amber-text: var(--amber-deep); /* amber that must read as text */
   --heritage: var(--maroon);       /* maroon on light              */
+  --heritage-fill: var(--maroon);  /* button fill, under white text */
 
   /* Field-state legend (workbook colour legend → web) */
   --state-input: #2F6FB0;          /* blue   = member-typed input   */
   --state-input-fill: #FDF7E3;     /* pale yellow wash (blue-on-yellow)*/
-  --state-linked: #2E7D52;         /* green  = linked from Master    */
+  --state-linked: #2A744B;         /* green  = linked from Master (5:1 on its fill) */
   --state-linked-fill: #E9F4EE;
   --state-computed: var(--ink);    /* black  = computed (formula)    */
   --state-computed-fill: var(--surface-2);
@@ -99,6 +100,7 @@
 
     --amber-text: #F0B860;
     --heritage: #E87478;     /* maroon → brighter on night-shift (AA) */
+    --heritage-fill: #B5363A;
 
     --state-input: #6FA8DC;
     --state-input-fill: rgba(111, 168, 220, 0.10);
@@ -113,7 +115,8 @@
   }
 }
 
-/* Explicit dark (toggle) — same values, independent of OS preference. */
+/* Explicit dark (toggle) — same values, independent of OS preference.
+   Keep it identical to the block above; src/styles/tokens.test.ts checks. */
 :root[data-theme='dark'] {
   color-scheme: dark;
 
@@ -124,7 +127,7 @@
 
   --ink: #E8EEF2;
   --ink-2: #AEBFCB;
-  --ink-3: #7E919F;
+  --ink-3: #8A9DAB;
 
   --sky: #7FA8C2;
   --hairline: #2B4B63;
@@ -132,7 +135,8 @@
   --rule-strong: #35546C;
 
   --amber-text: #F0B860;
-  --heritage: #D14B4F;
+  --heritage: #E87478;
+  --heritage-fill: #B5363A;
 
   --state-input: #6FA8DC;
   --state-input-fill: rgba(111, 168, 220, 0.10);

@@ -11,18 +11,31 @@
  * the page is closed. There is deliberately no unversioned save any more.
  */
 import { supabase } from './supabase';
-import { DocSync, STATE_CONFLICT, type DocIo, type DocStatus, type StateVersion, type WriteResult } from './doc-sync';
+import { DocSync, STATE_CONFLICT, type DocIo, type DocStatus, type LoadResult, type StateVersion, type WriteResult } from './doc-sync';
 import { sendLeaving, leavingUserId, sessionUserId, onLeaving, warnBeforeLeaving, fitsKeepalive } from './leaving';
 import { subscribeLive } from './realtime';
 import { esc } from './html';
+import { keepCopy, readCopy, looksOffline, sinceLabel } from './offline';
 
 export const isOffline = (): boolean => typeof navigator !== 'undefined' && navigator.onLine === false;
 
-/** Read a row with its version. A failed read is an `error`, never "no data". */
-export async function readToolRow<T>(tool: string): Promise<{ data: T | null; version: StateVersion; error: string | null }> {
+/**
+ * Read a row with its version. A failed read is an `error`, never "no data".
+ * With no network it is the copy this browser last loaded, marked `cachedAt`. That
+ * is safe to edit on: it carries its version, so a later save of it is refused if
+ * a teammate has saved since.
+ */
+export async function readToolRow<T>(tool: string): Promise<LoadResult<T>> {
+  const offlineCopy = (why: string): LoadResult<T> => {
+    const c = readCopy<{ data: T | null; version: StateVersion }>(`tool:${tool}`);
+    return c ? { ...c.value, error: null, cachedAt: c.at } : { data: null, version: null, error: why };
+  };
+  if (isOffline()) return offlineCopy('no connection, and this has not been opened on this device before');
   const { data, error } = await supabase.from('tool_state').select('data,updated_at').eq('tool', tool).maybeSingle();
-  if (error) return { data: null, version: null, error: error.message };
-  return { data: ((data as any)?.data ?? null) as T | null, version: (data as any)?.updated_at ?? null, error: null };
+  if (error) return looksOffline(error.message) ? offlineCopy(error.message) : { data: null, version: null, error: error.message };
+  const row = { data: ((data as any)?.data ?? null) as T | null, version: ((data as any)?.updated_at ?? null) as StateVersion };
+  if (row.version) keepCopy(`tool:${tool}`, row);
+  return { ...row, error: null };
 }
 
 /** PostgREST answers with a code; a request that never got an answer has none. */
@@ -117,7 +130,7 @@ function wirePage(): void {
   onLeaving(() => { for (const d of docs.values()) void d.flush(true); });
   warnBeforeLeaving(() => [...docs.values()].some((d) => d.dirty && (
     ['conflict', 'save-failed', 'offline'].includes(d.status.phase) || isOffline() || !fitsKeepalive(JSON.stringify(d.current())))));
-  window.addEventListener('online', () => { for (const d of docs.values()) void d.retry(); });
+  window.addEventListener('online', () => { for (const d of docs.values()) void d.reconnect(); });
   subscribeLive({
     name: 'team-docs', tables: ['tool_state'],
     onChange: (events) => {
@@ -166,7 +179,10 @@ export function teamDoc<T>(o: TeamDocOptions<T>): TeamDoc<T> {
   const show = (s: DocStatus): void => {
     switch (s.phase) {
       case 'loading': break;
-      case 'clean': closeBar(); break;
+      case 'clean': closeBar(); say('', ''); break;
+      case 'cached':
+        say(`Offline: these are the numbers this device loaded ${sinceLabel(s.message ?? '')}. Changes save when you reconnect.`, 'var(--amber-text)');
+        break;
       case 'dirty': say('Not saved yet…', 'var(--ink-3)'); break;
       case 'saving': say('Saving…', 'var(--ink-3)'); break;
       case 'saved': closeBar(); say(o.savedText ?? 'Saved ✓', 'var(--state-linked)'); break;
@@ -188,7 +204,7 @@ export function teamDoc<T>(o: TeamDocOptions<T>): TeamDoc<T> {
         ]);
         break;
       case 'newer':
-        showBar('Another member just saved a newer version.', [{ label: 'Load it', run: () => void takeTheirs() }]);
+        showBar('Another member saved a newer version.', [{ label: 'Load it', run: () => void takeTheirs() }]);
         break;
     }
   };

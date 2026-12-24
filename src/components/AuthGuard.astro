@@ -6,17 +6,21 @@
 // It also reveals the masthead's signed-in status and wires Sign out.
 ---
 <script>
-  import { supabase, siteUrl } from '../lib/supabase';
-  import { clearMasterCache } from '../lib/offline';
+  import { supabase, siteUrl, storedSession } from '../lib/supabase';
+  import { clearOfflineCopies } from '../lib/offline';
+  import { rememberPage, forgetPage } from '../lib/return-to';
+  import { keepOfflineCopies } from '../lib/offline-pack';
 
   const statusEl = document.querySelector('[data-auth-status]') as HTMLElement | null;
   const emailEl = document.querySelector('[data-auth-email]') as HTMLElement | null;
   const signOutBtn = document.querySelector('[data-sign-out]') as HTMLButtonElement | null;
 
+  let signingOut = false, packed = false;
   function toLogin() {
     const here = window.location.pathname;
     if (!here.endsWith('/login') && !here.endsWith('/login/')) {
-      window.location.replace(siteUrl('login'));
+      if (!signingOut) rememberPage();             // so signing in comes back here
+      window.location.replace(siteUrl('login/'));
     }
   }
 
@@ -24,6 +28,13 @@
     if (session) {
       if (statusEl) statusEl.hidden = false;
       if (emailEl) emailEl.textContent = session.user.email ?? '';
+      if (!packed) { packed = true; keepOfflineCopies(); }
+    } else if (storedSession()) {
+      // The sign-in server could not be reached to renew this login. That is not a
+      // sign-out (a refused login is removed from the browser), so stay on the page;
+      // the client keeps trying and reports back here.
+      if (statusEl) statusEl.hidden = false;
+      if (emailEl) emailEl.textContent = `${storedSession()?.user?.email ?? ''} (offline)`;
     } else {
       if (statusEl) statusEl.hidden = true;
       toLogin();
@@ -34,10 +45,12 @@
   supabase.auth.onAuthStateChange((_e, session) => reflect(session));
 
   signOutBtn?.addEventListener('click', async () => {
-    // Don't leave the last-loaded Master cached for the next person on a shared
-    // lab machine (audit P3-6).
-    clearMasterCache();
+    // Don't leave the team's last-loaded data for the next person on a shared lab
+    // machine (audit P3-6).
+    signingOut = true;
+    clearOfflineCopies();
+    forgetPage();
     await supabase.auth.signOut();
-    window.location.replace(siteUrl('login'));
+    window.location.replace(siteUrl('login/'));
   });
 </script>

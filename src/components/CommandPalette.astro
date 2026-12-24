@@ -53,7 +53,7 @@ const index = entries.filter((e) => { const k = `${e.href}|${e.label}`; if (seen
   </div>
 </div>
 
-<style>
+<style is:global>
   #cmdk { position: fixed; inset: 0; z-index: 80; }
   #cmdk-backdrop { position: absolute; inset: 0; background: color-mix(in srgb, var(--bg) 70%, transparent); backdrop-filter: blur(2px); }
   #cmdk-panel {

@@ -1,5 +1,6 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
+import { offlineList } from './scripts/offline-list.mjs';
 
 // Base-aware paths (BRIEF §C): the site deploys to a GitHub Pages subpath now
 // (https://auhin-hub.github.io/blitz-technical-house/) and can move to a custom
@@ -12,6 +13,7 @@ export default defineConfig({
   // Static output — the front-end is static (GitHub Pages); it talks to Supabase
   // at runtime from light client islands. (Astro's default is already 'static'.)
   output: 'static',
+  integrations: [offlineList],
   build: {
     // Emit /page/index.html so the base-aware routes resolve cleanly on Pages.
     format: 'directory',

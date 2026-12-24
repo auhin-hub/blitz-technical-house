@@ -10,7 +10,7 @@ import { VD_STAGES, url } from '../lib/config';
 const pad = (n: number) => String(n).padStart(2, '0');
 ---
 <section aria-label="VD design sequence">
-  <div class="vd-flow" role="tablist">
+  <div class="vd-flow" role="group" aria-label="Design stages">
     {VD_STAGES.map((s) => (
       <button class="vd-node" type="button" data-stage={s.n} aria-current={s.n === 1 ? 'true' : 'false'}>
         <span class="n">{pad(s.n)} · <span class="gate">{s.gate}</span></span>

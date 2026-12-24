@@ -39,14 +39,22 @@ export interface WriteResult {
   lost?: boolean;
 }
 
+export interface LoadResult<T> {
+  data: T | null;
+  version: StateVersion;
+  error: string | null;
+  /** Set when there was no network and this is the copy kept on this device. */
+  cachedAt?: string;
+}
+
 export interface DocIo<T> {
-  load(): Promise<{ data: T | null; version: StateVersion; error: string | null }>;
+  load(): Promise<LoadResult<T>>;
   write(data: T, expected: StateVersion, opts: WriteOpts): Promise<WriteResult>;
   isOffline(): boolean;
 }
 
 export type DocPhase =
-  | 'loading' | 'clean' | 'dirty' | 'saving' | 'saved'
+  | 'loading' | 'clean' | 'cached' | 'dirty' | 'saving' | 'saved'
   | 'load-failed' | 'save-failed' | 'offline' | 'conflict' | 'newer';
 
 export interface DocStatus { phase: DocPhase; message?: string }
@@ -98,15 +106,18 @@ export class DocSync<T> {
   /** Read the team's copy. Null means "nothing saved yet" OR "failed": check loadFailed. */
   async load(): Promise<T | null> {
     this.set('loading');
-    let r: { data: T | null; version: StateVersion; error: string | null };
-    try { r = await this.o.io.load(); } catch (e) { r = { data: null, version: null, error: (e as Error).message || 'network error' }; }
+    const r = await this.fetch();
     if (r.error) { this.loaded = false; this.set('load-failed', r.error); return null; }
     this.version = r.version;
     this.loaded = true;
     this.conflicted = false;
     this.dirty = false;
-    this.set('clean');
+    if (r.cachedAt) this.set('cached', r.cachedAt); else this.set('clean');
     return r.data;
+  }
+
+  private async fetch(): Promise<LoadResult<T>> {
+    try { return await this.o.io.load(); } catch (e) { return { data: null, version: null, error: (e as Error).message || 'network error' }; }
   }
 
   /** The document changed on the page: save it after a pause. */
@@ -163,13 +174,23 @@ export class DocSync<T> {
 
   /** "Keep mine": knowingly write over the newer version. */
   async keepMine(): Promise<void> {
-    let r: { data: T | null; version: StateVersion; error: string | null };
-    try { r = await this.o.io.load(); } catch (e) { r = { data: null, version: null, error: (e as Error).message || 'network error' }; }
+    const r = await this.fetch();
     if (r.error) { this.set('save-failed', r.error); return; }
     this.version = r.version;
     this.conflicted = false;
     this.dirty = true;
     await this.flush();
+  }
+
+  /** Back online: send what is waiting, or find out whether the team has moved on. */
+  async reconnect(): Promise<void> {
+    if (this.dirty) { await this.flush(); return; }
+    if (!this.loaded) return;                    // the "could not load" bar has its own button
+    const r = await this.fetch();
+    if (r.error || r.cachedAt) return;           // still no real answer
+    if (this.dirty) { await this.flush(); return; }
+    await this.remote(r.version);
+    if (this.status.phase === 'cached') this.set('clean');
   }
 
   /** Try again after a failed or offline save. */

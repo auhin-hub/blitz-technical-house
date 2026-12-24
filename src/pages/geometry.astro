@@ -83,7 +83,7 @@ const SYNTH = [
       <div class="ct-col">
         <details class="synth" open style="margin-bottom:0.8rem;border:1px solid var(--rule);border-radius:var(--radius);padding:0.6rem;">
           <summary class="annot" style="cursor:pointer;">Synthesis — generate hardpoints from targets (Suspension_Geometry.xlsx)</summary>
-          <p class="ct-ref" style="margin:0.3rem 0;">Planar (front-view y/z) synthesis; longitudinal x from caster + inner-distance inputs. <strong>Generate</strong> overwrites the hardpoint table; the solver then reports target-vs-achieved. Targets are retained after hand-edits.</p>
+          <p class="ct-sub" style="margin:0.3rem 0;font-size:var(--fs-200);">Planar (front-view y/z) synthesis; longitudinal x from caster + inner-distance inputs. <strong>Generate</strong> overwrites the hardpoint table; the solver then reports target-vs-achieved. Targets are retained after hand-edits.</p>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0.25rem 0.8rem;">
             {SYNTH.map((s) => (
               <label style="font-size:var(--fs-200);display:flex;justify-content:space-between;gap:0.4rem;align-items:center;">{s.label}
@@ -196,7 +196,7 @@ const SYNTH = [
   import { numVal, setNum, toNum } from '../lib/fields';
   import { contributeMaster } from '../lib/master-write';
   import { toCsv, downloadText } from '../lib/csv';
-  import { decorateLinkedCells } from '../lib/linked';
+  import { decorateLinkedCells, watchShared } from '../lib/linked';
   import { mountCalculator } from '../lib/calc/engine';
   import { applyChartDefaults, palette, watchTheme } from '../lib/chart-theme';
 
@@ -469,6 +469,7 @@ const SYNTH = [
         : k.startsWith('sy_') ? `[data-synth="${k.slice(3)}"]` : `[data-hp="${k}"]`), v);
     }
     recompute();
+    watchShared(TOOL, document, (now) => { master = now; recompute(); });
     // ---- 3D view controls (feature review Tier 4 #11) ----
     const yawEl = document.getElementById('geo-yaw') as HTMLInputElement | null;
     const pitchEl = document.getElementById('geo-pitch') as HTMLInputElement | null;

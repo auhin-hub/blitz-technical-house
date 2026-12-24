@@ -6,7 +6,7 @@
  */
 import { supabase } from './supabase';
 import type { SpecRow } from './master';
-import { cacheMaster, readCachedMaster, looksOffline, sinceLabel } from './offline';
+import { cacheMaster, readCachedMaster, looksOffline, sinceLabel, keepCopy, readCopy } from './offline';
 import { readToolRow, mutateToolRow, isOffline } from './team-doc';
 import { sessionUserId, sendLeaving, leavingUserId } from './leaving';
 
@@ -27,6 +27,14 @@ export let masterLoadError: string | null = null;
 export async function loadMaster(): Promise<Record<string, SpecRow>> {
   masterLoadError = null;
   const out: Record<string, SpecRow> = {};
+  const offlineCopy = () => {
+    const cached = readCachedMaster<Record<string, SpecRow>>();
+    if (!cached) return null;
+    masterLoadError = `Offline — showing the Master as cached ${sinceLabel(cached.at)}. Values may have moved; saving is disabled until you reconnect.`;
+    return { ...cached.rows };
+  };
+  // The browser already knows there is no network: don't make the page wait for a timeout.
+  if (isOffline()) { const copy = offlineCopy(); if (copy) return copy; }
   let { data, error } = await supabase
     .from('vehicle_spec').select(MASTER_COLS).order('display_order', { ascending: true });
 
@@ -44,11 +52,8 @@ export async function loadMaster(): Promise<Record<string, SpecRow>> {
     // Offline (or the project is paused): fall back to the last Master this
     // browser loaded, and say how old it is — a stale shared number is only
     // acceptable when the page admits it (feature review Tier 2 #5).
-    const cached = readCachedMaster<Record<string, SpecRow>>();
-    if (cached && looksOffline(error?.message)) {
-      masterLoadError = `Offline — showing the Master as cached ${sinceLabel(cached.at)}. Values may have moved; saving is disabled until you reconnect.`;
-      return { ...cached.rows };
-    }
+    const copy = looksOffline(error?.message) ? offlineCopy() : null;
+    if (copy) return copy;
     masterLoadError = error ? error.message : 'Master unavailable (not signed in?).';
     if (error) console.error('[loadMaster]', error.message);
     return out;
@@ -185,11 +190,15 @@ export async function loadChangeLog(limit = 200): Promise<ChangeLogRow[]> {
 }
 
 /** Latest contributed outputs, keyed by their key (for the Dashboard). */
-export async function loadToolOutputsMap(): Promise<Record<string, { value: number | null; unit: string | null; label: string | null }>> {
+export type OutputsMap = Record<string, { value: number | null; unit: string | null; label: string | null }>;
+export async function loadToolOutputsMap(): Promise<OutputsMap> {
+  if (isOffline()) return readCopy<OutputsMap>('outputs')?.value ?? {};
   const { data, error } = await supabase
     .from('tool_outputs').select('key,value,unit,label,updated_at').order('updated_at', { ascending: true });
-  const out: Record<string, { value: number | null; unit: string | null; label: string | null }> = {};
+  if (error && looksOffline(error.message)) return readCopy<OutputsMap>('outputs')?.value ?? {};
+  const out: OutputsMap = {};
   if (!error && data) for (const r of data as any[]) out[r.key] = { value: r.value, unit: r.unit, label: r.label };
+  if (Object.keys(out).length) keepCopy('outputs', out);
   return out;
 }
 

@@ -171,3 +171,8 @@
 @media (pointer: coarse) {
   .ct-ref { text-decoration: underline dotted; text-underline-offset: 2px; }
 }
+
+/* A whole sentence set in the annotation style is a note, not a typical value:
+   let it wrap, and drop the "typ" prefix. */
+p.ct-ref { white-space: normal; cursor: auto; text-decoration: none; }
+p.ct-ref::before { content: none; }

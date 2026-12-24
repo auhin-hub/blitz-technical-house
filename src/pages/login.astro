@@ -34,6 +34,7 @@ import { SITE } from '../lib/config';
 
 <script>
   import { supabase, siteUrl } from '../lib/supabase';
+  import { returnUrl } from '../lib/return-to';
 
   const form = document.getElementById('login-form') as HTMLFormElement;
   const email = document.getElementById('email') as HTMLInputElement;
@@ -42,7 +43,7 @@ import { SITE } from '../lib/config';
 
   // Already signed in? Skip straight to the workspace.
   supabase.auth.getSession().then(({ data }) => {
-    if (data.session) window.location.replace(siteUrl(''));
+    if (data.session) window.location.replace(returnUrl());
   });
 
   form.addEventListener('submit', async (e) => {

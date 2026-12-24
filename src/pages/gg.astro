@@ -59,7 +59,7 @@ const ni = 'width:84px;text-align:right;font-family:var(--font-mono);background:
 
         <h3 class="ct-h3">Speed (aero expansion)</h3>
         <div style="display:flex;gap:0.6rem;align-items:center;">
-          <input type="range" id="speed" min="0" max="140" step="5" value="60" style="flex:1;accent-color:var(--amber);" />
+          <input type="range" id="speed" aria-label="Speed (km/h)" min="0" max="140" step="5" value="60" style="flex:1;accent-color:var(--amber);" />
           <span class="mono" style="min-width:72px;text-align:right;"><span id="speed-val">60</span> km/h</span>
         </div>
         <div class="ct-stats" style="margin-top:0.8rem;">
@@ -86,7 +86,7 @@ const ni = 'width:84px;text-align:right;font-family:var(--font-mono);background:
   import { fmt } from '../lib/store';
   import { teamDoc } from '../lib/team-doc';
   import { numVal, setNum } from '../lib/fields';
-  import { decorateLinkedCells, loadShared, applyInputLinks, isShared } from '../lib/linked';
+  import { decorateLinkedCells, loadShared, watchShared, applyInputLinks, isShared } from '../lib/linked';
   import { applyChartDefaults, palette, watchTheme } from '../lib/chart-theme';
   import { mountIterations } from '../lib/iterations';
 
@@ -155,6 +155,7 @@ const ni = 'width:84px;text-align:right;font-family:var(--font-mono);background:
     (document.getElementById('speed-val') as HTMLElement).textContent = (document.getElementById('speed') as HTMLInputElement).value;
 
     recompute();
+    watchShared(TOOL, document, (now) => { master = now; applyInputLinks(TOOL, document, now); recompute(); });
     document.querySelectorAll('[data-in]').forEach((el) => el.addEventListener('input', () => { recompute(); persist(); }));
     document.getElementById('speed')!.addEventListener('input', (e) => {
       (document.getElementById('speed-val') as HTMLElement).textContent = (e.target as HTMLInputElement).value;

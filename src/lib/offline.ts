@@ -33,8 +33,28 @@ export function readCachedMaster<T = unknown>(): MasterCache<T> | null {
   } catch { return null; }
 }
 
-export function clearMasterCache(): void {
-  try { localStorage.removeItem(KEY); } catch { /* ignore */ }
+/* The same idea for the tools' saved inputs and contributed results: what this
+   browser last loaded, with its age. A tool that opens at a trackside with its
+   example numbers is worse than one that opens with yesterday's real ones. */
+const COPY = 'blitz-copy:';
+
+export function keepCopy(name: string, value: unknown): void {
+  try { localStorage.setItem(COPY + name, JSON.stringify({ at: new Date().toISOString(), value })); } catch { /* as above */ }
+}
+
+export function readCopy<T>(name: string): { at: string; value: T } | null {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(COPY + name) ?? 'null') as { at: string; value: T } | null;
+    return parsed && parsed.at ? parsed : null;
+  } catch { return null; }
+}
+
+/** Signing out leaves nothing of the team's data in this browser. */
+export function clearOfflineCopies(): void {
+  try {
+    localStorage.removeItem(KEY);
+    for (const k of Object.keys(localStorage)) if (k.startsWith(COPY)) localStorage.removeItem(k);
+  } catch { /* ignore */ }
 }
 
 /** Is this a "the network is not there" failure rather than a real server error? */
