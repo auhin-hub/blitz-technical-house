@@ -3,35 +3,60 @@
  *
  * Why: at a competition the pit wifi is unreliable, and the calculators are pure
  * functions that don't need a server to run. With this, the site opens and the
- * tools compute from the last-known Master (cached by src/lib/offline.ts) while
+ * tools compute from the last-known data (kept by src/lib/offline.ts) while
  * offline; anything that needs the network says so instead of hanging.
  *
  * Strategy:
- *   - navigations: network first, fall back to the cached page, then to any
- *     cached page so you at least land somewhere useful;
- *   - built assets (/_astro/*, icons, data, templates): cache first, since Astro
- *     fingerprints their filenames — a new build fetches new URLs;
+ *   - on install: keep every page and script of this build (about 0.7 MB over the
+ *     air, once; later builds only fetch what changed). It used to keep just the
+ *     pages you had already opened, which is no help with a tool you need for the
+ *     first time in the paddock;
+ *   - navigations: network first, fall back to the kept page when the network is
+ *     gone or takes more than a few seconds;
+ *   - built assets (/_astro/*): cache first, since Astro fingerprints their
+ *     filenames — a new build fetches new URLs;
  *   - everything else (Supabase, fonts): straight to the network, never cached.
- *     Shared state must never be served stale from here; the Master cache is an
+ *     Shared state must never be served stale from here; the offline copies are an
  *     explicit, timestamped, clearly-labelled thing in app code instead.
  *
- * The cache name carries a version; bump it to retire old entries.
+ * VERSION and PAGES are filled in by the build (astro.config.mjs), so there is no
+ * number to remember to bump.
  */
-const VERSION = 'blitz-v9';  // bumped: Readiness assignment + Team & roles
+const VERSION = 'blitz-dev'; /* @build:version */
+const PAGES = []; /* @build:pages */
 const SCOPE = new URL(self.registration.scope);
 const BASE = SCOPE.pathname.replace(/\/+$/, '');
 const p = (path) => `${BASE}/${path.replace(/^\/+/, '')}`;
+const SLOW_MS = 5000;
 
-// The shell worth having before you lose signal. Kept short on purpose: every
-// entry is a build-time URL that must exist, or install fails.
-const PRECACHE = [p(''), p('vehicle-spec'), p('readiness'), p('offline.html'), p('icons/blitz-icon.svg')];
+// Needed first, in case the signal goes before the rest has arrived.
+const SHELL = [p(''), p('offline.html'), p('icons/blitz-icon.svg')];
+
+/** One page, one cache entry: /brakes, /brakes/ and /brakes/?x=1 are the same file. */
+const pageKey = (url) => {
+  const path = new URL(url).pathname;
+  return /\.[a-z0-9]+$/i.test(path) || path.endsWith('/') ? path : `${path}/`;
+};
+
+async function keep(cache, url) {
+  if (await cache.match(url)) return;
+  // A fingerprinted file from the previous build is still right: copy, don't download.
+  const old = url.startsWith(`${BASE}/_astro/`) ? await caches.match(url) : null;
+  if (old) { await cache.put(url, old); return; }
+  const res = await fetch(new Request(url, { cache: 'reload' }));
+  if (res.ok && !res.redirected) await cache.put(url, res);
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(VERSION);
-    // addAll is all-or-nothing, so add individually: one missing page must not
-    // stop the whole worker from installing.
-    await Promise.all(PRECACHE.map((u) => cache.add(new Request(u, { cache: 'reload' })).catch(() => {})));
+    // One missing file must not stop the whole worker from installing.
+    await Promise.all(SHELL.map((u) => keep(cache, u).catch(() => {})));
+    const lean = self.navigator.connection && self.navigator.connection.saveData;
+    const queue = lean ? [] : PAGES.map(p);
+    await Promise.all(Array.from({ length: 6 }, async () => {
+      while (queue.length) await keep(cache, queue.shift()).catch(() => {});
+    }));
     self.skipWaiting();
   })());
 });
@@ -39,7 +64,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const names = await caches.keys();
-    await Promise.all(names.filter((n) => n !== VERSION).map((n) => caches.delete(n)));
+    await Promise.all(names.filter((n) => n.startsWith('blitz-') && n !== VERSION).map((n) => caches.delete(n)));
     await self.clients.claim();
   })());
 });
@@ -69,16 +94,25 @@ self.addEventListener('fetch', (event) => {
 
   if (req.mode === 'navigate') {
     event.respondWith((async () => {
-      try {
-        const fresh = await fetch(req);
-        const cache = await caches.open(VERSION);
-        cache.put(req, fresh.clone());
+      const cache = await caches.open(VERSION);
+      const key = pageKey(req.url);
+      const network = fetch(req).then((fresh) => {
+        // Only a real page is worth keeping: a 404 or a redirect stored here would
+        // come back as "the page" the next time there is no signal.
+        if (fresh.ok && !fresh.redirected) event.waitUntil(cache.put(key, fresh.clone()).catch(() => {}));
         return fresh;
+      });
+      const kept = await cache.match(key);
+      try {
+        if (!kept) return await network;
+        // Wifi that is "connected" but dead would otherwise hang for a minute.
+        const slow = new Promise((done) => setTimeout(() => done(null), SLOW_MS));
+        const first = await Promise.race([network, slow]);
+        network.catch(() => {});
+        return first ?? kept;
       } catch (err) {
-        const cache = await caches.open(VERSION);
-        return (await cache.match(req, { ignoreSearch: true }))
+        return kept
           ?? (await cache.match(p('offline.html')))
-          ?? (await cache.match(p('')))
           ?? new Response('Offline and this page was never cached.', { status: 503, headers: { 'content-type': 'text/plain' } });
       }
     })());

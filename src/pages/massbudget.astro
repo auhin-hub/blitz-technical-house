@@ -120,7 +120,7 @@ const LINKED = [
   import { loadMaster, fmt } from '../lib/store';
   import { teamDoc } from '../lib/team-doc';
   import { contributeMaster } from '../lib/master-write';
-  import { decorateLinkedCells } from '../lib/linked';
+  import { decorateLinkedCells, watchShared } from '../lib/linked';
   import { mountListControls } from '../lib/list-controls';
   import { esc } from '../lib/html';
   import { toCsv, parseCsv, missingColumns } from '../lib/csv';
@@ -296,6 +296,7 @@ const LINKED = [
 
     renderRows();
     recompute();
+    watchShared(TOOL, document, (now) => { master = now; recompute(); });
 
     document.getElementById('mb-add')!.addEventListener('click', () => { rows.push(emptyRow()); renderRows(); persist(); });
     document.getElementById('mb-reset')!.addEventListener('click', () => { if (!confirm('Replace all rows with the default component set?')) return; rows = seedRows(); renderRows(); recompute(); persist(); });

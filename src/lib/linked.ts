@@ -11,6 +11,8 @@ import type { SpecRow } from './master';
 import { fmt, masterLoadError, loadMaster, loadToolOutputsMap } from './store';
 import { linksOf, hasResultLinks } from './input-links';
 import { toNum } from './fields';
+import { subscribeLive, liveToast, describeBurst } from './realtime';
+import { PUBLISHED } from './publish';
 
 /**
  * If the Master failed to load (or loaded degraded — e.g. migration 0008 not run),
@@ -64,6 +66,41 @@ export async function loadShared(tool: string): Promise<{ rows: Record<string, S
   for (const [k, v] of Object.entries(rows)) shared[k] = toNum(v.value);
   for (const [k, v] of Object.entries(outs)) shared[k] = toNum((v as { value: number | null }).value);
   return { rows, shared };
+}
+
+/**
+ * Keep a page's shared numbers fresh while it is open: a teammate's Vehicle Spec
+ * edit, a re-contributed result, or coming back online. (mountCalculator does this
+ * for its own tools; this is for the pages with their own layout.) If the numbers
+ * cannot be read, the page keeps the ones it has.
+ */
+export function watchShared(tool: string, scope: ParentNode, refresh: (shared: Record<string, number>) => void): void {
+  const links = Object.values(linksOf(tool));
+  const shown = new Set(links.filter((l) => l.from === 'spec').map((l) => l.key));
+  scope.querySelectorAll<HTMLElement>('[data-master]').forEach((el) => shown.add(el.dataset.master!));
+  const results = new Set(links.filter((l) => l.from === 'result').map((l) => l.key));
+  const pull = async () => {
+    const { rows, shared } = await loadShared(tool);
+    if (!Object.keys(rows).length) { showMasterAlert(); return; }
+    decorateLinkedCells(scope, rows);
+    refresh(shared);
+  };
+  window.addEventListener('online', () => void pull());
+  if (results.size) window.addEventListener(PUBLISHED, (e) => { if ((e as CustomEvent<string[]>).detail.some((k) => results.has(k))) void pull(); });
+  subscribeLive({
+    name: `shared-${tool}`,
+    tables: results.size ? ['vehicle_spec', 'tool_outputs'] : ['vehicle_spec'],
+    onChange: async (events) => {
+      const key = (e: { row: Record<string, any> | null; old: Record<string, any> | null }) => (e.row?.key ?? e.old?.key) as string;
+      const spec = events.filter((e) => e.table === 'vehicle_spec');
+      const outs = events.filter((e) => e.table === 'tool_outputs' && results.has(key(e)));
+      if (!spec.length && !outs.length) return;
+      await pull();
+      const seen = spec.filter((e) => shown.has(key(e)));
+      if (seen.length) liveToast(`Vehicle Spec changed (${describeBurst(seen)}) — recalculated.`);
+      else if (outs.length) liveToast('A linked tool result was re-contributed — recalculated.');
+    },
+  });
 }
 
 /** Is this box showing somebody else's number (so: don't save it as ours)? */

@@ -78,6 +78,30 @@ const year = new Date().getFullYear();
       </footer>
     )}
 
+    <!-- A table that scrolls sideways has to be reachable without a mouse: give the
+         scrolling box a tab stop and a name, but only while it really scrolls and
+         has nothing focusable inside. -->
+    <script>
+      const SCROLLERS = '.ct-wrap, .rp-wrap, .mapbox, .mxwrap, [style*="overflow-x:auto"], [style*="overflow:auto"], [data-scroll-x]';
+      const mark = () => document.querySelectorAll<HTMLElement>(SCROLLERS).forEach((el) => {
+        const scrolls = el.clientWidth > 0 && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1);
+        const needs = scrolls && !el.querySelector('a[href], button:enabled, input:enabled, select:enabled, textarea:enabled, [tabindex]:not([tabindex="-1"])');
+        if (needs && !el.hasAttribute('tabindex')) {
+          el.tabIndex = 0; el.dataset.autoTab = '';
+          if (!el.hasAttribute('role')) { el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Table, scrolls sideways'); }
+        } else if (!needs && el.dataset.autoTab !== undefined) {
+          el.removeAttribute('tabindex'); delete el.dataset.autoTab;
+          if (el.getAttribute('role') === 'group') { el.removeAttribute('role'); el.removeAttribute('aria-label'); }
+        }
+      });
+      let queued = 0;
+      const later = () => { clearTimeout(queued); queued = window.setTimeout(mark, 250); };
+      const main = document.getElementById('main');
+      if (main) new MutationObserver(later).observe(main, { childList: true, subtree: true, attributeFilter: ['hidden', 'open'] });
+      window.addEventListener('resize', later);
+      later();
+    </script>
+
     <!-- Offline shell. Registered after load so it never delays first paint, and
          only on https/localhost (service workers are refused elsewhere). -->
     <script is:inline define:vars={{ swPath: url('sw.js'), swScope: url('') }}>

@@ -87,7 +87,7 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
         </div>
 
         <h3 class="ct-h3">Damper catalog</h3>
-        <select id="damper-preset" style={sel}>
+        <select id="damper-preset" style={sel} aria-label="Damper catalog">
           <option value="">— reference only —</option>
           {Object.keys(DAMPER_PRESETS).map((n) => <option value={n}>{n}</option>)}
         </select>
@@ -123,7 +123,7 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
   import { teamDoc } from '../lib/team-doc';
   import { publishOutputs, outNum } from '../lib/publish';
   import { numVal, setNum } from '../lib/fields';
-  import { decorateLinkedCells, loadShared, applyInputLinks, isShared } from '../lib/linked';
+  import { decorateLinkedCells, loadShared, watchShared, applyInputLinks, isShared } from '../lib/linked';
   import { applyChartDefaults, palette, watchTheme } from '../lib/chart-theme';
   import { mountIterations } from '../lib/iterations';
 
@@ -187,6 +187,7 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
     applyInputLinks(TOOL, document, shared, saved);
 
     recompute(); recomputeMr();
+    watchShared(TOOL, document, (now) => { master = now; applyInputLinks(TOOL, document, now); recompute(); });
     document.querySelectorAll('[data-in]').forEach((el) => el.addEventListener('input', () => { recompute(); persist(); }));
     ['mr-ld', 'mr-thd', 'mr-lp', 'mr-thp', 'mr-share'].forEach((id) => document.getElementById(id)!.addEventListener('input', recomputeMr));
     document.getElementById('mr-apply')!.addEventListener('click', () => {

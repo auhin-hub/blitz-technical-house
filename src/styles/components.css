@@ -56,8 +56,8 @@
 /* Heritage (maroon) variant — Blitz-identity actions (sign-off, home). */
 .btn-heritage {
   --_fg: #fff;
-  background: var(--heritage);
-  border-color: var(--heritage);
+  background: var(--heritage-fill);
+  border-color: var(--heritage-fill);
   color: #fff;
 }
 .btn-ghost { background: transparent; border-color: var(--rule); }
@@ -276,7 +276,12 @@
 
 /* Mobile: collapse the nav behind the hamburger. */
 @media (max-width: 760px) {
-  .nav-toggle { display: inline-flex; margin-left: auto; }
+  .nav-toggle { display: inline-flex; }
+  /* One header row on a phone: the name gives way, not the buttons. */
+  .masthead-inner { gap: 0.5rem; }
+  .brand { flex: 1 1 0; min-width: 0; }
+  .brand .wordmark { min-width: 0; }
+  .brand .wordmark small { letter-spacing: 0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .theme-toggle { order: 2; }
   .nav-collapse {
     order: 3; flex-basis: 100%; width: 100%;

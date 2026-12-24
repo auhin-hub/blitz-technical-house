@@ -94,29 +94,29 @@ const ltNi = 'width:84px;text-align:right;font-family:var(--font-mono);backgroun
       <span>Unsprung/corner <span class="field field-linked mono" data-master="unsprung_corner">—</span> kg</span>
       <span>Rear RC height <span class="field field-linked mono" data-master="rear_rc_height">—</span> mm</span>
     </div>
-    <div class="ct-body" style="display:grid;grid-template-columns:1fr 1fr;gap:0.4rem 1.5rem;align-items:start;margin-top:0.7rem;">
+    <div class="ct-body" style="margin-top:0.7rem;">
       <div>
         <h3 class="ct-h3">Inputs</h3>
-        <table class="ct-table"><tbody>
+        <div class="ct-wrap"><table class="ct-table"><tbody>
           <tr><td>Lateral accel ay</td><td class="ct-num"><input type="number" step="any" data-in="ay" value="1.5" style={ltNi} aria-label="Lateral accel ay" /></td><td class="ct-unit">g</td></tr>
           <tr><td>RC height front</td><td class="ct-num"><input type="number" step="any" data-in="rcFront" value="30" style={ltNi} aria-label="RC height front" /></td><td class="ct-unit">mm</td></tr>
           <tr><td>RC height rear</td><td class="ct-num"><input type="number" step="any" data-in="rcRear" value="45" style={ltNi} aria-label="RC height rear" /></td><td class="ct-unit">mm</td></tr>
           <tr><td>Roll stiffness front</td><td class="ct-num"><input type="number" step="any" data-in="kRollFront" value="450" style={ltNi} aria-label="Roll stiffness front" /></td><td class="ct-unit">N·m/deg</td></tr>
           <tr><td>Roll stiffness rear</td><td class="ct-num"><input type="number" step="any" data-in="kRollRear" value="350" style={ltNi} aria-label="Roll stiffness rear" /></td><td class="ct-unit">N·m/deg</td></tr>
           <tr><td>Unsprung CG height</td><td class="ct-num"><input type="number" step="any" data-in="unsprungCog" value="228" style={ltNi} aria-label="Unsprung CG height" /></td><td class="ct-unit">mm</td></tr>
-        </tbody></table>
+        </tbody></table></div>
         <p class="ct-ref" style="margin-top:0.4rem;">RC heights from Geometry; whole-axle roll stiffness (springs, bars and tyres) from the Balance card above, once it is contributed.</p>
       </div>
       <div>
         <div class="ct-stats"><div class="ct-stat"><span class="annot">Achieved TLLTD (front)</span><div class="val"><span class="field field-computed mono" data-out="tlltdFront">—</span></div><span class="ct-ref">typ 0.45–0.55</span></div></div>
         <h3 class="ct-h3" style="margin-top:0.5rem;">Load transfer / corner loads</h3>
-        <table class="ct-table"><tbody>
+        <div class="ct-wrap"><table class="ct-table"><tbody>
           <tr><td>ΔW front / rear</td><td class="ct-num"><span class="field field-computed mono" data-out="dWFront">—</span></td><td class="ct-num"><span class="field field-computed mono" data-out="dWRear">—</span></td><td class="ct-unit">N</td></tr>
           <tr><td>Front outer / inner</td><td class="ct-num"><span class="field field-computed mono" data-out="frontOuter">—</span></td><td class="ct-num"><span class="field field-computed mono" data-out="frontInner">—</span></td><td class="ct-unit">N</td></tr>
           <tr><td>Body roll, with bars and tyres</td><td class="ct-num"><span class="field field-computed mono" data-out="rollGradient">—</span></td><td class="ct-num"></td><td class="ct-unit">deg/g</td></tr>
           <tr><td>Sprung CG height / roll lever</td><td class="ct-num"><span class="field field-computed mono" data-out="sprungCog">—</span></td><td class="ct-num"><span class="field field-computed mono" data-out="rollLever">—</span></td><td class="ct-unit">mm</td></tr>
           <tr><td>Rear outer / inner</td><td class="ct-num"><span class="field field-computed mono" data-out="rearOuter">—</span></td><td class="ct-num"><span class="field field-computed mono" data-out="rearInner">—</span></td><td class="ct-unit">N</td></tr>
-        </tbody></table>
+        </tbody></table></div>
         <h3 class="ct-h3" style="margin-top:0.5rem;">Contribute to Master</h3>
         <p style="color:var(--ink-2);font-size:var(--fs-300);">Shares the achieved TLLTD with the report and the set-up sheet. The target in Vehicle Spec stays as you set it.</p>
         <button class="btn btn-heritage" type="button" data-contribute style="margin-top:0.4rem;">Contribute achieved TLLTD</button>
@@ -134,7 +134,7 @@ const ltNi = 'width:84px;text-align:right;font-family:var(--font-mono);backgroun
   import { teamDoc } from '../lib/team-doc';
   import { publishOutputs, outNum } from '../lib/publish';
   import { numVal, setNum } from '../lib/fields';
-  import { decorateLinkedCells, loadShared, applyInputLinks, isShared } from '../lib/linked';
+  import { decorateLinkedCells, loadShared, watchShared, applyInputLinks, isShared } from '../lib/linked';
   import { rollStiffness } from '../lib/calc/sprung';
   import { applyChartDefaults, palette, watchTheme } from '../lib/chart-theme';
   import { mountIterations } from '../lib/iterations';
@@ -220,6 +220,12 @@ const ltNi = 'width:84px;text-align:right;font-family:var(--font-mono);backgroun
     [caFEl, caREl].forEach((el) => el.addEventListener('input', () => { caAuto = false; }));
 
     recompute();
+    watchShared(TOOL, BR, (now) => {
+      master = now;
+      applyInputLinks(TOOL, BR, now);
+      if (caAuto && Number.isFinite(now.corner_stiffness)) { caFEl.value = String(now.corner_stiffness * 2); caREl.value = caFEl.value; }
+      recompute();
+    });
     BR.querySelectorAll('[data-in]').forEach((el) => el.addEventListener('input', () => { recompute(); persist(); }));
 
     document.getElementById('bal-contribute')!.addEventListener('click', () => {

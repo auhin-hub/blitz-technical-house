@@ -25,9 +25,9 @@ import Crumbs from '../components/Crumbs.astro';
   </div>
 </Base>
 
-<style>
+<style is:global>
   @media print {
-    [data-noprint], .masthead, nav, footer { display: none !important; }
+    [data-noprint], .masthead, nav, footer, #live-toasts, .skip-link { display: none !important; }
     .card { border: none !important; box-shadow: none !important; padding: 0 !important; }
     body { background: #fff; }
   }
@@ -107,7 +107,7 @@ import Crumbs from '../components/Crumbs.astro';
     let html = `<h2 style="font-size:var(--fs-700);">Setup sheet <span class="mono" style="font-size:var(--fs-300);color:var(--ink-3);">— ${new Date().toLocaleDateString()}</span></h2>`;
     sheetRows = [];
     for (const g of groups) {
-      html += `<h3 class="ct-h3" style="margin-top:0.9rem;">${g}</h3><table><tbody>`;
+      html += `<h3 class="ct-h3" style="margin-top:0.9rem;">${g}</h3><div class="ct-wrap"><table><tbody>`;
       for (const d of defs.filter((x) => x.group === g)) {
         let valCell: string;
         if (d.manualKey) {
@@ -118,7 +118,7 @@ import Crumbs from '../components/Crumbs.astro';
         html += `<tr><td>${d.label}</td><td style="text-align:right;">${valCell}</td><td class="annot" style="color:var(--ink-3);">${d.source}</td></tr>`;
         sheetRows.push({ group: g, label: d.label, value: d.manualKey ? (manual[d.manualKey] ?? '') + ' ' + (d.unit ?? '') : d.value, source: d.source });
       }
-      html += `</tbody></table>`;
+      html += `</tbody></table></div>`;
     }
     bodyEl.innerHTML = html;
 

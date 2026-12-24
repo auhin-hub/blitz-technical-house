@@ -39,13 +39,13 @@ const PARAMS = [
   <div style="display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:1.25rem;align-items:start;margin-top:1rem;" class="ls-grid">
     <div class="card">
       <h2 style="font-size:var(--fs-600);">Car parameters</h2>
-      <table class="ct-table" style="margin-top:0.4rem;"><tbody>
+      <div class="ct-wrap"><table class="ct-table" style="margin-top:0.4rem;"><tbody>
         {PARAMS.map((p) => (
           <tr><td>{p.label} {p.ref && <span class="ct-ref">({p.ref})</span>}</td>
             <td class="ct-num"><input type="number" step="any" data-in={p.key} value={p.val} style={ni} aria-label={p.label} /></td>
             <td class="ct-unit">{p.unit}</td></tr>
         ))}
-      </tbody></table>
+      </tbody></table></div>
 
       <h2 style="font-size:var(--fs-600);margin-top:1rem;">Track</h2>
       <div id="ls-ctrls"></div>
@@ -100,7 +100,7 @@ const PARAMS = [
   import { teamDoc } from '../lib/team-doc';
   import { publishOutputs, outNum } from '../lib/publish';
   import { numVal, setNum } from '../lib/fields';
-  import { decorateLinkedCells, loadShared, applyInputLinks, isShared } from '../lib/linked';
+  import { decorateLinkedCells, loadShared, watchShared, applyInputLinks, isShared } from '../lib/linked';
   import { mountListControls } from '../lib/list-controls';
   import { toCsv, parseCsv, missingColumns } from '../lib/csv';
   import { applyChartDefaults, palette, watchTheme } from '../lib/chart-theme';
@@ -203,6 +203,7 @@ const PARAMS = [
     track = Array.isArray(saved?.track) && saved.track.length ? saved.track : SEED_TRACK.map((s) => ({ ...s }));
     renderTrack();
     recompute();
+    watchShared(TOOL, document, (now) => { mass = now.mass_total ?? NaN; applyInputLinks(TOOL, document, now); recompute(); });
 
     document.querySelectorAll('[data-in]').forEach((el) => el.addEventListener('input', () => { recompute(); persist(); }));
     lapsEl.addEventListener('input', () => { recompute(); persist(); });
