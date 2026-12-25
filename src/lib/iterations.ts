@@ -161,7 +161,7 @@ export function mountIterations(opts: IterationOpts): void {
     listEl.innerHTML = iters.map((it) => `
       <div class="iters-row${it.final ? ' is-final' : ''}">
         <input type="checkbox" data-pick="${esc(it.id)}" aria-label="Select ${esc(it.name)}"${selected.has(it.id) ? ' checked' : ''} />
-        <button class="iters-star" data-star="${esc(it.id)}" title="${it.final ? 'The final setup — loaded into the tool' : 'Mark as the final setup (loads it + shares via Contribute)'}" aria-pressed="${!!it.final}">${it.final ? '★' : '☆'}</button>
+        <button class="iters-star" data-star="${esc(it.id)}" title="${it.final ? 'The final setup — loaded into the tool' : 'Mark as the final setup (loads it + shares it with Save to car)'}" aria-pressed="${!!it.final}">${it.final ? '★' : '☆'}</button>
         <button class="iters-name" data-rename="${esc(it.id)}" title="Rename">${esc(it.name)}</button>
         <span class="mono iters-when">${new Date(it.at).toLocaleString()}</span>
         <button class="btn btn-ghost" data-load="${esc(it.id)}" title="Load these inputs into the tool">Load</button>

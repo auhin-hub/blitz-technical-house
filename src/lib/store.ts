@@ -30,7 +30,7 @@ export async function loadMaster(): Promise<Record<string, SpecRow>> {
   const offlineCopy = () => {
     const cached = readCachedMaster<Record<string, SpecRow>>();
     if (!cached) return null;
-    masterLoadError = `Offline — showing the Master as cached ${sinceLabel(cached.at)}. Values may have moved; saving is disabled until you reconnect.`;
+    masterLoadError = `Offline — showing the car numbers as cached ${sinceLabel(cached.at)}. Values may have moved; saving is disabled until you reconnect.`;
     return { ...cached.rows };
   };
   // The browser already knows there is no network: don't make the page wait for a timeout.
@@ -44,7 +44,7 @@ export async function loadMaster(): Promise<Record<string, SpecRow>> {
     const legacy = await supabase
       .from('vehicle_spec').select(MASTER_COLS_LEGACY).order('display_order', { ascending: true });
     if (!legacy.error && legacy.data) {
-      masterLoadError = 'Master loaded without text keys — run migration 0008 (vehicle_spec.text_value).';
+      masterLoadError = 'Vehicle Spec loaded without text keys — run migration 0008 (vehicle_spec.text_value).';
       data = legacy.data as any; error = null;
     }
   }
@@ -54,13 +54,13 @@ export async function loadMaster(): Promise<Record<string, SpecRow>> {
     // acceptable when the page admits it (feature review Tier 2 #5).
     const copy = looksOffline(error?.message) ? offlineCopy() : null;
     if (copy) return copy;
-    masterLoadError = error ? error.message : 'Master unavailable (not signed in?).';
+    masterLoadError = error ? error.message : 'Vehicle Spec unavailable (not signed in?).';
     if (error) console.error('[loadMaster]', error.message);
     return out;
   }
   // Signed out, row-level security answers with an empty list and no error. That is
   // not "the Master is empty": caching it would replace the good offline copy.
-  if (!data.length) { masterLoadError = 'Master unavailable (not signed in?).'; return out; }
+  if (!data.length) { masterLoadError = 'Vehicle Spec unavailable (not signed in?).'; return out; }
   for (const r of data as any[]) out[r.key] = r as SpecRow;
   cacheMaster(out);
   return out;

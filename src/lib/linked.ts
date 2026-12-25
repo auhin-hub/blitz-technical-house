@@ -75,7 +75,7 @@ export function markOutOfDate(el: HTMLElement, key: string): void {
   if (!moved) { note?.remove(); return; }
   if (!note) { note = document.createElement('span'); note.className = 'stale-note'; el.after(note); }
   note.textContent = 'out of date';
-  note.title = `${movedText(moved)}. Open the tool it comes from and contribute again.`;
+  note.title = `${movedText(moved)}. Open the tool it comes from and press Save to car again.`;
 }
 
 /** Vehicle Spec values and contributed results in one flat map; anything unset is NaN. */
@@ -118,7 +118,7 @@ export function watchShared(tool: string, scope: ParentNode, refresh: (shared: R
       await pull();
       const seen = spec.filter((e) => shown.has(key(e)));
       if (seen.length) liveToast(`Vehicle Spec changed (${describeBurst(seen)}) — recalculated.`);
-      else if (outs.length) liveToast('A linked tool result was re-contributed — recalculated.');
+      else if (outs.length) liveToast('A linked tool result changed — recalculated.');
     },
   });
 }

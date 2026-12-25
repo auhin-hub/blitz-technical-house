@@ -20,7 +20,7 @@ type Entry = { label: string; hint: string; href: string; kind: string };
 // the moment it is registered — no second list to keep in step.
 const entries: Entry[] = [
   { label: 'Home', hint: 'dashboard', href: url(''), kind: 'page' },
-  { label: 'Vehicle Spec', hint: 'shared Master store', href: url('vehicle-spec'), kind: 'page' },
+  { label: 'Vehicle Spec', hint: 'every shared car number', href: url('vehicle-spec'), kind: 'page' },
   ...DISCIPLINES.map((d) => ({ label: d.title, hint: 'team', href: url(d.slug), kind: 'discipline' })),
   ...DISCIPLINES.flatMap((d) =>
     d.tools.map((t) => ({ label: t.title, hint: `${t.href ? 'page' : 'tool'} · ${d.title}${t.rare ? ' · rarely used' : ''}`, href: toolHref(d, t), kind: 'tool' })),

@@ -495,7 +495,7 @@ export async function mountStudio(): Promise<void> {
         { key: 'seat_back_angle', label: 'Seat-back angle', unit: 'deg', value: outNum(state.cockpit.seatBackDeg) },
       ],
     });
-    if (done) set(`Contributed ✓ (${q.d.name || 'driver'})`, true);
+    if (done) set(`Saved to car ✓ (${q.d.name || 'driver'})`, true);
   });
 
   function renderAngles(): void {

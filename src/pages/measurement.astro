@@ -26,7 +26,7 @@ import CalcTool from '../components/CalcTool.astro';
       outputs={[{ key: 'cogAboveAxle', label: 'CoG above axle line', unit: 'mm' }]}
       stats={[{ key: 'cogHeight', label: 'CoG height', unit: 'mm' }]} />
     <p id="cog-write" data-cog-write hidden style="margin-top:0.6rem;">
-      <button class="btn btn-heritage" type="button" id="cog-contribute">Write measured CoG height → Master</button>
+      <button class="btn btn-heritage" type="button" id="cog-contribute">Save measured CoG height to car</button>
       <span class="mono" id="cog-status" style="margin-left:0.6rem;font-size:var(--fs-200);color:var(--ink-3);"></span>
       <span style="display:block;color:var(--ink-2);font-size:var(--fs-300);margin-top:0.3rem;">Replaces <span class="mono">cog_height</span>. Test with the driver (or ballast) in, as Vehicle Spec's mass includes the driver.</span>
     </p>
@@ -51,7 +51,7 @@ import CalcTool from '../components/CalcTool.astro';
          estimate in Master (handoff P1.2). Custom section so it writes
          vehicle_spec.yaw_inertia directly (honouring freezes), not tool_outputs. -->
     <section id="trifilar" class="ct">
-      <header class="ct-head"><h2>Trifilar pendulum — yaw inertia</h2><span class="badge">§9</span></header>
+      <header class="ct-head"><h2>Trifilar pendulum — yaw inertia</h2><!-- §9 --></header>
       <p class="ct-sub">Hang the car (or a sub-assembly) on three equal wires and time the yaw oscillation. Izz = m·g·r²·T² / (4π²·L). Measures the real yaw inertia — the point-mass MassBudget estimate under-counts it.</p>
       <div class="ct-body" style="margin-top:0.6rem;">
         <div>
@@ -65,9 +65,9 @@ import CalcTool from '../components/CalcTool.astro';
         </div>
         <div>
           <div class="ct-stats"><div class="ct-stat"><span class="annot">Measured yaw inertia</span><div class="val"><span class="field field-computed mono" data-out="izz">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> kg·m²</span></div></div></div>
-          <h3 class="ct-h3" style="margin-top:0.6rem;">Write to Master</h3>
+          <h3 class="ct-h3" style="margin-top:0.6rem;">Share the result</h3>
           <p style="color:var(--ink-2);font-size:var(--fs-300);">Overwrites <span class="mono">yaw_inertia</span> with this measured value (unfreeze it first if locked).</p>
-          <button class="btn btn-heritage" type="button" id="trifilar-contribute" style="margin-top:0.4rem;">Write measured Izz → Master</button>
+          <button class="btn btn-heritage" type="button" id="trifilar-contribute" style="margin-top:0.4rem;">Save measured yaw inertia to car</button>
           <span class="mono" id="trifilar-status" style="margin-left:0.6rem;font-size:var(--fs-200);color:var(--ink-3);"></span>
           <p class="mono" data-save-status style="margin-top:0.6rem;font-size:var(--fs-200);color:var(--ink-3);"></p>
         </div>
@@ -102,7 +102,7 @@ import CalcTool from '../components/CalcTool.astro';
       if (!Number.isFinite(v)) return say('Enter valid inputs first.', 'var(--heritage)');
       say('Saving…', 'var(--ink-3)');
       const err = await contributeMaster(key, +v.toFixed(digits));
-      say(err ? 'Not written: ' + err : 'Written to Master ✓', err ? 'var(--heritage)' : 'var(--state-linked)');
+      say(err ? 'Not saved: ' + err : 'Saved to car ✓', err ? 'var(--heritage)' : 'var(--state-linked)');
     });
   }
   const inputsOf = (id: string) => Object.fromEntries([...document.querySelectorAll<HTMLInputElement>(`#${id} [data-in]`)].map((el) => [el.dataset.in!, numVal(el)]));

@@ -31,13 +31,13 @@ export async function publishOutputs(o: {
   doc?: Pick<TeamDoc<unknown>, 'loadFailed' | 'neverSaved'>;
 }): Promise<boolean> {
   const say = (text: string, colour: string) => { if (o.status) { o.status.textContent = text; o.status.style.color = colour; } };
-  if (o.doc?.loadFailed) { say("Not contributed: this tool's saved inputs did not load. Reload the page first.", 'var(--heritage)'); return false; }
+  if (o.doc?.loadFailed) { say("Not saved to the car: this tool's saved inputs did not load. Reload the page first.", 'var(--heritage)'); return false; }
   if (isOffline()) { say(OFFLINE_WRITE, 'var(--amber-text)'); return false; }
   const ask = publishQuestion(o.outputs, !!o.doc?.neverSaved);
-  if (ask && !window.confirm(ask)) { say('Not contributed.', 'var(--ink-3)'); return false; }
+  if (ask && !window.confirm(ask)) { say('Not saved to the car.', 'var(--ink-3)'); return false; }
   say('Saving…', 'var(--ink-3)');
   const err = await saveToolOutputs(o.tool, o.outputs);
-  say(err ? 'Failed: ' + err : 'Contributed ✓', err ? 'var(--heritage)' : 'var(--state-linked)');
+  say(err ? 'Failed: ' + err : 'Saved to car ✓', err ? 'var(--heritage)' : 'var(--state-linked)');
   // Other tools on this same page shouldn't have to wait for the round trip.
   if (!err) window.dispatchEvent(new CustomEvent<string[]>(PUBLISHED, { detail: o.outputs.map((x) => x.key) }));
   return !err;
@@ -92,7 +92,7 @@ export function contributeButton(o: {
       note.className = 'publish-note';
       (o.button!.closest('p') ?? o.button!).after(note);
     }
-    const text = `The team still sees older numbers for: ${differs.join(', ')}. Contribute again to update them.`;
+    const text = `The team still sees older numbers for: ${differs.join(', ')}. Press Save to car again to update them.`;
     if (note.textContent !== text) note.textContent = text;
   };
   watchPublished(check);

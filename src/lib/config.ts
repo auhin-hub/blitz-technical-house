@@ -93,7 +93,7 @@ export const DISCIPLINES: Discipline[] = [
       { title: 'Lap-time simulator', href: 'lapsim', blurb: 'Point-mass lap sim on the shared values.' },
       { title: 'Acceleration (75 m)', href: 'lapsim#accel', blurb: 'Time and trap speed from one steady acceleration — a section of the Lap-time simulator.', rare: true },
       { title: 'Grip budget', href: 'gg#grip', blurb: 'Share of the friction circle in use — a section of the g–g diagram.', rare: true },
-      { title: 'Coupling & sensitivity', href: 'sensitivity', blurb: 'Change one Master number, see which results move.' },
+      { title: 'Coupling & sensitivity', href: 'sensitivity', blurb: 'Change one car number, see which results move.' },
       { title: 'Measurement', href: 'measurement', blurb: 'CoG tilt-test, corner-weight, quarter-car, trifilar Izz.' },
       { title: 'Setup sheet', href: 'setup-sheet', blurb: 'Trackside setup record.' },
     ],
@@ -105,7 +105,7 @@ export const DISCIPLINES: Discipline[] = [
     workbook: 'Blitz_Chassis_WorkingFile.xlsx',
     built: true,
     tools: [
-      { title: 'Impact forces', anchor: 'impact', blurb: 'Front / rear / side F = m·n·g from the Master mass.', spec: 'TOOL_SPECS §2c' },
+      { title: 'Impact forces', anchor: 'impact', blurb: 'Front / rear / side F = m·n·g from the total mass.', spec: 'TOOL_SPECS §2c' },
       { title: 'Torsional & relative stiffness', anchor: 'stiffness', blurb: 'Twist test → K chassis → K sus, K vehicle, K relative.', spec: 'TOOL_SPECS §2d' },
       { title: 'Tube stress & FoS', anchor: 'tube', blurb: 'Section area, axial stress, factor of safety.', spec: 'TOOL_SPECS §2a' },
       { title: 'Component-mass tracker', anchor: 'mass', blurb: 'CAD vs measured per component → feeds MassBudget.', spec: 'TOOL_SPECS §2b' },
@@ -379,7 +379,7 @@ export interface VdStage {
 export const VD_STAGES: VdStage[] = [
   { n: 1, name: 'Set performance targets', gate: 'G0', tool: 'Targets / LapSim', href: 'lapsim',
     prerequisites: 'None — this is where you start.',
-    produces: 'Target lateral g, braking g, event focus → Master targets',
+    produces: 'Target lateral g, braking g, event focus → targets in Vehicle Spec',
     feeds: 'Everything downstream',
     guidance: 'Decide what the car must do and defend it in the design event — these set everything below.' },
   { n: 2, name: 'Fix mass targets', gate: 'G0', tool: 'MassBudget', href: 'massbudget',

@@ -5,14 +5,14 @@ import { url, VALIDATION_ROWS } from '../lib/config';
 
 const cmpText = { approx: '≈ target', max: '≤ limit', min: '≥ limit' };
 ---
-<Base title="Design report" description="One printable document: the whole Master, every contributed result, gate status and what is still floating.">
+<Base title="Design report" description="One printable document: the whole Vehicle Spec, every saved result, gate status and what is still floating.">
   <PageHead page="report" title="Design report" lede="The whole design in one document, ready to print." noprint>
     <p>
-      Everything the shared store knows, in one document you can print or save as
-      PDF: the full Master with its freeze state, every contributed tool result by
+      Everything the team has saved, in one document you can print or save as
+      PDF: the full Vehicle Spec with its freeze state, every saved tool result by
       team, gate status, what is still unfrozen, and the recent change history.
       Built for design-event prep and for the folder a judge asks for — it reads
-      the live store, so it is never out of date.
+      the live numbers, so it is never out of date.
     </p>
     <div slot="actions" class="no-print" style="display:flex;gap:0.6rem;flex-wrap:wrap;margin-top:0.8rem;align-items:center;">
       <button class="btn btn-halftone" id="rp-print">Print / save as PDF</button>
@@ -38,12 +38,12 @@ const cmpText = { approx: '≈ target', max: '≤ limit', min: '≥ limit' };
   </section>
 
   <section style="margin-bottom:1.25rem;">
-    <div class="annot-dim" style="margin-bottom:0.6rem;">1 · Vehicle Spec (the Master)</div>
+    <div class="annot-dim" style="margin-bottom:0.6rem;">1 · Vehicle Spec</div>
     <div class="card" id="rp-master"><p class="mono" style="color:var(--ink-3);">Loading…</p></div>
   </section>
 
   <section style="margin-bottom:1.25rem;">
-    <div class="annot-dim" style="margin-bottom:0.6rem;">2 · Contributed results, by team</div>
+    <div class="annot-dim" style="margin-bottom:0.6rem;">2 · Tool results saved to the car, by team</div>
     <div class="card" id="rp-outputs"><p class="mono" style="color:var(--ink-3);">Loading…</p></div>
   </section>
 
@@ -67,8 +67,8 @@ const cmpText = { approx: '≈ target', max: '≤ limit', min: '≥ limit' };
     <div class="card">
       <p style="color:var(--ink-2);font-size:var(--fs-300);max-width:74ch;margin:0 0 0.6rem;">
         Target vs achieved for the car's key design metrics — the destination for each tool's
-        <strong>Contribute to Master</strong>. Targets come from the Master or the handbook's
-        design-evaluation (EDP) limits; achieved values are whatever the tools last contributed.
+        <strong>Save to car</strong>. Targets come from Vehicle Spec or the handbook's
+        design-evaluation (EDP) limits; achieved values are whatever the tools last saved.
         Predicted now; cross-check measured on the car.
       </p>
       <div class="rp-wrap">
@@ -89,14 +89,14 @@ const cmpText = { approx: '≈ target', max: '≤ limit', min: '≥ limit' };
         </table>
       </div>
       <p class="mono no-print" style="margin:0.8rem 0 0;font-size:var(--fs-200);color:var(--ink-3);">
-        Contribute from a tool (Brakes, Springs, Geometry, Balance, …) to populate the achieved column.
+        Press Save to car in a tool (Brakes, Springs, Geometry, Balance, …) to populate the achieved column.
         Freeze governed numbers in <a href={url('vehicle-spec')}>Vehicle Spec</a>; sign gates off in <a href={url('gates')}>Gates</a>.
       </p>
     </div>
   </section>
 
   <p class="mono" style="font-size:var(--fs-200);color:var(--ink-3);">
-    Generated from the live shared store. The original Excel Master remains the
+    Generated from the live shared numbers. The original Excel Master remains the
     authoritative archive; tyre figures carry the belt-rig caveat wherever they appear.
   </p>
 </Base>
@@ -163,12 +163,12 @@ const cmpText = { approx: '≈ target', max: '≤ limit', min: '≥ limit' };
         <td style="color:var(--ink-3);">${esc(r.source ?? '')}</td>
         <td>${r.frozen ? `frozen${r.frozen_gate ? ` · ${esc(r.frozen_gate)}` : ''}` : showVal(r) === '—' ? 'not set' : 'not frozen'}</td>
       </tr>`).join('')}</tbody></table></div>`
-      : '<p class="mono" style="color:var(--ink-3);">No Master values yet.</p>';
+      : '<p class="mono" style="color:var(--ink-3);">No Vehicle Spec values yet.</p>';
   }
 
   function renderOutputs() {
     const keys = Object.keys(outputs);
-    if (!keys.length) { el('rp-outputs').innerHTML = '<p class="mono" style="color:var(--ink-3);">No tool has contributed a result yet.</p>'; return; }
+    if (!keys.length) { el('rp-outputs').innerHTML = '<p class="mono" style="color:var(--ink-3);">No tool result is saved to the car yet.</p>'; return; }
     const cells: Record<string, MasterCell> = Object.fromEntries(Object.entries(master).map(([k, v]: any) => [k, { value: v.value ?? null, text_value: v.text_value ?? null, frozen: !!v.frozen }]));
     const byTeam: Record<string, string[]> = {};
     for (const k of keys) (byTeam[TEAM_OF[k] ?? 'Other'] ||= []).push(k);
@@ -238,9 +238,9 @@ const cmpText = { approx: '≈ target', max: '≤ limit', min: '≥ limit' };
     const kpi = (label: string, val: string, note = '') =>
       `<div class="rp-kpi"><span class="annot">${label}</span><div class="val">${val}</div>${note ? `<span class="mono" style="font-size:var(--fs-100);color:var(--ink-3);">${note}</span>` : ''}</div>`;
     el('rp-summary').innerHTML = [
-      kpi('Master values set', `${set}/${rows.length}`),
+      kpi('Vehicle Spec values set', `${set}/${rows.length}`),
       kpi('Frozen', String(frozen), frozen ? 'locked at a gate' : 'nothing locked yet'),
-      kpi('Results contributed', String(contributed), old ? `${old} out of date` : ''),
+      kpi('Results saved to car', String(contributed), old ? `${old} out of date` : ''),
       kpi('Total mass', master.mass_total?.value != null ? `${fmt(Number(master.mass_total.value), 1)} kg` : '—'),
       kpi('Front fraction', master.mass_frac_front?.value != null ? fmt(Number(master.mass_frac_front.value), 3) : '—'),
       kpi('CoG height', master.cog_height?.value != null ? `${fmt(Number(master.cog_height.value), 1)} mm` : '—'),

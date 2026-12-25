@@ -72,10 +72,10 @@ const tbl = 'border-collapse:collapse;font-size:var(--fs-300);margin-top:0.4rem;
   <section id="aero" class="card" style="margin-top:1.5rem;">
     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:1rem;flex-wrap:wrap;">
       <h2 style="font-size:var(--fs-700);">Downforce, drag &amp; performance</h2>
-      <span class="badge">TOOL_SPECS §1 · §1b</span>
+      <!-- TOOL_SPECS §1 · §1b -->
     </div>
 
-    <h3 style={h3}>From Master</h3>
+    <h3 style={h3}>From Vehicle Spec</h3>
     <table style={tbl}>
       <tbody>
         {LINKED.map((l) => (
@@ -152,9 +152,9 @@ const tbl = 'border-collapse:collapse;font-size:var(--fs-300);margin-top:0.4rem;
     </table>
     <p class="mono" data-out="perfNote" style="margin-top:0.6rem;font-size:var(--fs-200);color:var(--ink-2);"></p>
 
-    <h3 style={h3}>Contribute to Master</h3>
-    <p style="color:var(--ink-2);font-size:var(--fs-300);margin-top:0.3rem;">Writes Cl·A and Cd·A to the shared store (ToMaster → Aero). Aero balance is contributed by the balance tool, where it is computed.</p>
-    <button class="btn btn-heritage" type="button" data-contribute style="margin-top:0.75rem;">Contribute results to Master</button>
+    <h3 style={h3}>Share the results</h3>
+    <p style="color:var(--ink-2);font-size:var(--fs-300);margin-top:0.3rem;">Shares Cl·A and Cd·A with the other tools. Aero balance is shared by the balance tool, where it is computed.</p>
+    <button class="btn btn-heritage" type="button" data-contribute style="margin-top:0.75rem;">Save to car</button>
     <span class="mono" data-contribute-status style="margin-left:0.6rem;font-size:var(--fs-200);color:var(--ink-3);"></span>
     <p class="mono" data-save-status style="margin-top:0.8rem;font-size:var(--fs-200);color:var(--ink-3);"></p>
   </section>
@@ -163,7 +163,7 @@ const tbl = 'border-collapse:collapse;font-size:var(--fs-300);margin-top:0.4rem;
   <section id="aerobalance" class="card" style="margin-top:1.5rem;">
     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:1rem;flex-wrap:wrap;">
       <h2 style="font-size:var(--fs-700);">Aero balance, centre of pressure &amp; axle loads</h2>
-      <span class="badge">TOOL_SPECS §1d</span>
+      <!-- TOOL_SPECS §1d -->
     </div>
     <p style="color:var(--ink-2);font-size:var(--fs-300);margin-top:0.35rem;max-width:72ch;">
       Per-element downforce Fᵢ = ½ρV²·Cl·Aᵢ acting at xᵢ, measured from the <strong>front axle,
@@ -172,7 +172,7 @@ const tbl = 'border-collapse:collapse;font-size:var(--fs-300);margin-top:0.4rem;
       replace them with your CFD or tunnel numbers.
     </p>
 
-    <h3 style={h3}>From Master</h3>
+    <h3 style={h3}>From Vehicle Spec</h3>
     <table style={tbl}>
       <tbody>
         {BAL_LINKED.map((l) => (
@@ -188,8 +188,8 @@ const tbl = 'border-collapse:collapse;font-size:var(--fs-300);margin-top:0.4rem;
     <h3 style={h3}>From the Downforce tool</h3>
     <table style={tbl}>
       <tbody><tr>
-        <td style={td}>Cd·A (contributed) <span class="mono" style="color:var(--ink-3);">(cd_a)</span></td>
-        <td style={td + 'text-align:right;'}><span class="field field-linked mono" data-output="cd_a" data-output-hint="press Contribute in Downforce, drag & performance">—</span></td>
+        <td style={td}>Cd·A (saved to the car) <span class="mono" style="color:var(--ink-3);">(cd_a)</span></td>
+        <td style={td + 'text-align:right;'}><span class="field field-linked mono" data-output="cd_a" data-output-hint="press Save to car in Downforce, drag & performance">—</span></td>
         <td style={td} class="mono">m²</td>
       </tr></tbody>
     </table>
@@ -248,9 +248,9 @@ const tbl = 'border-collapse:collapse;font-size:var(--fs-300);margin-top:0.4rem;
       </tbody>
     </table>
 
-    <h3 style={h3}>Contribute to Master</h3>
-    <p style="color:var(--ink-2);font-size:var(--fs-300);margin-top:0.3rem;">Writes the computed aero balance (front fraction, 0–1) to the shared store (ToMaster → Aero).</p>
-    <button class="btn btn-heritage" type="button" data-contribute style="margin-top:0.75rem;">Contribute results to Master</button>
+    <h3 style={h3}>Share the results</h3>
+    <p style="color:var(--ink-2);font-size:var(--fs-300);margin-top:0.3rem;">Shares the aero balance (front fraction, 0–1) with the other tools.</p>
+    <button class="btn btn-heritage" type="button" data-contribute style="margin-top:0.75rem;">Save to car</button>
     <span class="mono" data-contribute-status style="margin-left:0.6rem;font-size:var(--fs-200);color:var(--ink-3);"></span>
     <p class="mono" data-save-status style="margin-top:0.8rem;font-size:var(--fs-200);color:var(--ink-3);"></p>
   </section>

@@ -45,11 +45,11 @@ const R8_COLS = ['Run', 'Tyre (anon)', 'Size', 'Rim width', 'Test', 'Notes'];
 
   <!-- .tir upload + parse → Master (handoff P2.2) -->
   <section class="card" style="margin-top:1.25rem;">
-    <h2 style="font-size:var(--fs-600);">Tyre file (.tir) → Master</h2>
+    <h2 style="font-size:var(--fs-600);">Tyre file (.tir) → Vehicle Spec</h2>
     <p style="color:var(--ink-2);margin-top:0.35rem;font-size:var(--fs-300);max-width:72ch;">
       Load the Pacejka <span class="mono">.tir</span> your MATLAB fit produces. It's parsed
       in the browser; review the extracted parameters, then write them to the Vehicle
-      Spec (Master). Optionally upload it to share with the team.
+      Spec. Optionally upload it to share with the team.
       <strong>Belt-rig (TTC) grip ≠ track grip</strong> — derate μ for the real surface.
     </p>
     <div style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center;margin-top:0.8rem;">
@@ -59,7 +59,7 @@ const R8_COLS = ['Run', 'Tyre (anon)', 'Size', 'Rim width', 'Test', 'Notes'];
     </div>
     <div id="tir-preview" style="margin-top:0.9rem;"></div>
     <div style="display:flex;gap:0.6rem;flex-wrap:wrap;margin-top:0.8rem;">
-      <button class="btn btn-heritage" type="button" id="tir-write" disabled>Write to Master</button>
+      <button class="btn btn-heritage" type="button" id="tir-write" disabled>Save to car</button>
       <button class="btn btn-ghost" type="button" id="tir-upload" disabled>Upload to share</button>
       <span class="mono" id="tir-status" style="font-size:var(--fs-200);color:var(--ink-3);align-self:center;"></span>
     </div>
@@ -252,7 +252,7 @@ const R8_COLS = ['Run', 'Tyre (anon)', 'Size', 'Rim width', 'Test', 'Notes'];
     tirSay('Writing…', true); tirStatus.style.color = 'var(--ink-3)';
     const errs: string[] = [];
     for (const [k, v] of writes) { if (v === undefined || !Number.isFinite(v)) continue; const e = await contributeMaster(k, +v.toFixed(4)); if (e) errs.push(`${k}: ${e}`); }
-    tirSay(errs.length ? 'Some skipped: ' + errs.join(', ') : 'Written to Master ✓', !errs.length);
+    tirSay(errs.length ? 'Some skipped: ' + errs.join(', ') : 'Saved to car ✓', !errs.length);
   });
 
   tirUpload.addEventListener('click', async () => {

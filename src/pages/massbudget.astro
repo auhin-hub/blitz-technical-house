@@ -12,11 +12,11 @@ const LINKED = [
   <PageHead page="massbudget" title="Mass budget" lede="List every part with its mass and position to get total mass, CoG and yaw inertia." legend>
     <p>
       Log every component's mass and position; the tool computes total mass, CG,
-      yaw inertia and front fraction, then contributes them to the Master. Rows are
+      yaw inertia and front fraction, and can save them to the car. Rows are
       fully editable — rename, regroup, add or delete — and grouped into
       <strong>assemblies</strong> (with a sub-assembly tier) for subtotals. Shared
       with the team. The <strong>Driver</strong> and <strong>Battery</strong> rows take the
-      numbers contributed in Ergonomics and Electronics while their own boxes are blank.
+      numbers saved to the car in Ergonomics and Electronics while their own boxes are blank.
       <strong>Coordinates:</strong> x from the front axle (0 → wheelbase),
       y from centreline (+ right), z from ground — all mm.
     </p>
@@ -24,7 +24,7 @@ const LINKED = [
 
   <!-- From Master -->
   <div class="card" style="margin-bottom:1rem;">
-    <span class="annot">From Master</span>
+    <span class="annot">From Vehicle Spec</span>
     <div class="linked-row">
       {LINKED.map((l) => (
         <span>{l.label} <span class="mono" style="color:var(--ink-3)">({l.sym})</span>
@@ -100,9 +100,9 @@ const LINKED = [
         <div><h3 class="ct-h3">CG plan view</h3><div style="height:170px;position:relative;"><canvas id="mb-plan"></canvas></div></div>
       </div>
 
-      <h3 class="ct-h3">Contribute to Master</h3>
-      <p style="color:var(--ink-2);font-size:var(--fs-300);">Writes total mass, front fraction, CoG height and yaw inertia to the Master (unfreeze them first if locked).</p>
-      <button class="btn btn-heritage" type="button" id="mb-contribute" style="margin-top:0.5rem;">Contribute to Master</button>
+      <h3 class="ct-h3">Share the results</h3>
+      <p style="color:var(--ink-2);font-size:var(--fs-300);">Writes total mass, front fraction, CoG height and yaw inertia to Vehicle Spec (unfreeze them first if they are frozen).</p>
+      <button class="btn btn-heritage" type="button" id="mb-contribute" style="margin-top:0.5rem;">Save to car</button>
       <span class="mono" id="mb-contribute-status" style="margin-left:0.6rem;font-size:var(--fs-200);color:var(--ink-3);"></span>
     </div>
   </div>
@@ -357,10 +357,10 @@ const LINKED = [
 
     document.getElementById('mb-contribute')!.addEventListener('click', async () => {
       if (!Number.isFinite(last.total) || last.total <= 0) { saveStatus.textContent = 'Enter component masses first.'; saveStatus.style.color = 'var(--heritage)'; return; }
-      if (doc.loadFailed) { saveStatus.textContent = 'Not contributed: the saved rows did not load. Reload the page first.'; saveStatus.style.color = 'var(--heritage)'; return; }
+      if (doc.loadFailed) { saveStatus.textContent = 'Not saved to the car: the saved rows did not load. Reload the page first.'; saveStatus.style.color = 'var(--heritage)'; return; }
       const ask = massBudgetGaps(withShared(rows, shared));
-      if (ask && !confirm(`${ask}\n\nWrite ${fmt(last.total, 1)} kg to the Master for the whole team anyway?`)) {
-        saveStatus.textContent = 'Not contributed.'; saveStatus.style.color = 'var(--ink-3)'; return;
+      if (ask && !confirm(`${ask}\n\nWrite ${fmt(last.total, 1)} kg to Vehicle Spec for the whole team anyway?`)) {
+        saveStatus.textContent = 'Not saved to the car.'; saveStatus.style.color = 'var(--ink-3)'; return;
       }
       saveStatus.textContent = 'Saving…'; saveStatus.style.color = 'var(--ink-3)';
       const errs: string[] = [];
@@ -368,7 +368,7 @@ const LINKED = [
         if (!Number.isFinite(v)) continue;
         const e = await contributeMaster(k, +v.toFixed(4)); if (e) errs.push(`${k}: ${e}`);
       }
-      saveStatus.textContent = errs.length ? 'Some failed (frozen?): ' + errs.join('; ') : 'Contributed to Master ✓';
+      saveStatus.textContent = errs.length ? 'Some failed (frozen?): ' + errs.join('; ') : 'Saved to car ✓';
       saveStatus.style.color = errs.length ? 'var(--heritage)' : 'var(--state-linked)';
     });
 

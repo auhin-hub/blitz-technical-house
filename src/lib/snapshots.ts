@@ -58,8 +58,8 @@ export async function captureState(): Promise<{ payload: SnapshotPayload | null;
     supabase.from('tool_state').select('tool,data').order('tool'),
     ...OTHER_TABLES.map((t) => supabase.from(t).select('*')),
   ]);
-  if (!Object.keys(rows).length) return fail('Nothing to snapshot — the Master did not load.');
-  if (outs.error) return fail(`The contributed results did not load: ${outs.error.message}`);
+  if (!Object.keys(rows).length) return fail('Nothing to snapshot — Vehicle Spec did not load.');
+  if (outs.error) return fail(`The saved tool results did not load: ${outs.error.message}`);
   if (tools.error) return fail(`The tools' saved inputs did not load: ${tools.error.message}`);
   const spec: SnapshotSpecRow[] = Object.values(rows).map((r: SpecRow & any) => ({
     key: r.key, label: r.label ?? null, unit: r.unit ?? null,

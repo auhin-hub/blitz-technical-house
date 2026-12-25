@@ -47,7 +47,7 @@ import { url } from '../lib/config';
     <!-- Add-requirement form (picker restricted to real keys) -->
     <form id="rd-req-form" hidden style="margin-top:0.7rem;display:flex;gap:0.5rem;flex-wrap:wrap;align-items:flex-end;background:var(--surface-2);padding:0.6rem;border-radius:var(--radius);">
       <label style="font-size:var(--fs-300);">Component<select id="rr-comp" style="display:block;margin-top:0.2rem;background:var(--surface);border:1px solid var(--rule);border-radius:var(--radius-sm);color:var(--ink);padding:0.25rem 0.4rem;"></select></label>
-      <label style="font-size:var(--fs-300);">Requires (Master / tool output)<select id="rr-key" style="display:block;margin-top:0.2rem;min-width:260px;background:var(--surface);border:1px solid var(--rule);border-radius:var(--radius-sm);color:var(--ink);padding:0.25rem 0.4rem;"></select></label>
+      <label style="font-size:var(--fs-300);">Requires (car number or tool result)<select id="rr-key" style="display:block;margin-top:0.2rem;min-width:260px;background:var(--surface);border:1px solid var(--rule);border-radius:var(--radius-sm);color:var(--ink);padding:0.25rem 0.4rem;"></select></label>
       <label style="font-size:var(--fs-300);">Bin<select id="rr-bin" style="display:block;margin-top:0.2rem;background:var(--surface);border:1px solid var(--rule);border-radius:var(--radius-sm);color:var(--ink);padding:0.25rem 0.4rem;"><option value="blocking">Blocking</option><option value="soft">Soft</option></select></label>
       <button class="btn btn-heritage" type="submit">Add requirement</button>
     </form>
@@ -171,7 +171,7 @@ import { url } from '../lib/config';
     (document.getElementById('rc-who') as HTMLSelectElement).innerHTML = '<option value="">— unassigned —</option>' + personOptions('');
     (document.getElementById('rr-comp') as HTMLSelectElement).innerHTML = components.map((c, i) => `<option value="${i}">${esc(c.name)}</option>`).join('');
     (document.getElementById('rr-key') as HTMLSelectElement).innerHTML =
-      `<optgroup label="Master (vehicle_spec)">${MASTER_PICK.map((p) => `<option value="${p.key}">${esc(p.label)} — ${p.key}</option>`).join('')}</optgroup>` +
+      `<optgroup label="Vehicle Spec">${MASTER_PICK.map((p) => `<option value="${p.key}">${esc(p.label)} — ${p.key}</option>`).join('')}</optgroup>` +
       `<optgroup label="Tool outputs">${OUTPUT_PICK.map((p) => `<option value="${p.key}">${esc(p.label)} — ${p.key}</option>`).join('')}</optgroup>`;
 
     // blocking summary
@@ -227,7 +227,7 @@ import { url } from '../lib/config';
       const floating = p.source_type === 'tool_output' && st === 'amber'
         ? unfrozenUpstream(p.source_key, master, UPSTREAM) : [];
       const old = p.source_type === 'tool_output' ? moved[p.source_key] ?? [] : [];
-      const why = old.length ? ` · out of date: ${movedText(old)}` : floating.length ? ` · contributed, but still moves with: ${floating.join(', ')}` : '';
+      const why = old.length ? ` · out of date: ${movedText(old)}` : floating.length ? ` · saved, but still moves with: ${floating.join(', ')}` : '';
       return `<div class="rd-chip" draggable="true" data-ref="${idx}:${pi}" title="${esc(p.source_type)} · ${esc(p.source_key)} · ${esc(p.produced_by_team)}${esc(why)}">
         <span class="rd-dot rd-${st}"></span><span style="flex:1;">${esc(p.label)}${old.length ? '<span class="stale-note">out of date</span>' : ''}</span>
         <span class="mono" style="color:var(--ink-3);font-size:var(--fs-100);">${esc(p.produced_by_team)}</span>

@@ -100,8 +100,8 @@ export async function mountCalculator(spec: CalcSpec): Promise<CalcHandle | unde
         el.textContent = has ? fmt(Number(v), 4) : '—';
         el.classList.toggle('linked-unset', !has);
         el.title = has
-          ? `Contributed result (${k}).`
-          : `Not contributed yet — ${el.dataset.outputHint ?? 'press Contribute in the tool that produces it'}.`;
+          ? `Result saved to the car (${k}).`
+          : `Not saved to the car yet — ${el.dataset.outputHint ?? 'press Save to car in the tool that produces it'}.`;
         markOutOfDate(el, k);
       }
     }
@@ -218,7 +218,7 @@ export async function mountCalculator(spec: CalcSpec): Promise<CalcHandle | unde
         await resync();
         liveToast(mine.length
           ? `Vehicle Spec changed (${describeBurst(mine)}) — recalculated.`
-          : 'A linked tool result was re-contributed — recalculated.');
+          : 'A linked tool result changed — recalculated.');
       }
     },
   });

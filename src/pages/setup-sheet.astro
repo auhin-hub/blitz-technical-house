@@ -5,7 +5,7 @@ import PageHead from '../components/PageHead.astro';
 <Base title="Setup sheet">
   <PageHead page="setup-sheet" title="Setup sheet" lede="One page to take to the track: fill in the day's settings, then print it." noprint>
     <p>
-      A one-page setup sheet built from the current Master + tool contributions
+      A one-page setup sheet built from Vehicle Spec and the results the tools saved to the car
       (read-only — it doesn't change anything). Fill the track-tuning fields
       (pressures, ARB, damper clicks) for the day, then print or export CSV.
     </p>
@@ -81,8 +81,8 @@ import PageHead from '../components/PageHead.astro';
       { group: 'Tyres', label: 'Caster', value: s(sv('caster')) + ' deg', source: 'VD setup' },
       { group: 'Springs / dampers', label: 'Spring rate — front', value: s(ov('spring_rate_front')) + ' N/mm', source: 'Springs', result: 'spring_rate_front' },
       { group: 'Springs / dampers', label: 'Spring rate — rear', value: s(ov('spring_rate_rear')) + ' N/mm', source: 'Springs', result: 'spring_rate_rear' },
-      { group: 'Springs / dampers', label: 'Ride freq target — front', value: s(mv('ride_freq_front')) + ' Hz', source: 'Master' },
-      { group: 'Springs / dampers', label: 'Ride freq target — rear', value: s(mv('ride_freq_rear')) + ' Hz', source: 'Master' },
+      { group: 'Springs / dampers', label: 'Ride freq target — front', value: s(mv('ride_freq_front')) + ' Hz', source: 'Vehicle Spec' },
+      { group: 'Springs / dampers', label: 'Ride freq target — rear', value: s(mv('ride_freq_rear')) + ' Hz', source: 'Vehicle Spec' },
       { group: 'Springs / dampers', label: 'Roll gradient', value: s(ov('roll_gradient')) + ' deg/g', source: 'Springs', result: 'roll_gradient' },
       { group: 'Springs / dampers', label: 'ARB — front', value: '', source: 'track', manualKey: 'arbF', unit: 'click/pos' },
       { group: 'Springs / dampers', label: 'ARB — rear', value: '', source: 'track', manualKey: 'arbR', unit: 'click/pos' },
@@ -90,9 +90,9 @@ import PageHead from '../components/PageHead.astro';
       { group: 'Springs / dampers', label: 'Damper — rebound F/R', value: '', source: 'track', manualKey: 'damperReb', unit: 'clicks' },
       { group: 'Platform', label: 'Ride height — front', value: '', source: 'track', manualKey: 'rideF', unit: 'mm' },
       { group: 'Platform', label: 'Ride height — rear', value: '', source: 'track', manualKey: 'rideR', unit: 'mm' },
-      { group: 'Platform', label: 'Ride height (Master)', value: s(mv('ride_height')) + ' mm', source: 'Master' },
+      { group: 'Platform', label: 'Ride height (Vehicle Spec)', value: s(mv('ride_height')) + ' mm', source: 'Vehicle Spec' },
       { group: 'Platform', label: 'Front TLLTD — achieved', value: s(ov('tlltd_achieved'), 3), source: 'Load transfer', result: 'tlltd_achieved' },
-      { group: 'Platform', label: 'Front TLLTD — target', value: s(mv('tlltd_front'), 3), source: 'Master' },
+      { group: 'Platform', label: 'Front TLLTD — target', value: s(mv('tlltd_front'), 3), source: 'Vehicle Spec' },
       { group: 'Platform', label: 'Aero balance, front share at the tyres', value: s(pct(ov('aero_balance_tyres')), 1) + ' %', source: 'Aerodynamics', result: 'aero_balance_tyres' },
       { group: 'Brakes', label: 'Achieved front bias', value: s(ov('achieved_front_bias'), 3), source: 'Brakes', result: 'achieved_front_bias' },
       { group: 'Brakes', label: 'Bias-bar setting', value: '', source: 'track', manualKey: 'biasBar', unit: 'notes' },

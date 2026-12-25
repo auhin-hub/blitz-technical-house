@@ -43,7 +43,7 @@ const OUTPUTS = [
     linked={LINKED} seed={seed} inputs={INPUTS} outputs={OUTPUTS}
     stats={[{ key: 'launchAccel', label: 'Launch accel estimate', unit: 'g' }, { key: 'gripLimited', label: 'Grip-limited?' }]}
     chartId="traction-chart" chartTitle="Tractive force vs traction limit"
-    contribute contributeNote="Writes engine peak power, final drive ratio and max drive torque (whole axle) to the shared store (ToMaster → Powertrain)." />
+    contribute contributeNote="Shares engine peak power, final drive ratio and max drive torque (whole axle) with the other tools." />
 
   <!-- Cooling: physics in src/lib/calc/cooling.ts, wiring in cooling-ui.ts, sources in
        TOOL_SPECS.md "Cooling". Two rail entries. -->
@@ -62,7 +62,7 @@ const OUTPUTS = [
     stats={[{ key: 'speed', label: 'Road speed', unit: 'km/h' }]} />
 
   <CalcTool id="restrictor" title="Intake restrictor" spec="§9 ⚖"
-    blurb="Choked air mass flow through the restrictor → a power ceiling. Ø is a rulebook value held in the Master (restrictor_dia); the local Ø is only a fallback while that is unset."
+    blurb="Choked air mass flow through the restrictor → a power ceiling. Ø is a rulebook value held in Vehicle Spec; the Ø here is only a fallback while that is unset."
     linked={[{ mkey: 'restrictor_dia', label: 'Restrictor Ø (rules)', unit: 'mm' }]} seed={seed}
     inputs={[
       { key: 'dia', label: 'Restrictor Ø', unit: 'mm', vals: [20], ref: { typ: '20 (⚖ rulebook)' } },
