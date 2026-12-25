@@ -4,7 +4,7 @@
  * once. These tests fail the build if a registered page or anchor doesn't exist.
  */
 import { describe, it, expect } from 'vitest';
-import { DISCIPLINES, TOOL_OUTPUT_KEYS, PROGRAMME_LINKS, RESOURCE_LINKS, PROGRAMME_SUBPAGES, pageParent, visibleTools, railTools, isSectionLink, pageOf } from './config';
+import { DISCIPLINES, TOOL_OUTPUT_KEYS, PROGRAMME_LINKS, PROGRESS_TABS, RESOURCE_LINKS, PROGRAMME_SUBPAGES, pageParent, visibleTools, railTools, isSectionLink, pageOf } from './config';
 
 // Page sources via Vite's glob (no Node fs/path — the project ships no Node types).
 const SOURCES = import.meta.glob('../pages/*.astro', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
@@ -40,6 +40,7 @@ describe('tool registry', () => {
       ...DISCIPLINES.flatMap((d) => d.tools.filter((t) => t.href).map((t) => t.href!.split('#')[0])),
       ...PROGRAMME_SUBPAGES,
       ...PROGRAMME_LINKS.map((l) => l.href.split('#')[0]),
+      ...PROGRESS_TABS.map((l) => l.href),
       ...RESOURCE_LINKS.map((l) => l.href),
     ];
     for (const h of hrefs) expect(existsSync(page(h)), h).toBe(true);
@@ -110,6 +111,12 @@ describe('tool registry', () => {
     expect(readFileSync(page('report'))).toContain('id="validation"');
   });
 
+  it('Progress: one menu entry, three pages with the shared tabs, old addresses kept', () => {
+    expect(PROGRESS_TABS.map((t) => t.href)).toEqual(['gates', 'taskmap', 'readiness']);
+    expect(PROGRAMME_LINKS.filter((l) => PROGRESS_TABS.some((t) => t.href === l.href)).map((l) => l.label)).toEqual(['Progress']);
+    for (const t of PROGRESS_TABS) expect(readFileSync(page(t.href)), t.href).toContain(`<ProgressHead tab="${t.href}"`);
+  });
+
   it('Snapshots stay reachable: linked from the Gates page', () => {
     expect(readFileSync(page('gates'))).toContain("url('snapshots')");
     expect(existsSync(page('snapshots'))).toBe(true);
@@ -133,6 +140,7 @@ describe('pageParent (breadcrumbs)', () => {
   });
   it('puts process pages under Programme, and team pages at the top', () => {
     expect(pageParent('snapshots')).toEqual({ label: 'Programme' });
+    expect(pageParent('taskmap')).toEqual({ label: 'Programme' });
     expect(pageParent('validation')).toEqual({ label: 'Programme' });
     expect(pageParent('chassis')).toBeNull();
   });

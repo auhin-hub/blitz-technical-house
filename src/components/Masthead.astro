@@ -1,5 +1,5 @@
 ---
-import { url, SITE, NAV, DISCIPLINES, PROGRAMME_SUBPAGES } from '../lib/config';
+import { url, SITE, NAV, DISCIPLINES, PROGRAMME_SUBPAGES, PROGRESS_TABS } from '../lib/config';
 import type { NavGroup, NavLink } from '../lib/config';
 import ThemeToggle from './ThemeToggle.astro';
 import logo from '../assets/blitz-logo.png';
@@ -11,13 +11,17 @@ const rel = pathname.replace(base, '').replace(/^\/+|\/+$/g, ''); // '', 'tyre',
 
 const isGroup = (n: NavLink | NavGroup): n is NavGroup => 'links' in n;
 
+/** The Progress entry stands for all three of its tabs. */
+const onProgress = PROGRESS_TABS.some((t) => t.href === rel);
+const linkCurrent = (href: string) => rel === href || (onProgress && href === PROGRESS_TABS[0].href);
+
 /** A group is "current" when the page is one of its links — or, for Teams,
  *  any tool page a team owns (so /brakes lights up Teams). */
 function groupCurrent(g: NavGroup): boolean {
   if (g.links.some((l) => l.href === rel)) return true;
   if (g.label === 'Teams') return DISCIPLINES.some((d) => d.tools.some((t) => t.href?.split('#')[0] === rel));
   // Snapshots / old Validation URL are Programme pages reached from Gates / Report.
-  if (g.label === 'Programme') return PROGRAMME_SUBPAGES.includes(rel);
+  if (g.label === 'Programme') return onProgress || PROGRAMME_SUBPAGES.includes(rel);
   return false;
 }
 ---
@@ -53,7 +57,7 @@ function groupCurrent(g: NavGroup): boolean {
             <summary aria-current={groupCurrent(item) ? 'page' : undefined}>{item.label}</summary>
             <div class="nav-menu">
               {item.links.map((l) => (
-                <a href={url(l.href)} aria-current={rel === l.href ? 'page' : undefined}>
+                <a href={url(l.href)} aria-current={linkCurrent(l.href) ? 'page' : undefined}>
                   <span>{l.label}</span>
                   {l.hint && <small>{l.hint}</small>}
                 </a>

@@ -11,7 +11,7 @@
  * small JSON blob and no requests. Keyboard-first by design: arrows, Enter, Esc,
  * and a focus trap while it is open.
  */
-import { DISCIPLINES, PROGRAMME_LINKS, RESOURCE_LINKS, toolHref, url } from '../lib/config';
+import { DISCIPLINES, PROGRAMME_LINKS, PROGRESS_TABS, RESOURCE_LINKS, toolHref, url } from '../lib/config';
 import { PARAM_SEED } from '../lib/master';
 
 type Entry = { label: string; hint: string; href: string; kind: string };
@@ -25,6 +25,7 @@ const entries: Entry[] = [
   ...DISCIPLINES.flatMap((d) =>
     d.tools.map((t) => ({ label: t.title, hint: `${t.href ? 'page' : 'tool'} · ${d.title}${t.rare ? ' · rarely used' : ''}`, href: toolHref(d, t), kind: 'tool' })),
   ),
+  ...PROGRESS_TABS.map((l) => ({ label: l.label, hint: `progress · ${l.hint ?? ''}`, href: url(l.href), kind: 'page' })),
   ...PROGRAMME_LINKS.map((l) => ({ label: l.label, hint: `programme · ${l.hint ?? ''}`, href: url(l.href), kind: 'page' })),
   ...RESOURCE_LINKS.map((l) => ({ label: l.label, hint: `resources · ${l.hint ?? ''}`, href: url(l.href), kind: 'page' })),
   ...PARAM_SEED.map((p) => ({

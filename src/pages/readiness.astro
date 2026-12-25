@@ -1,10 +1,10 @@
 ---
 import Base from '../layouts/Base.astro';
-import PageHead from '../components/PageHead.astro';
+import ProgressHead from '../components/ProgressHead.astro';
 import { url } from '../lib/config';
 ---
-<Base title="Design Readiness">
-  <PageHead page="readiness" title="Design Readiness" lede="Which parts can the team start designing now, and what are the others waiting for?">
+<Base title="Design Readiness · Progress">
+  <ProgressHead tab="readiness" lede="Which parts can the team start designing now, and what are the others waiting for?">
     <p>
       Every part lists the numbers it needs, from Vehicle Spec or from a tool.
       <strong style="color:var(--state-linked)">Green</strong>: the number is there and frozen.
@@ -13,7 +13,7 @@ import { url } from '../lib/config';
       What is under <em>Can come later</em> does not hold it up. To see which activity waits on
       which team, open the <a href={url('taskmap')}>Task Map</a>.
     </p>
-  </PageHead>
+  </ProgressHead>
 
   <div class="rd-tabs" id="rd-tabs" role="group" aria-label="Show one team"></div>
   <div class="rd-bar">

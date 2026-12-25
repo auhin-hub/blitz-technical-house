@@ -8,6 +8,7 @@
  *   default slot  the longer explanation (inside About)
  *   legend    the page has coloured boxes, so About explains them
  *   workbook  the original Excel file, offered inside About
+ *   slot="tabs"     links between pages that share this title (ProgressHead)
  *   slot="actions"  buttons that belong beside the title (print, export)
  */
 import Crumbs from './Crumbs.astro';
@@ -30,6 +31,7 @@ const about = Astro.slots.has('default') || legend || !!workbook;
       <button class="btn btn-ghost page-about-btn" type="button" aria-expanded="false" aria-controls="page-about" data-noprint>About</button>
     )}
   </div>
+  <slot name="tabs" />
   {lede && <p class="page-lede" data-noprint={noprint ? '' : undefined}>{lede}</p>}
   {about && (
     <div class="page-about" id="page-about" data-noprint hidden>
