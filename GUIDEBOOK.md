@@ -70,8 +70,9 @@ car**. Then other tools, the Home page and the report can read them.
 ### 1.8 Gates, tasks and readiness
 - **Gates:** G0–G9. Leads sign them off.
 - **Task Map:** who waits on whom. Set a status, and it shows what can start now.
-- **Design Readiness:** per component, which numbers it still needs and who owns it. Amber = there, but
-  it can still move, or is out of date. Green = there, and what it stands on is frozen.
+- **Design Readiness:** which parts can be designed now, and what the others wait for. It opens on your own
+  team; tap a part to see its numbers. Amber = there, but it can still move, or is out of date. Green =
+  there, and what it stands on is frozen. **GO** = everything under *Needed first* is green.
 - **Design report:** one printable document of everything, with a list of what is still open.
 
 ### 1.9 Backups

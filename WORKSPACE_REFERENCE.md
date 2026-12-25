@@ -514,8 +514,8 @@ values; everything else is open to members. A **viewer** reads everything and ch
 - **Coupling & sensitivity** (`/sensitivity`). Change one parameter in thought and see which results
   move, with the real formulas and the team's inputs. Covers brakes, loads, steering, steering
   effort, traction, aero, springs and load transfer. Writes nothing.
-- **Design Readiness** (`/readiness`). Per component, which numbers it needs, who owns it and whether
-  they exist. A result stays amber while the parameters behind it are unfrozen or it is out of date.
+- **Design Readiness** (`/readiness`). One team at a time, each component folded: which numbers it
+  needs, who owns it and whether they exist. Adding, CSV and reset are under *Edit the board*. A result stays amber while the parameters behind it are unfrozen or it is out of date.
 - **Range hints.** A value outside the typical range is underlined with a note, never blocked.
 
 ### 7.1 Task Map (`/taskmap`)

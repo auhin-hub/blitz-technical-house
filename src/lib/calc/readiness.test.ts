@@ -1,6 +1,6 @@
 /** Component Readiness logic (Handoff v2 P4). */
 import { describe, it, expect } from 'vitest';
-import { prereqStatus, componentReadiness, blockingSummary, unfrozenUpstream, type Component, type MasterCell } from './readiness';
+import { prereqStatus, componentReadiness, blockingSummary, unfrozenUpstream, boardTeam, type Component, type MasterCell } from './readiness';
 
 const master: Record<string, MasterCell> = {
   rolling_radius: { value: 228, frozen: true },          // green
@@ -104,4 +104,14 @@ describe('out-of-date results', () => {
     expect(prereqStatus(p, master, { spring_rate_front: { value: 35 } }, up)).toBe('green');
     expect(prereqStatus(p, master, { spring_rate_front: { value: 35, outOfDate: true } }, up)).toBe('amber');
   });
+});
+
+it('opens the board on my own team: the roster team is free text', () => {
+  const teams = ['VD', 'Chassis', 'Aero', 'Ergonomics', 'Powertrain', 'ECS', 'Brake'];
+  expect(boardTeam('Vehicle Dynamics', teams)).toBe('VD');
+  expect(boardTeam(' aero ', teams)).toBe('Aero');
+  expect(boardTeam('Brakes', teams)).toBe('Brake');
+  expect(boardTeam('Business', teams)).toBeUndefined();
+  expect(boardTeam('', teams)).toBeUndefined();
+  expect(boardTeam(null, teams)).toBeUndefined();
 });

@@ -385,7 +385,9 @@ technically accurate as possible"):
   stored in the component in tool_state `readiness`; no migration). Picked from the roster on the card or
   when adding a component; filter *Assigned to: everyone / me / unassigned / a person*. CSV gains an optional
   `assignee_email` column (older CSVs still import). Someone assigned who later leaves the roster still shows,
-  marked "(not in roster)". Logic in `readiness.ts` (`assigneeKey`, `assigneeLabel`, `matchesAssignee`), tested.
+  marked "(not in roster)". The board shows one team at a time (the member's own team first, `boardTeam`),
+  each component folded; picking a person searches all teams. The bins read *Needed first* / *Can come later*
+  on screen and stay `blocking` / `soft` in the data and CSV. Logic in `readiness.ts` (`assigneeKey`, `assigneeLabel`, `matchesAssignee`), tested.
 
 ## Build notes
 - **Navigation grouping (BRIEF §D):** tools are grouped under discipline pages,

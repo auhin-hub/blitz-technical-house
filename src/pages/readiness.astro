@@ -1,42 +1,38 @@
 ---
 import Base from '../layouts/Base.astro';
-import Crumbs from '../components/Crumbs.astro';
+import PageHead from '../components/PageHead.astro';
 import { url } from '../lib/config';
 ---
 <Base title="Design Readiness">
-  <Crumbs page="readiness" label="Design Readiness" />
-  <header style="margin-bottom:1rem;">
-    <p class="annot annot-tick">Component Readiness · what's ready to start</p>
-    <h1 style="margin-top:0.4rem;">Design Readiness</h1>
-    <p style="color:var(--ink-2);margin-top:0.5rem;max-width:76ch;">
-      Each component lists its prerequisites — Master values or tool outputs it
-      needs. A prerequisite is <strong style="color:var(--state-linked)">green</strong>
-      when its source is frozen (Master) or contributed off frozen inputs (tool),
-      <strong style="color:var(--amber-text)">amber</strong> when set but not frozen —
-      including a contributed result whose own Master inputs can still move (hover the
-      chip to see which) — and grey when not set. A component is
-      <strong>Ready to start</strong> only when every <em>blocking</em> prerequisite
-      is green. Drag a requirement between Blocking and Soft to change what gates it.
-      For the programme-level view — which activity is waiting on which subteam —
-      see the <a href={url('taskmap')}>Task Map</a>.
+  <PageHead page="readiness" title="Design Readiness" lede="Which parts can the team start designing now, and what are the others waiting for?">
+    <p>
+      Every part lists the numbers it needs, from Vehicle Spec or from a tool.
+      <strong style="color:var(--state-linked)">Green</strong>: the number is there and frozen.
+      <strong style="color:var(--amber-text)">Amber</strong>: it is there but can still change, or is out of date.
+      Grey: not set yet. A part is <strong>GO</strong> when everything under <em>Needed first</em> is green.
+      What is under <em>Can come later</em> does not hold it up. To see which activity waits on
+      which team, open the <a href={url('taskmap')}>Task Map</a>.
     </p>
-  </header>
+  </PageHead>
 
-  <div class="card" style="margin-bottom:1rem;">
+  <div class="rd-tabs" id="rd-tabs" role="group" aria-label="Show one team"></div>
+  <div class="rd-bar">
+    <label>Assigned to <select id="rd-who"><option value="">everyone</option></select></label>
+    <span class="mono" id="rd-status"></span>
+  </div>
+
+  <div id="rd-board"></div>
+  <div id="rd-summary" class="card" style="margin-top:1.2rem;"></div>
+
+  <details class="card rd-edit">
+    <summary>Edit the board: add parts, import or export, start over</summary>
     <div id="rd-ctrls"></div>
-    <div style="display:flex;gap:0.8rem;flex-wrap:wrap;align-items:flex-end;margin-top:0.4rem;">
-      <label style="font-size:var(--fs-300);">Filter team
-        <select id="rd-filter" style="display:block;margin-top:0.2rem;font-family:var(--font-mono);background:var(--surface-2);border:1px solid var(--rule-strong);border-radius:var(--radius);color:var(--ink);padding:0.25rem 0.4rem;"><option value="">all teams</option></select>
-      </label>
-      <label style="font-size:var(--fs-300);">Assigned to
-        <select id="rd-who" style="display:block;margin-top:0.2rem;font-family:var(--font-mono);background:var(--surface-2);border:1px solid var(--rule-strong);border-radius:var(--radius);color:var(--ink);padding:0.25rem 0.4rem;"><option value="">everyone</option></select>
-      </label>
-      <button class="btn btn-ghost" type="button" id="rd-add-comp">+ Component</button>
-      <button class="btn btn-ghost" type="button" id="rd-add-req">+ Requirement</button>
-      <button class="btn btn-ghost" type="button" id="rd-reset" style="font-size:var(--fs-200);">Reset to seed</button>
-      <span class="mono" id="rd-status" style="font-size:var(--fs-200);color:var(--ink-3);"></span>
+    <div style="display:flex;gap:0.6rem;flex-wrap:wrap;margin-top:0.4rem;">
+      <button class="btn btn-ghost" type="button" id="rd-add-comp">+ Part</button>
+      <button class="btn btn-ghost" type="button" id="rd-add-req">+ Needed number</button>
+      <button class="btn btn-ghost" type="button" id="rd-reset" style="font-size:var(--fs-200);">Reset to the starting list</button>
     </div>
-    <!-- Add-component form -->
+    <!-- Add-part form -->
     <form id="rd-comp-form" hidden style="margin-top:0.7rem;display:flex;gap:0.5rem;flex-wrap:wrap;align-items:flex-end;background:var(--surface-2);padding:0.6rem;border-radius:var(--radius);">
       <label style="font-size:var(--fs-300);">Name<input required id="rc-name" style="display:block;margin-top:0.2rem;background:var(--surface);border:1px solid var(--rule);border-radius:var(--radius-sm);color:var(--ink);padding:0.25rem 0.4rem;" /></label>
       <label style="font-size:var(--fs-300);">Owner team<select id="rc-team" style="display:block;margin-top:0.2rem;background:var(--surface);border:1px solid var(--rule);border-radius:var(--radius-sm);color:var(--ink);padding:0.25rem 0.4rem;"></select></label>
@@ -44,36 +40,51 @@ import { url } from '../lib/config';
       <label style="font-size:var(--fs-300);">Subassembly<input id="rc-sub" style="display:block;margin-top:0.2rem;background:var(--surface);border:1px solid var(--rule);border-radius:var(--radius-sm);color:var(--ink);padding:0.25rem 0.4rem;" /></label>
       <button class="btn btn-heritage" type="submit">Add</button>
     </form>
-    <!-- Add-requirement form (picker restricted to real keys) -->
+    <!-- Add-needed-number form (picker restricted to real keys) -->
     <form id="rd-req-form" hidden style="margin-top:0.7rem;display:flex;gap:0.5rem;flex-wrap:wrap;align-items:flex-end;background:var(--surface-2);padding:0.6rem;border-radius:var(--radius);">
-      <label style="font-size:var(--fs-300);">Component<select id="rr-comp" style="display:block;margin-top:0.2rem;background:var(--surface);border:1px solid var(--rule);border-radius:var(--radius-sm);color:var(--ink);padding:0.25rem 0.4rem;"></select></label>
-      <label style="font-size:var(--fs-300);">Requires (car number or tool result)<select id="rr-key" style="display:block;margin-top:0.2rem;min-width:260px;background:var(--surface);border:1px solid var(--rule);border-radius:var(--radius-sm);color:var(--ink);padding:0.25rem 0.4rem;"></select></label>
-      <label style="font-size:var(--fs-300);">Bin<select id="rr-bin" style="display:block;margin-top:0.2rem;background:var(--surface);border:1px solid var(--rule);border-radius:var(--radius-sm);color:var(--ink);padding:0.25rem 0.4rem;"><option value="blocking">Blocking</option><option value="soft">Soft</option></select></label>
-      <button class="btn btn-heritage" type="submit">Add requirement</button>
+      <label style="font-size:var(--fs-300);">Part<select id="rr-comp" style="display:block;margin-top:0.2rem;background:var(--surface);border:1px solid var(--rule);border-radius:var(--radius-sm);color:var(--ink);padding:0.25rem 0.4rem;"></select></label>
+      <label style="font-size:var(--fs-300);">Needs (car number or tool result)<select id="rr-key" style="display:block;margin-top:0.2rem;min-width:260px;background:var(--surface);border:1px solid var(--rule);border-radius:var(--radius-sm);color:var(--ink);padding:0.25rem 0.4rem;"></select></label>
+      <label style="font-size:var(--fs-300);">When<select id="rr-bin" style="display:block;margin-top:0.2rem;background:var(--surface);border:1px solid var(--rule);border-radius:var(--radius-sm);color:var(--ink);padding:0.25rem 0.4rem;"><option value="blocking">Needed first</option><option value="soft">Can come later</option></select></label>
+      <button class="btn btn-heritage" type="submit">Add</button>
     </form>
-  </div>
-
-  <div id="rd-summary" class="card" style="margin-bottom:1rem;"></div>
-  <div id="rd-board"></div>
+  </details>
 </Base>
 
 <style is:global>
+  .rd-tabs { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .rd-tabs button { font: inherit; font-size: var(--fs-300); font-weight: 600; color: var(--ink-2); background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: 0.45em 0.75em; cursor: pointer; }
+  .rd-tabs button[aria-pressed='true'] { color: var(--ink); border-color: var(--amber); box-shadow: inset 0 0 0 1px var(--amber); }
+  .rd-tabs .n { font-family: var(--font-mono); font-weight: 400; color: var(--ink-3); margin-left: 0.35em; }
+  .rd-bar { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin: 0.7rem 0; font-size: var(--fs-300); }
+  .rd-bar select { background: var(--surface-2); border: 1px solid var(--rule-strong); border-radius: var(--radius); color: var(--ink); padding: 0.25rem 0.4rem; max-width: 100%; }
+  .rd-bar .mono { font-size: var(--fs-200); }
   .rd-team-h { font-size: var(--fs-500); margin: 1.1rem 0 0.5rem; }
-  .rd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 0.9rem; }
-  .rd-card { border: 1px solid var(--rule); border-radius: var(--radius-lg); padding: 0.8rem; background: var(--surface); }
+  .rd-edit { margin-top: 1rem; }
+  .rd-edit > summary { cursor: pointer; font-size: var(--fs-300); font-weight: 600; }
+  .rd-card { border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); margin-top: 0.4rem; }
+  .rd-card > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 0.1rem 0.75rem; align-items: center; padding: 0.55rem 0.8rem; }
+  .rd-card > summary::-webkit-details-marker { display: none; }
+  .rd-card > summary:hover { background: var(--surface-2); }
+  .rd-card .rd-name::before { content: '▸'; display: inline-block; width: 1.1em; color: var(--ink-3); }
+  .rd-card[open] .rd-name::before { content: '▾'; }
+  .rd-wait { grid-column: 1 / -1; padding-left: 1.1em; font-size: var(--fs-200); color: var(--ink-3); }
+  .rd-body { padding: 0.2rem 0.8rem 0.8rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 0.6rem 1rem; align-items: start; }
+  .rd-foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; justify-content: space-between; align-items: center; }
   .rd-bin { border: 1px dashed var(--rule); border-radius: var(--radius); padding: 0.4rem; min-height: 2.2rem; margin-top: 0.3rem; }
   .rd-bin.drag { border-color: var(--sky); background: var(--surface-2); }
   .rd-chip { display: flex; align-items: center; gap: 0.4rem; font-size: var(--fs-200); padding: 0.25rem 0.4rem; border: 1px solid var(--rule); border-radius: var(--radius-sm); margin: 0.2rem 0; background: var(--surface-2); cursor: grab; }
   .rd-dot { width: 0.7em; height: 0.7em; border-radius: 50%; flex: none; }
-  .rd-who { display: flex; gap: 0.4rem; align-items: center; margin-top: 0.35rem; font-size: var(--fs-200); color: var(--ink-2); }
+  .rd-who { display: flex; gap: 0.4rem; align-items: center; font-size: var(--fs-200); color: var(--ink-2); }
   .rd-who select { flex: 1; min-width: 0; background: var(--surface-2); border: 1px solid var(--rule); border-radius: var(--radius-sm); color: var(--ink); padding: 0.15rem 0.3rem; font-size: var(--fs-200); }
+  .rd-chip button { flex: none; font: inherit; font-size: var(--fs-200); color: var(--ink-2); background: none; border: 1px solid var(--rule); border-radius: var(--radius-sm); padding: 0.1rem 0.4rem; cursor: pointer; }
+  .rd-chip button:hover { border-color: var(--amber); color: var(--ink); }
   .rd-green { background: var(--state-linked); } .rd-amber { background: var(--amber); } .rd-grey { background: var(--ink-3); }
 </style>
 
 <script>
   import { PARAM_SEED } from '../lib/master';
   import { TOOL_OUTPUT_KEYS, url } from '../lib/config';
-  import { componentReadiness, blockingSummary, unfrozenUpstream, assigneeKey, assigneeLabel, matchesAssignee, type Component, type Prereq, type MasterCell, type ResultCell, type Bin } from '../lib/calc/readiness';
+  import { componentReadiness, blockingSummary, unfrozenUpstream, boardTeam, assigneeKey, assigneeLabel, matchesAssignee, type Component, type Prereq, type MasterCell, type ResultCell, type Bin } from '../lib/calc/readiness';
   import { loadMembers, myRole, type MemberRow } from '../lib/roles';
   import { subscribeLive, liveToast, describeBurst } from '../lib/realtime';
   import { loadMaster, loadToolOutputsMap } from '../lib/store';
@@ -86,11 +97,12 @@ import { url } from '../lib/config';
   const TOOL = 'readiness';
   const boardEl = document.getElementById('rd-board')!;
   const summaryEl = document.getElementById('rd-summary')!;
+  const tabsEl = document.getElementById('rd-tabs')!;
   const statusEl = document.getElementById('rd-status')!;
   let components: Component[] = [];
   let master: Record<string, MasterCell> = {};
   let outputs: Record<string, ResultCell> = {};
-  let moved: Record<string, string[]> = {};   // result → what changed since it was contributed
+  let moved: Record<string, string[]> = {};   // result → what changed since it was saved to the car
   function takeShared(rows: Awaited<ReturnType<typeof loadMaster>>, outs: Awaited<ReturnType<typeof loadToolOutputsMap>>) {
     master = Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, { value: v.value ?? null, text_value: v.text_value ?? null, frozen: !!v.frozen }]));
     moved = Object.fromEntries(Object.keys(outs).map((k) => [k, movedSince(k, outs, rows)]));
@@ -98,12 +110,14 @@ import { url } from '../lib/config';
   }
   let people: MemberRow[] = [];          // the roster (Programme → Team & roles), for assignment
   let me: string | undefined;            // my sign-in e-mail, for "Assigned to me"
+  let team = '';                         // the team on show; '' = all teams
+  const open = new Set<string>();        // parts unfolded, kept across re-renders
 
   // Requirement picker = union of all vehicle_spec keys + all tool_output keys.
   const teamFromSource = (s: string) => ({ Tyre: 'VD(Tyre)', MassBudget: 'VD', VD: 'VD', Geometry: 'VD', target: 'VD', input: 'VD' } as Record<string, string>)[s] ?? 'VD';
   const MASTER_PICK = PARAM_SEED.map((p) => ({ key: p.key, label: p.label, team: teamFromSource(p.source), source_type: 'master' as const }));
   const OUTPUT_PICK = TOOL_OUTPUT_KEYS.map((o) => ({ key: o.key, label: o.label, team: o.team, source_type: 'tool_output' as const }));
-  // A contributed result is only as solid as the Master keys behind it (audit P2.4).
+  // A saved result is only as solid as the Master keys behind it (audit P2.4).
   const UPSTREAM: Record<string, string[] | undefined> = Object.fromEntries(TOOL_OUTPUT_KEYS.map((o) => [o.key, o.upstream]));
   const PICK = [...MASTER_PICK, ...OUTPUT_PICK];
   const pickByKey = new Map(PICK.map((p) => [p.key, p]));
@@ -161,8 +175,6 @@ import { url } from '../lib/config';
 
   function render() {
     // dropdowns
-    const filter = (document.getElementById('rd-filter') as HTMLSelectElement).value;
-    (document.getElementById('rd-filter') as HTMLSelectElement).innerHTML = '<option value="">all teams</option>' + TEAMS.map((t) => `<option value="${t}"${t === filter ? ' selected' : ''}>${t}</option>`).join('');
     (document.getElementById('rc-team') as HTMLSelectElement).innerHTML = TEAMS.map((t) => `<option>${t}</option>`).join('');
     const whoEl = document.getElementById('rd-who') as HTMLSelectElement;
     const who = whoEl.value;
@@ -172,25 +184,36 @@ import { url } from '../lib/config';
     (document.getElementById('rr-comp') as HTMLSelectElement).innerHTML = components.map((c, i) => `<option value="${i}">${esc(c.name)}</option>`).join('');
     (document.getElementById('rr-key') as HTMLSelectElement).innerHTML =
       `<optgroup label="Vehicle Spec">${MASTER_PICK.map((p) => `<option value="${p.key}">${esc(p.label)} — ${p.key}</option>`).join('')}</optgroup>` +
-      `<optgroup label="Tool outputs">${OUTPUT_PICK.map((p) => `<option value="${p.key}">${esc(p.label)} — ${p.key}</option>`).join('')}</optgroup>`;
+      `<optgroup label="Tool results">${OUTPUT_PICK.map((p) => `<option value="${p.key}">${esc(p.label)} — ${p.key}</option>`).join('')}</optgroup>`;
 
-    // blocking summary
-    const sum = blockingSummary(components, master, outputs, UPSTREAM).slice(0, 6);
-    summaryEl.innerHTML = `<span class="annot">What's blocking the most components</span>` + (sum.length
-      ? `<div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.4rem;">${sum.map((s) => `<span class="badge">${esc(s.source_key)} <span style="color:var(--ink-3)">· ${esc(s.team)}</span> × ${s.count}</span>`).join('')}</div>`
-      : `<p style="color:var(--state-linked);margin-top:0.3rem;">Nothing blocking — every blocking prerequisite is green.</p>`);
+    // What holds up the most parts: the best number to settle next.
+    const sum = blockingSummary(components, master, outputs, UPSTREAM).slice(0, 5);
+    summaryEl.innerHTML = `<h2 style="font-size:var(--fs-500);">Settle these first</h2>` + (sum.length
+      ? `<p style="margin-top:0.2rem;font-size:var(--fs-300);color:var(--ink-2);">The numbers the most parts are waiting for, in all teams.</p>
+         <ol style="margin:0.4rem 0 0;padding-left:1.4rem;font-size:var(--fs-300);">${sum.map((s) => `<li>${esc(pickByKey.get(s.source_key)?.label ?? s.source_key)} <span class="mono" style="color:var(--ink-3);">· ${esc(s.team)} · holds up ${s.count}</span></li>`).join('')}</ol>`
+      : `<p style="color:var(--state-linked);margin-top:0.3rem;">Nothing is held up: everything needed first is green.</p>`);
 
-    // board grouped by owner team
+    // one team at a time (or all), each part folded to one line
     const shown = (c: Component) => matchesAssignee(c, who, me);
-    const teams = [...new Set(components.filter(shown).map((c) => c.owner_team))].filter((t) => !filter || t === filter);
-    boardEl.innerHTML = teams.map((team) => {
-      const comps = components.map((c, idx) => ({ c, idx })).filter((x) => x.c.owner_team === team && shown(x.c));
-      return `<h2 class="rd-team-h">${esc(team)}</h2><div class="rd-grid">${comps.map(({ c, idx }) => card(c, idx)).join('')}</div>`;
+    const teams = [...new Set([...TEAMS, ...components.map((c) => c.owner_team)])].filter((t) => components.some((c) => c.owner_team === t && shown(c)));
+    if (team && !teams.includes(team) && !components.some((c) => c.owner_team === team)) team = '';
+    const count = (t: string) => { const l = components.filter((c) => (!t || c.owner_team === t) && shown(c)); return `${l.filter((c) => componentReadiness(c, master, outputs, UPSTREAM).ready).length}/${l.length}`; };
+    tabsEl.innerHTML = [...teams, ''].map((t) => `<button type="button" data-team="${esc(t)}" aria-pressed="${t === team}">${esc(t || 'All teams')}<span class="n" title="ready / parts">${count(t)}</span></button>`).join('');
+    const list = teams.filter((t) => !team || t === team);
+    boardEl.innerHTML = list.map((t) => {
+      const comps = components.map((c, idx) => ({ c, idx })).filter((x) => x.c.owner_team === t && shown(x.c));
+      return `${team ? '' : `<h2 class="rd-team-h">${esc(t)}</h2>`}${comps.map(({ c, idx }) => card(c, idx)).join('')}`;
     }).join('') || (components.length
       // Filtered to nothing — say so, so nobody "fixes" an empty view by resetting the team's board.
-      ? '<p class="mono" style="color:var(--ink-3);">No components match this filter. Choose "everyone" / "all teams" to see the whole board.</p>'
-      : '<p class="mono" style="color:var(--ink-3);">No components. Add one, or reset to the seed.</p>');
+      ? '<p class="mono" style="color:var(--ink-3);">No parts match. Choose "everyone" and "All teams" to see the whole board.</p>'
+      : '<p class="mono" style="color:var(--ink-3);">No parts yet. Add one below, or reset to the starting list.</p>');
 
+    tabsEl.querySelectorAll<HTMLButtonElement>('[data-team]').forEach((b) => b.addEventListener('click', () => { team = b.dataset.team!; render(); tabsEl.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus(); }));
+    boardEl.querySelectorAll<HTMLDetailsElement>('.rd-card').forEach((d) => d.addEventListener('toggle', () => { if (d.open) open.add(d.dataset.name!); else open.delete(d.dataset.name!); }));
+    boardEl.querySelectorAll<HTMLButtonElement>('[data-move]').forEach((b) => b.addEventListener('click', () => {
+      const [ci, pi] = b.dataset.move!.split(':').map(Number); const q = components[ci]?.prereqs[pi]; if (!q) return;
+      q.bin = q.bin === 'soft' ? 'blocking' : 'soft'; render(); persist(); boardEl.querySelector<HTMLElement>(`[data-move="${ci}:${pi}"]`)?.focus();
+    }));
     boardEl.querySelectorAll<HTMLElement>('.rd-chip').forEach((chip) => {
       chip.addEventListener('dragstart', (e) => { e.dataTransfer!.setData('text/plain', chip.dataset.ref!); });
     });
@@ -212,16 +235,24 @@ import { url } from '../lib/config';
         render(); persist(); say(`${c.name}: ${assigneeLabel(c.assignee, people)} ✓`);
       }));
     boardEl.querySelectorAll<HTMLButtonElement>('[data-del-comp]').forEach((b) =>
-      b.addEventListener('click', () => { components.splice(+b.dataset.delComp!, 1); render(); persist(); }));
+      b.addEventListener('click', () => {
+        const c = components[+b.dataset.delComp!]; if (!c || !confirm(`Remove "${c.name}" from the board for the whole team?`)) return;
+        components.splice(+b.dataset.delComp!, 1); render(); persist();
+      }));
     boardEl.querySelectorAll<HTMLButtonElement>('[data-del-req]').forEach((b) =>
       b.addEventListener('click', () => { const [ci, pi] = b.dataset.delReq!.split(':').map(Number); components[ci].prereqs.splice(pi, 1); render(); persist(); }));
   }
 
+  /** Bring a part into view after adding it: the form sits below the board. */
+  function showPart(name: string) {
+    [...boardEl.querySelectorAll<HTMLElement>('.rd-card')].find((d) => d.dataset.name === name)?.scrollIntoView({ block: 'center' });
+  }
+
   function card(c: Component, idx: number): string {
     const r = componentReadiness(c, master, outputs, UPSTREAM);
-    const pct = Math.round((r.blockingGreen / r.blockingTotal) * 100);
-    const ring = `<span class="mono" style="font-size:var(--fs-200);color:${r.ready ? 'var(--state-linked)' : 'var(--amber-text)'}">${r.blockingGreen}/${r.blockingTotal} blocking</span>`;
-    const go = r.ready ? `<span class="badge badge-live">GO</span>` : r.blockingTotal ? `<span class="badge">${pct}%</span>` : `<span class="badge" title="No blocking prerequisites listed yet">not set up</span>`;
+    const badge = r.ready ? '<span class="badge badge-live">GO</span>'
+      : r.blockingTotal ? `<span class="badge" title="Needed first: green / all">${r.blockingGreen}/${r.blockingTotal} ready</span>`
+        : '<span class="badge" title="Nothing listed under Needed first yet">not set up</span>';
     const chip = (p: Prereq, pi: number) => {
       const st = r.statuses.find((s) => s.prereq === p)!.status;
       const floating = p.source_type === 'tool_output' && st === 'amber'
@@ -231,22 +262,27 @@ import { url } from '../lib/config';
       return `<div class="rd-chip" draggable="true" data-ref="${idx}:${pi}" title="${esc(p.source_type)} · ${esc(p.source_key)} · ${esc(p.produced_by_team)}${esc(why)}">
         <span class="rd-dot rd-${st}"></span><span style="flex:1;">${esc(p.label)}${old.length ? '<span class="stale-note">out of date</span>' : ''}</span>
         <span class="mono" style="color:var(--ink-3);font-size:var(--fs-100);">${esc(p.produced_by_team)}</span>
-        <button class="btn btn-ghost" data-del-req="${idx}:${pi}" style="padding:0 0.3rem;font-size:var(--fs-100);">✕</button></div>`;
+        <button type="button" data-move="${idx}:${pi}" aria-label="${esc(p.label)}: move to ${p.bin === 'soft' ? 'Needed first' : 'Can come later'}">${p.bin === 'soft' ? 'first' : 'later'}</button>
+        <button type="button" data-del-req="${idx}:${pi}" aria-label="Remove ${esc(p.label)}">✕</button></div>`;
     };
     const binHtml = (bin: Bin) => c.prereqs.map((p, pi) => ({ p, pi })).filter((x) => x.p.bin === bin).map((x) => chip(x.p, x.pi)).join('') || '<span class="mono" style="color:var(--ink-3);font-size:var(--fs-100);">—</span>';
-    const pending = r.pending.length ? `<p style="font-size:var(--fs-200);color:var(--amber-text);margin-top:0.4rem;">Blocked on: ${r.pending.map((p) => `${esc(p.team)} → ${esc(p.source_key)}`).join(', ')}</p>` : '';
-    return `<div class="rd-card">
-      <div style="display:flex;justify-content:space-between;gap:0.5rem;align-items:baseline;">
-        <strong>${esc(c.name)}</strong><span style="display:flex;gap:0.4rem;align-items:center;">${ring} ${go}</span>
+    const names = r.pending.map((p) => p.label);
+    const wait = names.length ? `waiting for ${esc(names.slice(0, 2).join(', '))}${names.length > 2 ? ` and ${names.length - 2} more` : ''}` : r.ready ? 'everything it needs is settled' : '';
+    const line = [c.assignee ? esc(assigneeLabel(c.assignee, people)) : '', wait].filter(Boolean).join(' · ');
+    return `<details class="rd-card" data-name="${esc(c.name)}"${open.has(c.name) ? ' open' : ''}>
+      <summary><strong class="rd-name">${esc(c.name)}</strong>${badge}
+        ${line ? `<span class="rd-wait">${line}</span>` : ''}</summary>
+      <div class="rd-body">
+        <div><p class="annot">Needed first</p><div class="rd-bin" data-bin="blocking" data-ci="${idx}">${binHtml('blocking')}</div></div>
+        <div><p class="annot">Can come later</p><div class="rd-bin" data-bin="soft" data-ci="${idx}">${binHtml('soft')}</div></div>
+        <div class="rd-foot">
+          <label class="rd-who">Assigned to
+            <select data-assign="${idx}" aria-label="${esc(c.name)} assigned to"><option value="">— unassigned —</option>${personOptions(c.assignee ?? '')}</select></label>
+          ${c.subassembly ? `<span class="mono" style="font-size:var(--fs-200);color:var(--ink-3);">${esc(c.subassembly)}</span>` : ''}
+          <button class="btn btn-ghost" data-del-comp="${idx}" style="font-size:var(--fs-200);">Remove part</button>
+        </div>
       </div>
-      <p class="mono" style="font-size:var(--fs-100);color:var(--ink-3);">${esc(c.subassembly || '')}</p>
-      <label class="rd-who">Assigned to
-        <select data-assign="${idx}" aria-label="${esc(c.name)} assigned to"><option value="">— unassigned —</option>${personOptions(c.assignee ?? '')}</select></label>
-      <p class="annot" style="margin-top:0.4rem;">Blocking</p><div class="rd-bin" data-bin="blocking" data-ci="${idx}">${binHtml('blocking')}</div>
-      <p class="annot" style="margin-top:0.4rem;">Soft</p><div class="rd-bin" data-bin="soft" data-ci="${idx}">${binHtml('soft')}</div>
-      ${pending}
-      <div style="margin-top:0.5rem;"><button class="btn btn-ghost" data-del-comp="${idx}" style="font-size:var(--fs-100);">Remove component</button></div>
-    </div>`;
+    </details>`;
   }
 
   (async () => {
@@ -254,6 +290,7 @@ import { url } from '../lib/config';
     people = roster;
     me = assigneeKey(mine.email);
     takeShared(mRows, oMap);
+    team = boardTeam(mine.team, TEAMS) ?? TEAMS[0];   // open on my own team
 
     if (Array.isArray(saved?.components) && saved.components.length) {
       components = saved.components;
@@ -278,12 +315,14 @@ import { url } from '../lib/config';
     });
 
     // Controls
-    document.getElementById('rd-filter')!.addEventListener('change', render);
-    document.getElementById('rd-who')!.addEventListener('change', render);
+    document.getElementById('rd-who')!.addEventListener('change', (e) => {
+      if ((e.target as HTMLSelectElement).value) team = '';   // someone's parts can sit in any team
+      render();
+    });
     document.getElementById('rd-add-comp')!.addEventListener('click', () => { const f = document.getElementById('rd-comp-form') as HTMLElement; f.hidden = !f.hidden; });
     document.getElementById('rd-add-req')!.addEventListener('click', () => { const f = document.getElementById('rd-req-form') as HTMLElement; f.hidden = !f.hidden; render(); });
     document.getElementById('rd-reset')!.addEventListener('click', async () => {
-      if (!confirm('Replace the board with the seed set?')) return;
+      if (!confirm('Replace the whole board with the starting list, for the whole team?')) return;
       const text = await fetch(url('data/readiness-seed.csv')).then((r) => r.text()).catch(() => '');
       const { headers, rows } = parseCsv(text); components = rebuild(rows, headers); render(); persist();
     });
@@ -293,10 +332,10 @@ import { url } from '../lib/config';
       const comp: Component = { name, owner_team: (document.getElementById('rc-team') as HTMLSelectElement).value, subassembly: (document.getElementById('rc-sub') as HTMLInputElement).value.trim(), prereqs: [] };
       const who = assigneeKey((document.getElementById('rc-who') as HTMLSelectElement).value);
       if (who) comp.assignee = who;
-      components.push(comp);
+      components.push(comp); team = comp.owner_team; open.add(comp.name);
       (document.getElementById('rd-comp-form') as HTMLFormElement).reset();
       (document.getElementById('rd-comp-form') as HTMLElement).hidden = true;
-      render(); persist();
+      render(); persist(); showPart(comp.name);
     });
     (document.getElementById('rd-req-form') as HTMLFormElement).addEventListener('submit', (e) => {
       e.preventDefault();
@@ -305,7 +344,10 @@ import { url } from '../lib/config';
       const bin = (document.getElementById('rr-bin') as HTMLSelectElement).value as Bin;
       const pick = pickByKey.get(key); if (!components[ci] || !pick) return;
       components[ci].prereqs.push({ label: pick.label, bin, source_type: pick.source_type, source_key: pick.key, produced_by_team: pick.team });
-      render(); persist(); say('requirement added ✓');
+      const c = components[ci];
+      team = c.owner_team; open.add(c.name); render(); persist();
+      (document.getElementById('rr-comp') as HTMLSelectElement).value = String(ci);   // ready for the next one
+      liveToast(`${pick.label} added to ${c.name}.`);
     });
 
     mountListControls({

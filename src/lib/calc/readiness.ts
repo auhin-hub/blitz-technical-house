@@ -128,3 +128,12 @@ export function blockingSummary(components: Component[], master: Record<string, 
   }
   return Object.entries(tally).map(([source_key, v]) => ({ source_key, team: v.team, count: v.count })).sort((a, b) => b.count - a.count);
 }
+
+/** The board's name for a member's own team. The roster's team is free text ("Vehicle Dynamics", "aero"). */
+export function boardTeam(memberTeam: string | null | undefined, teams: string[]): string | undefined {
+  const t = (memberTeam ?? '').trim().toLowerCase();
+  if (!t) return undefined;
+  const ALIAS: Record<string, string> = { 'vehicle dynamics': 'VD', suspension: 'VD', electronics: 'ECS', electrical: 'ECS' };
+  return teams.find((x) => x.toLowerCase() === (ALIAS[t] ?? t).toLowerCase())
+    ?? teams.find((x) => t.length > 2 && (t.startsWith(x.toLowerCase()) || x.toLowerCase().startsWith(t)));
+}
