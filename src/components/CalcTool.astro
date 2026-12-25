@@ -90,7 +90,7 @@ const uniqueSources = [...new Set(sources)];
           <tbody>
             {inputs.map((i) => (
               <tr>
-                <td>{i.label}{i.note && <span class="ct-unit"> · {i.note}</span>}</td>
+                <td>{i.label}{i.note && <span class="ct-hint">{i.note}</span>}</td>
                 {cols.map((c, ci) => (
                   <td class="ct-num">
                     <input type="number" step="any" class="field field-input ct-input"

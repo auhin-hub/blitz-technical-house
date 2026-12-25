@@ -135,7 +135,8 @@ While `mu_long_peak` is blank, traction and brakes use `mu_lat_peak`.
 - **Downforce, drag & performance:** `cl_a`, `cd_a`
 - **Aero balance:** `aero_balance_front` (wings alone), `aero_balance_tyres` (with the drag)
 - **Drivetrain & traction:** `engine_peak_power`, `final_drive`, `max_wheel_torque`
-- **Cooling analysis:** `heat_rejection_kw`, `radiator_area`, `coolant_tout_peak`, `coolant_margin`
+- **Cooling analysis:** `coolant_margin_endurance`, `coolant_margin`, `heat_rejection_kw`,
+  `radiator_area`
 - **Power budget:** `battery_mass`, `total_current_draw` · **DAQ:** `bus_utilisation`
 - **Cockpit studio:** `driver_mass`, `driver_cog_height`, `seat_back_angle`
 - **Twist test:** `torsional_stiffness` · **Component-mass tracker:** `chassis_mass_built`
@@ -148,7 +149,7 @@ While `mu_long_peak` is blank, traction and brakes use `mu_lat_peak`.
 - **Brakes:** `brake_torque_front/rear`, `achieved_front_bias`
 - **Suspension loads:** `pushrod_force_front/rear`, `anti_pct_front/rear`
 - **Steering:** `ackermann_split`, `steering_wheel_torque`, `rack_force`
-- **Lap sim:** `lap_time_s`, `endurance_fuel_l`
+- **Lap sim:** `lap_time_s`, `lap_avg_speed`, `lap_power_share`, `endurance_fuel_l`
 
 ### 2.5 Which boxes are linked
 Once the shared value exists, these boxes show it instead of taking a typed number.
@@ -163,7 +164,7 @@ Once the shared value exists, these boxes show it instead of taking a typed numb
 | g–g, grip budget | μ ← `mu_lat_peak`, `mu_long_peak`; Cl·A ← `cl_a` |
 | Lap sim | μ, Cl·A, Cd·A ← `cd_a`, power ← `engine_peak_power` |
 | Aero balance | Cd·A ← `cd_a` |
-| Gear speed, Cooling | final drive ← `final_drive`; Cooling's tyre Ø = 2 × `rolling_radius` |
+| Gear speed, Cooling | final drive ← `final_drive`; Cooling's tyre Ø = 2 × `rolling_radius`; its average lap ← `lap_power_share`, `lap_avg_speed` |
 | Restrictor | Ø ← `restrictor_dia` |
 | Measurement | wheelbase, wheel radius (*follow*), tyre rate, unsprung mass (*follow*) |
 | Mass budget | blank Driver row ← `driver_mass`, `driver_cog_height`; blank Battery row ← `battery_mass` |
@@ -192,7 +193,7 @@ Other chains:
 - Mass budget → everything (loads, brakes, springs, balance, traction, g–g, aero).
 - Tyre → traction, brakes, balance, g–g, lap sim.
 - Aero `cl_a`, `cd_a` and Drivetrain `engine_peak_power` → lap sim.
-- Drivetrain `final_drive` → gear speed and cooling.
+- Drivetrain `final_drive` → gear speed and cooling. Lap sim (average power and speed) → cooling.
 - Cockpit studio and Power budget → the Driver and Battery rows of the mass budget.
 
 ---
@@ -237,15 +238,17 @@ Other chains:
   `launch = min(tractive, limit)/(m·g)` in g.
 
 ### 4.5 Cooling (`/powertrain#cooling-data`, `/powertrain#cooling`, `cool_data`, `pt_cooling`)
-- **Data tool:** dyno table (rpm, kW, N·m; CSV) and pump curve. **Analysis tool:** radiator
-  geometry, fin pitch, ambient and limit temperatures, gears, fan.
-- Method: engine heat to coolant from the dyno power, efficiency and heat share; radiator by
-  the **NTU-effectiveness method** (cross-flow, unmixed); the steady coolant temperature is
-  where both agree. The fan switches on above its trigger temperature.
-- Results: outlet temperature and margin, heat rejected, UA, ε, NTU, against rpm, speed and
-  gear, plus three endurance scenarios.
-- Fixed in the original tool and kept: the headline margin is against **110 °C**, and the
-  "sustained endurance" scenario uses **20 kW**.
+- **Data tool:** dyno table (rpm, kW, N·m; CSV) and pump curve. **Analysis tool:** the core's
+  measurements, outside and limit temperature, fan, engine heat, gears.
+- Method: heat into the coolant `P·(1/η − 1)·f` (about 1 kW per kW of engine power); radiator by
+  the **NTU-effectiveness method** with a louvred-fin correlation; the coolant settles where heat in
+  = heat out: `T_hot = T_air + Q/(ε·C_min)`. The fan works around its trigger temperature.
+- `T_hot` is the **hottest** coolant, leaving the engine. Two cases: an **average endurance lap**
+  (engine power and speed from the Lap sim), which has to stay below the limit with margin, and
+  **full power held**, which shows the reserve.
+- **Air speed at the core ÷ car speed** decides most of the result and is the least certain input:
+  0.2–0.45 is usual behind a duct. Measure it.
+- Sources and what changed from the original tool: TOOL_SPECS, *Cooling*.
 
 ### 4.6 Gear speed · Intake restrictor (`/powertrain`, `pt_gearspeed`, `pt_restrictor`)
 - `wheel rpm = rpm/(primary·gear·final)`; `speed = wheel rpm·2π·(Re/1000)/60·3.6`.
@@ -558,7 +561,7 @@ integrity tests against the shipped seed) and data access in
 - Where a formula differs from the original workbook, the reason is in the comment at the top of its
   file in `src/lib/calc/`. The differences: tyre in series and sprung-mass CG in the roll gradient;
   kingpin distance instead of the track for Ackermann; longitudinal μ for traction and brakes;
-  drag included in the aero share at the tyres.
+  drag included in the aero share at the tyres; the radiator model in Cooling.
 
 ---
 

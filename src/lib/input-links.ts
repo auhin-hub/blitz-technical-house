@@ -49,6 +49,9 @@ export const INPUT_LINKS: Record<string, Links> = {
     clA: result('cl_a', 'Aerodynamics · Cl·A'), cdA: result('cd_a', 'Aerodynamics · Cd·A'),
     power: result('engine_peak_power', 'Powertrain · engine peak power'),
   },
+  pt_cooling: {
+    endShare: result('lap_power_share', 'Lap sim · average engine power'), endSpeed: result('lap_avg_speed', 'Lap sim · average speed'),
+  },
   pt_gearspeed: { final: result('final_drive', 'Drivetrain & traction · final drive') },
   pt_restrictor: { dia: spec('restrictor_dia') },
   ms_cog: { wheelbase: spec('wheelbase'), wheelRadius: spec('rolling_radius', 'follow') },

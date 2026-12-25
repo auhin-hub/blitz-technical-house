@@ -125,13 +125,13 @@ export const DISCIPLINES: Discipline[] = [
   {
     slug: 'powertrain',
     title: 'Powertrain',
-    blurb: 'Drivetrain & traction, Cooling Dyno Analyzer (dyno data, radiator thermal analysis), gear speeds, intake restrictor.',
+    blurb: 'Drivetrain & traction, cooling (dyno data, radiator), gear speeds, intake restrictor.',
     workbook: 'Blitz_Powertrain_WorkingFile.xlsx',
     built: true,
     tools: [
       { title: 'Drivetrain & traction', anchor: 'traction', blurb: 'Wheel torque, tractive force vs traction limit, launch accel.', spec: 'TOOL_SPECS §6' },
       { title: 'Cooling — dyno & pump data', anchor: 'cooling-data', blurb: 'Dyno power/torque curve and coolant pump curve (CSV import, sample data).', spec: 'BRIEF §E2' },
-      { title: 'Cooling — radiator analysis', anchor: 'cooling', blurb: 'Engine heat load → NTU radiator model: steady-state coolant temperature vs rpm, gear and speed; fan model; scenarios.', spec: 'BRIEF §E2' },
+      { title: 'Cooling — radiator analysis', anchor: 'cooling', blurb: 'Will the engine stay cool? Coolant temperature on an average endurance lap and at full power, and what the radiator can shed.', spec: 'BRIEF §E2' },
       { title: 'Gear speed', anchor: 'gearspeed', blurb: 'Road speed per gear.', rare: true },
       { title: 'Intake restrictor', anchor: 'restrictor', blurb: 'Restrictor sizing.', rare: true },
     ],
@@ -293,13 +293,15 @@ export const TOOL_OUTPUT_KEYS: { key: string; label: string; team: string; upstr
   { key: 'steering_wheel_torque', label: 'Steering-wheel torque', team: 'VD', upstream: ['mu_lat_peak', 'mass_total', 'mass_frac_front', 'rolling_radius'] },
   { key: 'rack_force', label: 'Rack force', team: 'VD', upstream: ['mu_lat_peak', 'mass_total', 'mass_frac_front', 'rolling_radius'] },
   { key: 'lap_time_s', label: 'Lap time', team: 'VD', upstream: ['mass_total', 'mu_lat_peak', 'mu_long_peak'], results: ['engine_peak_power', 'cl_a', 'cd_a'] },
+  { key: 'lap_avg_speed', label: 'Average speed over a lap', team: 'VD', upstream: ['mass_total', 'mu_lat_peak', 'mu_long_peak'], results: ['engine_peak_power', 'cl_a', 'cd_a'] },
+  { key: 'lap_power_share', label: 'Average engine power over a lap', team: 'VD', upstream: ['mass_total', 'mu_lat_peak', 'mu_long_peak'], results: ['engine_peak_power', 'cl_a', 'cd_a'] },
   { key: 'endurance_fuel_l', label: 'Endurance fuel', team: 'Powertrain' },
-  // Cooling analysis (native tool, src/lib/calc/cooling.ts). Upstream: the tyre Ø behind the vehicle speed
-  // (hence ram air) is 2 × rolling_radius, and the final drive is Drivetrain's contributed one.
-  { key: 'heat_rejection_kw', label: 'Radiator heat rejection', team: 'Powertrain', upstream: ['rolling_radius'], results: ['final_drive'] },
+  // Cooling (src/lib/calc/cooling.ts). Full power: the road speed, hence the air, comes from the tyre
+  // (2 × rolling_radius) and Drivetrain's final drive. Endurance: from the Lap sim's averages.
+  { key: 'heat_rejection_kw', label: 'Heat the radiator can shed at the coolant limit', team: 'Powertrain', upstream: ['rolling_radius'], results: ['final_drive'] },
   { key: 'radiator_area', label: 'Radiator core frontal area', team: 'Powertrain' },
-  { key: 'coolant_tout_peak', label: 'Coolant outlet temp (peak rpm)', team: 'Powertrain', upstream: ['rolling_radius'], results: ['final_drive'] },
-  { key: 'coolant_margin', label: 'Coolant margin below 110 °C', team: 'Powertrain', upstream: ['rolling_radius'], results: ['final_drive'] },
+  { key: 'coolant_margin_endurance', label: 'Coolant margin, average endurance lap', team: 'Powertrain', results: ['lap_avg_speed', 'lap_power_share'] },
+  { key: 'coolant_margin', label: 'Coolant margin, full power held in top gear', team: 'Powertrain', upstream: ['rolling_radius'], results: ['final_drive'] },
 ];
 
 /**

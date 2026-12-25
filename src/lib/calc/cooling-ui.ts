@@ -1,12 +1,12 @@
 /**
- * Cooling Dyno Analyzer — browser wiring (islands on /powertrain: #cooling-data, #cooling).
+ * Cooling — browser wiring (islands on /powertrain: #cooling-data, #cooling).
  *
- * Maths lives in cooling.ts (ported exactly from the original). Here:
+ * Maths lives in cooling.ts. Here:
  *  - the dyno + pump tables are team-shared in tool_state `cool_data` (last save wins),
  *  - the scalar inputs go through the standard calculator engine (tool `pt_cooling`),
  *    which also does the green links (rolling_radius via data-master; final_drive and
  *    engine_peak_power via data-output) and Contribute → tool_outputs,
- *  - the scenario / gear tables and curve charts are drawn here.
+ *  - the gear table and the charts are drawn here.
  */
 import Chart from 'chart.js/auto';
 import { mountCalculator, type CalcHandle, type Out, type Flat } from './engine';
@@ -15,8 +15,8 @@ import { teamDoc } from '../team-doc';
 import { esc } from '../html';
 import { palette, applyChartDefaults, watchTheme } from '../chart-theme';
 import {
-  runCooling, parseDynoCsv, coreFrontalAreaM2, DEFAULT_INPUTS, KTM_PUMP, SAMPLE_DYNO,
-  type CoolingInputs, type CoolingResult, type DynoRow, type PumpRow,
+  runCooling, parseDynoCsv, coreAreas, DEFAULT_INPUTS, KTM_PUMP, SAMPLE_DYNO,
+  type CoolingInputs, type CoolingResult, type DynoRow, type PumpRow, type Steady,
 } from './cooling';
 
 const TOOL_DATA = 'cool_data';
@@ -72,7 +72,7 @@ export async function mountCooling(): Promise<void> {
       ${cell(r.rpm, `data-p="${i}.rpm"`, `Pump row ${i + 1} rpm`)}
       ${cell(r.lpm, `data-p="${i}.lpm" step="0.5"`, `Pump row ${i + 1} flow L/min`)}
       <td><button type="button" class="cool-del" data-pdel="${i}" aria-label="Delete pump row ${i + 1}">×</button></td></tr>`).join('')
-      : '<tr><td colspan="4" class="ct-unit">Empty — the model then assumes 20 L/min.</td></tr>';
+      : '<tr><td colspan="4" class="ct-unit">No pump curve yet — add rows or reset to the KTM 390 one.</td></tr>';
   }
   dBody.addEventListener('input', (ev) => {
     const el = ev.target as HTMLInputElement; if (!el.dataset.d) return;
@@ -176,77 +176,59 @@ export async function mountCooling(): Promise<void> {
   // ---- analysis (engine) --------------------------------------------------------------------------------
   let last: CoolingResult | null = null;
   const msg = $('[data-cool-msg]', main)!;
-  const gearBody = $('[data-cool-gears]', main)!, scenBody = $('[data-cool-scens]', main)!;
+  const gearBody = $('[data-cool-gears]', main)!;
   const GREEN = 'cool-pass', AMBER = 'cool-warn', RED = 'cool-fail';
+  /** Above this the number means nothing: water has boiled off long before. */
+  const T_SHOWN = 150;
+  const hot = (T: number): string => (T === Infinity ? 'no airflow' : T > T_SHOWN ? `over ${T_SHOWN} °C` : `${fmt(T, 0)} °C`);
+  const fanText = (s: Steady, cfm: number): string => (cfm <= 0 ? 'none' : s.fan === 'off' ? 'off' : s.fan === 'cycling' ? 'on/off' : 'on');
+  const marginText = (m: number): string => (m >= 0 ? `${fmt(m, 0)} °C below the limit` : m < -40 ? 'far over the limit' : `${fmt(-m, 0)} °C over the limit`);
 
-  function renderTables(r: CoolingResult | null): void {
-    if (!r) { gearBody.innerHTML = ''; scenBody.innerHTML = ''; return; }
-    const P = r.resolved.P, gears = r.resolved.drive.gears;
-    const peakIdx = r.rpmRange.reduce((best, rr, i) => Math.abs(rr - r.peakRPM) < Math.abs(r.rpmRange[best] - r.peakRPM) ? i : best, 0);
-    gearBody.innerHTML = gears.map((gr, gi) => {
-      const sol = r.ssByGear[gi][peakIdx], tg = r.ToutByGear[gi][peakIdx], pass = tg < P.maxSafeT;
-      return `<tr><td><strong>Gear ${gi + 1}</strong></td><td class="ct-num mono">${gr.toFixed(3)}</td>
-        <td class="ct-num mono">${r.speedsAtPeak[gi].toFixed(1)} km/h</td>
-        <td class="ct-num mono ${pass ? GREEN : RED}">${tg.toFixed(1)} °C</td>
-        <td class="ct-num mono">${sol.pumpLPM.toFixed(1)} L/min</td>
-        <td class="${sol.fanActivated ? AMBER : GREEN}">${sol.fanActivated ? 'ON' : 'OFF'}</td>
-        <td class="${pass ? GREEN : RED}">${pass ? `PASS (+${(P.maxSafeT - tg).toFixed(1)} °C)` : 'FAIL'}</td></tr>`;
-    }).join('');
-    const desc = [
-      `${r.peakRPM.toLocaleString()} rpm @ ${r.scens[0].vspd.toFixed(1)} km/h`,
-      `${r.peakRPM.toLocaleString()} rpm @ ${r.peakSpeedTopGear.toFixed(1)} km/h`,
-      `Mid rpm @ top gear — ${r.midSpeed.toFixed(1)} km/h · fixed 20 kW load (the original tool's assumption, not from the dyno data)`,
-    ];
-    scenBody.innerHTML = r.scens.map((s, i) => {
-      const t = s.ss.Tout, lim = s.maxSafeT || 110, margin = lim - t;
-      const mCls = margin > 20 ? GREEN : margin > 10 ? AMBER : RED;
-      const tCls = t < 103 ? GREEN : t < 110 ? AMBER : RED;
-      return `<tr><td><strong>${esc(s.n)}</strong><br><span class="ct-unit">${esc(desc[i])}</span></td>
-        <td class="ct-num mono">${(s.Q / 1000).toFixed(1)}</td><td class="ct-num mono">${(s.ss.Q_rad / 1000).toFixed(2)}</td>
-        <td class="ct-num mono">${s.ss.pumpLPM.toFixed(1)} L/min</td>
-        <td class="${s.ss.fanActivated ? AMBER : GREEN}">${s.ss.fanActivated ? P.fan + ' CFM' : 'OFF'}</td>
-        <td class="ct-num mono ${tCls}">${t.toFixed(2)} °C</td><td class="ct-num mono ${mCls}">${margin.toFixed(1)} °C</td>
-        <td class="${t < lim ? GREEN : RED}">${t < lim ? 'PASS' : 'FAIL'}</td></tr>`;
+  function renderGears(r: CoolingResult | null): void {
+    gearBody.innerHTML = !r ? '' : r.gears.map((g) => {
+      const m = r.resolved.limit - g.at.Thot;
+      return `<tr><td><strong>${g.gear}</strong></td><td class="ct-num mono">${fmt(g.speed, 0)}</td>
+        <td class="ct-num mono">${hot(g.at.Thot)}</td><td>${fanText(g.at, r.resolved.air.fanCfm)}</td>
+        <td class="ct-num mono ${m >= 10 ? GREEN : m >= 0 ? AMBER : RED}">${m >= 0 ? `${fmt(m, 0)} °C` : 'too hot'}</td></tr>`;
     }).join('');
   }
 
   const dash = '—';
+  const OUT_KEYS = ['endT', 'peakT', 'cap', 'qPeak', 'heatRatio', 'faceV', 'pumpLPM', 'dT', 'UA', 'epsPct', 'ntu', 'ha', 'hc', 'finEff', 'Re', 'coreArea', 'airArea'];
+  const NOTE_KEYS = ['endNote', 'peakNote', 'capNote', 'qNote', 'usedNote'];
   const emptyOut = (): Out => ({
-    tout: dash, margin: dash, qRejected: dash, qPeak: dash, UA: dash, epsPct: dash, verdict: dash, verdictNote: '',
-    ntu: dash, ha: dash, Re: dash, regime: dash, pumpLPM: dash, fanState: dash, coreArea: dash,
-    tyreUsed: dash, tyreSrc: '', fdUsed: dash, fdSrc: '', peakNote: dash, litNote: '',
+    ...Object.fromEntries(OUT_KEYS.map((k) => [k, dash])), ...Object.fromEntries(NOTE_KEYS.map((k) => [k, ''])),
+    marginPeak: NaN, marginEnd: NaN,
   });
 
   function compute(inp: Flat, master: Flat): Out {
-    const merged = { ...DEFAULT_INPUTS, ...inp } as CoolingInputs;
-    const run = runCooling(merged, dyno, pump, { rollingRadius: master.rolling_radius, finalDrive: master.final_drive });
+    const run = runCooling({ ...DEFAULT_INPUTS, ...inp } as CoolingInputs, dyno, pump, { rollingRadius: master.rolling_radius, finalDrive: master.final_drive });
     last = run.result ?? null;
-    renderTables(last);
-    if (!run.result) {
-      msg.textContent = run.error === 'Enter at least 2 dyno data points.'
-        ? 'Enter at least 2 dyno data points in "Cooling — dyno & pump data" (or load the sample) to run the analysis.' : run.error ?? '';
-      return emptyOut();
-    }
-    msg.textContent = '';
-    const r = run.result, rad = r.radAtPeak, P = r.resolved.P;
-    const enginePeak = master.engine_peak_power;
-    const dynoPeakKw = r.Ppeak / 1000;
-    const out: Out = {
-      tout: rad.Tout, margin: r.margin, qRejected: rad.Qa / 1000, qPeak: r.Qpeak / 1000, UA: rad.UA, epsPct: rad.eps * 100,
-      verdict: r.pass ? 'PASS' : 'FAIL', verdictNote: `limit ${P.maxSafeT} °C (scenarios) · KPI margin against 110 °C, as the original`,
-      ntu: rad.NTU, ha: rad.ha, Re: Math.round(rad.Re), regime: rad.reg, pumpLPM: rad.pumpLPM,
-      fanState: rad.fanActivated ? `${P.fan} CFM (above ${P.fanTrig} °C trigger)` : `OFF (below ${P.fanTrig} °C)`,
-      coreArea: coreFrontalAreaM2(P),
-      tyreUsed: r.resolved.drive.tyreDia, tyreSrc: r.resolved.tyreSource, fdUsed: r.resolved.finalDriveRatio, fdSrc: r.resolved.finalDriveSource,
-      peakNote: Number.isFinite(enginePeak) && enginePeak > 0
-        ? `dyno ${fmt(dynoPeakKw, 1)} kW vs ${fmt(enginePeak, 1)} kW (${(((dynoPeakKw - enginePeak) / enginePeak) * 100) >= 0 ? '+' : ''}${fmt(((dynoPeakKw - enginePeak) / enginePeak) * 100, 1)} %)`
-        : `dyno ${fmt(dynoPeakKw, 1)} kW — no engine peak power contributed yet`,
-      litNote: P.litCorr ? `Literature correction active: h_air × (${P.wavePitch} ÷ 2.5)^−0.63 = ${rad.litFactor.toFixed(3)}× (Ismael, Yun & Ulugbek 2016; fit R² = 0.89).` : '',
+    renderGears(last);
+    msg.textContent = run.error ?? '';
+    if (!run.result) return emptyOut();
+    const r = run.result, R = r.resolved, t = r.top.at, a = coreAreas(R.core), e = r.endurance;
+    const dynoPeak = r.Ppeak / 1000, engine = master.engine_peak_power;
+    const ratioLow = 17 / 28, ratioHigh = 26 / 25;            // Heywood, Table 12.1: coolant ÷ crank share
+    return {
+      endT: e ? hot(e.Thot) : dash,
+      endNote: e ? `${marginText(r.marginEnd)} · ${fmt(r.Qend / 1000, 1)} kW of heat at ${fmt(R.endSpeed, 0)} km/h · fan ${fanText(e, R.air.fanCfm)}`
+        : 'Contribute the Lap sim, or fill in the lap average under "Heat from the engine".',
+      peakT: hot(t.Thot), peakNote: `${marginText(r.marginPeak)} · ${fmt(r.top.speed, 0)} km/h`,
+      cap: r.capTop / 1000, capNote: `coolant at ${fmt(R.limit, 0)} °C, ${fmt(r.top.speed, 0)} km/h`,
+      qPeak: r.Qpeak / 1000,
+      qNote: R.heatRatio < ratioLow || R.heatRatio > ratioHigh
+        ? `Unusual: petrol engines put ${ratioLow.toFixed(1)}–${ratioHigh.toFixed(1)} kW into the coolant per kW of power, this is ${fmt(R.heatRatio, 2)}`
+        : `into the coolant, at ${fmt(dynoPeak, 1)} kW of power`,
+      usedNote: `Using a tyre of ${fmt(R.drive.tyreDia, 0)} mm (${R.tyreSource}) and a final drive of ${fmt(R.finalDriveRatio, 2)} (${R.finalDriveSource}). Dyno peak ${fmt(dynoPeak, 1)} kW${
+        Number.isFinite(engine) && engine > 0 ? `, ${fmt(Math.abs(dynoPeak / engine - 1) * 100, 0)} % ${dynoPeak >= engine ? 'above' : 'below'} the engine peak power.` : '.'}`,
+      heatRatio: R.heatRatio, faceV: t.faceV, pumpLPM: t.pumpLPM, dT: t.Q / t.Cc, UA: t.UA, epsPct: t.eps * 100, ntu: t.NTU,
+      ha: t.ha, hc: t.hc, finEff: t.finEff * 100, Re: t.Re, coreArea: a.face, airArea: a.air,
+      marginPeak: r.marginPeak, marginEnd: r.marginEnd,
     };
-    return out;
   }
 
-  // Colour helpers + chart specs. `last` is set by compute() just before the engine builds the charts.
+  // Chart specs. `last` is set by compute() just before the engine builds the charts.
   const lineBase = { pointRadius: 0, tension: 0.35 };
   const gearStyles: number[][] = [[4, 3], [8, 3], [2, 2], [10, 2, 2, 2], [6, 6], []];
   const commonOpts = (xTitle: string, yTitle: string, y: Record<string, unknown> = {}) => ({
@@ -258,53 +240,28 @@ export async function mountCooling(): Promise<void> {
   const stateColour = () => getComputedStyle(document.documentElement).getPropertyValue('--state-linked').trim() || '#2f7d4f';
 
   const charts = [
-    { canvasId: 'ch-heat', build: ({ pal }: { pal: ReturnType<typeof palette> }) => {
-      const r = last; if (!r) return noData();
-      const P = r.resolved.P;
-      const tMin = Math.min(...r.ToutSS), tMax = Math.max(...r.ToutSS);
-      return { type: 'line', data: { labels: r.rpmRange, datasets: [
-        { label: 'T_out (°C)', data: r.ToutSS.map(finite), borderColor: pal.maroon, backgroundColor: pal.maroon, borderWidth: 2.5, ...lineBase },
-        { label: 'T_in to radiator (°C)', data: r.TcinSS.map(finite), borderColor: pal.amber, backgroundColor: pal.amber, borderWidth: 1.5, borderDash: [4, 3], ...lineBase },
-        { label: 'Fan ON points', data: r.ssSolve.map((s, i) => (s.fanActivated ? finite(r.ToutSS[i]) : null)), borderColor: 'transparent', backgroundColor: pal.amber, pointStyle: 'triangle', pointRadius: 5, showLine: false },
-        { label: `${P.maxSafeT} °C limit`, data: r.rpmRange.map(() => P.maxSafeT), borderColor: pal.ink, backgroundColor: pal.ink, borderWidth: 1, borderDash: [6, 4], ...lineBase },
-        { label: `${P.fanTrig} °C fan trigger`, data: r.rpmRange.map(() => P.fanTrig), borderColor: pal.sky, backgroundColor: pal.sky, borderWidth: 1, borderDash: [3, 3], ...lineBase },
-      ] }, options: commonOpts('engine rpm', 'coolant temperature (°C)', { min: Math.max(P.Tamb, Math.floor(tMin - 5)), max: Math.min(160, Math.ceil(tMax + 10)) }) };
-    } },
-    { canvasId: 'ch-tout', build: ({ pal }: { pal: ReturnType<typeof palette> }) => {
-      const r = last; if (!r) return noData();
-      const P = r.resolved.P;
-      const fin = r.ToutV.filter(Number.isFinite);
-      const tMin = Math.min(...fin), tMax = Math.max(...fin);
-      return { type: 'line', data: { labels: r.vRange.map((v) => `${v}`), datasets: [
-        { label: 'T_out at peak load (°C)', data: r.ToutV.map(finite), borderColor: pal.maroon, backgroundColor: pal.maroon, borderWidth: 2.5, pointRadius: 3, tension: 0.35 },
-        { label: `${P.maxSafeT} °C limit`, data: r.vRange.map(() => P.maxSafeT), borderColor: pal.ink, backgroundColor: pal.ink, borderWidth: 1.5, borderDash: [6, 4], ...lineBase },
-        { label: `${P.fanTrig} °C fan trigger`, data: r.vRange.map(() => P.fanTrig), borderColor: pal.sky, backgroundColor: pal.sky, borderWidth: 1.2, borderDash: [3, 3], ...lineBase },
-      ] }, options: commonOpts('vehicle speed (km/h)', 'steady-state T_out (°C)', { min: Math.max(P.Tamb, Math.floor(tMin - 5)), max: Math.min(160, Math.ceil(Math.max(tMax, 115) + 5)) }) };
-    } },
     { canvasId: 'ch-qrad', build: ({ pal }: { pal: ReturnType<typeof palette> }) => {
       const r = last; if (!r) return noData();
+      const level = (label: string, w: number, colour: string, dashes: number[]) =>
+        ({ label, type: 'line', data: r.vRange.map(() => w / 1000), borderColor: colour, backgroundColor: colour, borderWidth: 2, borderDash: dashes, ...lineBase });
       return { type: 'bar', data: { labels: r.vRange.map((v) => `${v}`), datasets: [
-        { label: 'Q rad rejected (kW)', data: r.QradV.map(finite), backgroundColor: pal.sky, borderColor: pal.sky, borderWidth: 1 },
-        { label: 'Peak Q engine', type: 'line', data: r.vRange.map(() => r.Qpeak / 1000), borderColor: pal.maroon, backgroundColor: pal.maroon, borderWidth: 1.5, borderDash: [6, 4], ...lineBase },
-        { label: 'Avg Q engine', type: 'line', data: r.vRange.map(() => r.Qavg / 1000), borderColor: pal.amber, backgroundColor: pal.amber, borderWidth: 1.2, borderDash: [3, 3], ...lineBase },
-      ] }, options: commonOpts('vehicle speed (km/h)', 'heat (kW)') };
+        { label: 'Radiator can shed', data: r.capV.map((q) => finite(q / 1000)), backgroundColor: pal.sky, borderColor: pal.sky, borderWidth: 1 },
+        level('Engine, full power', r.Qpeak, pal.maroon, [6, 4]),
+        ...(r.endurance ? [level('Engine, average lap', r.Qend, pal.amber, [3, 3])] : []),
+      ] }, options: commonOpts('car speed (km/h)', 'heat (kW)', { min: 0 }) };
     } },
     { canvasId: 'ch-gears', build: ({ pal }: { pal: ReturnType<typeof palette> }) => {
       const r = last; if (!r) return noData();
-      const P = r.resolved.P, gears = r.resolved.drive.gears;
+      const { limit, air } = r.resolved;
       const colours = [pal.maroon, pal.amber, pal.sky, stateColour(), pal.ink, pal.ink3];
-      const all = r.ToutByGear.flat().filter(Number.isFinite);
-      const datasets: any[] = r.ToutByGear.map((arr, gi) => ({
-        label: `Gear ${gi + 1} (${gears[gi].toFixed(3)})`, data: arr.map(finite),
-        borderColor: colours[gi % 6], backgroundColor: colours[gi % 6],
-        borderWidth: gi === r.topGearIdx ? 2.5 : 1.5, borderDash: gi === r.topGearIdx ? [] : gearStyles[gi % 6], ...lineBase,
+      const shown = r.ThotByGear.map((g) => g.map((T) => (T <= T_SHOWN ? T : null)));
+      const datasets: any[] = shown.map((data, gi) => ({
+        label: `Gear ${gi + 1}`, data, borderColor: colours[gi % 6], backgroundColor: colours[gi % 6],
+        borderWidth: gi === shown.length - 1 ? 2.5 : 1.5, borderDash: gi === shown.length - 1 ? [] : gearStyles[gi % 6], ...lineBase,
       }));
-      datasets.push(
-        { label: `${P.maxSafeT} °C limit`, data: r.rpmRange.map(() => P.maxSafeT), borderColor: pal.ink, backgroundColor: pal.ink, borderWidth: 1.5, borderDash: [6, 4], ...lineBase },
-        { label: `${P.fanTrig} °C fan trigger`, data: r.rpmRange.map(() => P.fanTrig), borderColor: pal.ink3, backgroundColor: pal.ink3, borderWidth: 1, borderDash: [3, 3], ...lineBase },
-      );
+      datasets.push({ label: `Limit ${limit} °C`, data: r.rpmRange.map(() => limit), borderColor: pal.ink, backgroundColor: pal.ink, borderWidth: 1.5, borderDash: [6, 4], ...lineBase });
       return { type: 'line', data: { labels: r.rpmRange, datasets },
-        options: commonOpts('engine rpm', 'steady-state T_out (°C)', { min: Math.max(P.Tamb, Math.floor(Math.min(...all) - 3)), max: Math.ceil(Math.max(Math.max(...all), P.maxSafeT) + 8) }) };
+        options: commonOpts('engine rpm', 'hottest coolant (°C)', { min: Math.floor(air.tAmb / 10) * 10, max: Math.max(T_SHOWN, limit + 10) }) };
     } },
   ];
 
@@ -312,14 +269,14 @@ export async function mountCooling(): Promise<void> {
   watchTheme(() => { applyChartDefaults(); drawCurves(); });
 
   handle = await mountCalculator({
-    root: 'cooling', tool: 'pt_cooling', compute, defaultDigits: 2,
-    digits: { Re: 0, UA: 1, coreArea: 4, tyreUsed: 0, fdUsed: 3, ntu: 3, epsPct: 1, margin: 1, pumpLPM: 1, ha: 1, tout: 2, qRejected: 2, qPeak: 1 },
+    root: 'cooling', tool: 'pt_cooling', compute, defaultDigits: 1,
+    digits: { Re: 0, UA: 0, coreArea: 4, airArea: 2, ntu: 2, heatRatio: 2, ha: 0, hc: 0, finEff: 0, epsPct: 0 },
     charts,
     toMaster: [
-      { key: 'heat_rejection_kw', label: 'Radiator heat rejection (peak rpm, top gear)', unit: 'kW', from: 'qRejected' },
-      { key: 'radiator_area', label: 'Radiator core frontal area (as modelled)', unit: 'm²', from: 'coreArea' },
-      { key: 'coolant_tout_peak', label: 'Coolant outlet temp (peak rpm, top gear)', unit: '°C', from: 'tout' },
-      { key: 'coolant_margin', label: 'Coolant margin below 110 °C (peak rpm, top gear)', unit: '°C', from: 'margin' },
+      { key: 'coolant_margin_endurance', label: 'Coolant margin, average endurance lap', unit: '°C', from: 'marginEnd' },
+      { key: 'coolant_margin', label: 'Coolant margin, full power held in top gear', unit: '°C', from: 'marginPeak' },
+      { key: 'heat_rejection_kw', label: 'Heat the radiator can shed at the coolant limit (top gear)', unit: 'kW', from: 'cap' },
+      { key: 'radiator_area', label: 'Radiator core frontal area', unit: 'm²', from: 'coreArea' },
     ],
   });
 }

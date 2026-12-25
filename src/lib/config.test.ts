@@ -146,8 +146,8 @@ describe('cooling is native (no iframe)', () => {
     expect(src).toContain("id: 'cooling-data'"); expect(src).toContain("id: 'cooling'");
   });
   it('its contributed keys are registered with upstream lists', () => {
-    const keys = TOOL_OUTPUT_KEYS.filter((o) => ['heat_rejection_kw', 'radiator_area', 'coolant_tout_peak', 'coolant_margin'].includes(o.key));
-    expect(keys.map((k) => k.key).sort()).toEqual(['coolant_margin', 'coolant_tout_peak', 'heat_rejection_kw', 'radiator_area']);
+    const keys = TOOL_OUTPUT_KEYS.filter((o) => ['heat_rejection_kw', 'radiator_area', 'coolant_margin_endurance', 'coolant_margin'].includes(o.key));
+    expect(keys.map((k) => k.key).sort()).toEqual(['coolant_margin', 'coolant_margin_endurance', 'heat_rejection_kw', 'radiator_area']);
     for (const k of keys) expect(k.team).toBe('Powertrain');
   });
 });
