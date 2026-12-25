@@ -355,8 +355,11 @@ technically accurate as possible"):
 - **Validation** → a *Validation* section of the Design report (`report#validation`,
   same `VALIDATION_ROWS` table and status logic). `/validation` is a redirect page.
   Removed from the Programme menu; the Readiness page still reads the same keys.
-- **Snapshots** → off the Programme menu; reached by the *Snapshots (baselines)* button
-  on the Gates page. The page is unchanged.
+- **Snapshots** → off the Programme menu; reached by the *Snapshots* button
+  on the Gates tab. The page is unchanged.
+- **Progress** = Gates, Task Map and Design Readiness behind one menu entry, with shared tabs
+  (`PROGRESS_TABS` in config.ts, `ProgressHead.astro`). Three pages, so `/gates`, `/taskmap` and
+  `/readiness` all still open.
 - **Steering:** the VD rail has ONE *Steering* entry holding three calculators —
   Steering (`vd_steering`), Steering effort (`vd_steereffort`) and the R&P gear
   sweep (no saved state). Tool keys unchanged, so saved data survives.

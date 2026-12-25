@@ -1,0 +1,18 @@
+---
+/**
+ * The top of the three Progress pages (Gates, Task Map, Design Readiness). They share
+ * one title and one menu entry, and these tabs switch between them. Each keeps its own
+ * address, so old links and bookmarks still open the right tab.
+ */
+import PageHead from './PageHead.astro';
+import { PROGRESS_TABS, url } from '../lib/config';
+
+interface Props { tab: string; lede: string }
+const { tab, lede } = Astro.props;
+---
+<PageHead page={tab} title="Progress" lede={lede}>
+  <nav slot="tabs" class="progress-tabs" aria-label="Progress">
+    {PROGRESS_TABS.map((t) => <a href={url(t.href)} aria-current={t.href === tab ? 'page' : undefined}>{t.label}</a>)}
+  </nav>
+  <slot />
+</PageHead>

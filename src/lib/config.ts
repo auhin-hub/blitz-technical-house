@@ -189,14 +189,19 @@ export function toolHref(team: Discipline, t: Tool): string {
 export interface NavLink { href: string; label: string; hint?: string; }
 export interface NavGroup { label: string; links: NavLink[]; }
 
+/** "Progress" in the menu: three pages under one title, with tabs between them. */
+export const PROGRESS_TABS: NavLink[] = [
+  { href: 'gates', label: 'Gates', hint: 'G0–G9, signed off by leads' },
+  { href: 'taskmap', label: 'Task Map', hint: 'who waits on whom' },
+  { href: 'readiness', label: 'Design Readiness', hint: 'which parts can start' },
+];
+
 /** Programme (process & governance) and Resources — the two cross-team menus. */
 export const PROGRAMME_LINKS: NavLink[] = [
-  { href: 'gates', label: 'Gates / Phases', hint: 'G0–G9, freeze-and-log' },
-  { href: 'taskmap', label: 'Task Map', hint: 'who waits on whom' },
-  { href: 'readiness', label: 'Design Readiness', hint: 'components · who owns what' },
+  { href: 'gates', label: 'Progress', hint: 'gates, task map, design readiness' },
   { href: 'gates#members', label: 'Team & roles', hint: 'members, roles, inviting' },
-  { href: 'change-log', label: 'Change Log', hint: 'every frozen edit' },
-  { href: 'report', label: 'Design report', hint: 'printable, whole store · validation' },
+  { href: 'change-log', label: 'Change Log', hint: 'who changed which number' },
+  { href: 'report', label: 'Design report', hint: 'everything on one printable page' },
 ];
 /** Programme pages that are reached from another page, not from the menu. */
 export const PROGRAMME_SUBPAGES: string[] = ['snapshots', 'validation'];
@@ -223,7 +228,7 @@ export function pageParent(slug: string): { label: string; href?: string } | nul
     if (d.slug === slug) return null;
     if (d.tools.some((t) => pageOf(t) === slug)) return { label: d.title, href: d.slug };
   }
-  if (PROGRAMME_LINKS.some((l) => l.href === slug) || PROGRAMME_SUBPAGES.includes(slug)) return { label: 'Programme' };
+  if ([...PROGRAMME_LINKS, ...PROGRESS_TABS].some((l) => l.href === slug) || PROGRAMME_SUBPAGES.includes(slug)) return { label: 'Programme' };
   if (RESOURCE_LINKS.some((l) => l.href === slug)) return { label: 'Resources' };
   return null;
 }

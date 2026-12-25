@@ -1,23 +1,27 @@
 ---
 import Base from '../layouts/Base.astro';
-import { url } from '../lib/config';
+import ProgressHead from '../components/ProgressHead.astro';
 import '../styles/pitwall.css';
 ---
-<Base title="Task Map" description="The car programme as a live pit-wall work map: subteam lanes across the ten phases, every hand-off, and where the programme actually stands.">
+<Base title="Task Map · Progress" description="The car programme as a live pit-wall work map: subteam lanes across the ten phases, every hand-off, and where the programme actually stands.">
   <!-- Pit-wall fonts for this page only (the design the team built). -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Titillium+Web:wght@400;600;700;900&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap" />
 
+  <ProgressHead tab="taskmap" lede="Who waits on whom, and what can start now.">
+    <p>
+      Every technical activity needed to take a Formula Student combustion car from rulebook to a
+      track-ready car at FS UK and FS Japan: who owns it, what they need and from whom, where the work
+      loops back, and how far it has got. Click any block for its tasks and to set its status.
+    </p>
+  </ProgressHead>
+
   <div class="pitwall">
     <div class="wrap">
-      <nav class="eyebrow" style="padding-top:12px;"><a href={url('')} style="color:inherit;">← Home</a></nav>
-
       <header class="hero">
         <div class="flag" aria-hidden="true"></div>
-        <div class="eyebrow"><b>MIST BLITZ</b><span>CV · Steel spaceframe · Single cylinder · Chain + LSD · Aero</span></div>
-        <h1>Car Program <em>Work Map</em></h1>
-        <p class="lede">Every technical activity needed to take a Formula Student combustion car from rulebook to a track-ready car at FS UK and FS Japan — who owns each activity, what they need and from whom, where the work loops back, and how far each one has got. Click any block for its tasks and to set its status.</p>
+        <h2>Car Program <em>Work Map</em></h2>
         <div class="stats" id="stats"></div>
       </header>
 
@@ -37,6 +41,7 @@ import '../styles/pitwall.css';
         <div class="grp"><label>Loops</label><div class="loopchips" id="loopchips"></div></div>
       </div>
 
+      <div class="mapbox" id="mapbox"><div class="map" id="map"><svg class="edges" id="edges" aria-hidden="true"></svg></div></div>
       <div class="legend" aria-label="Legend">
         <span><svg width="38" height="8"><path d="M1 4H32" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M31 1L37 4L31 7" fill="currentColor"/></svg>Hard input (needed before starting)</span>
         <span><svg width="38" height="8"><path d="M1 4H32" stroke="currentColor" stroke-width="1.6" stroke-dasharray="5 4" fill="none"/><path d="M31 1L37 4L31 7" fill="currentColor"/></svg>Iterative / feedback input</span>
@@ -44,8 +49,6 @@ import '../styles/pitwall.css';
         <span><svg width="38" height="8"><path d="M1 4H36" stroke="var(--out)" stroke-width="2.4"/></svg>Gives to (downstream)</span>
         <span><span style="display:inline-flex;gap:4px"><s class="st st-not_started" style="width:8px;height:8px;border-radius:50%"></s><s class="st st-in_progress" style="width:8px;height:8px;border-radius:50%"></s><s class="st st-blocked" style="width:8px;height:8px;border-radius:50%"></s><s class="st st-done" style="width:8px;height:8px;border-radius:50%"></s></span>not started · in progress · blocked · done</span>
       </div>
-
-      <div class="mapbox" id="mapbox"><div class="map" id="map"><svg class="edges" id="edges" aria-hidden="true"></svg></div></div>
       <p class="hint">Scroll sideways to follow the programme from rules to review. Click a lane name for that subteam's duty sheet. Click a block to trace what it needs and feeds, and to set its status.</p>
 
       <section class="below" id="loops-sec">
@@ -377,7 +380,7 @@ import '../styles/pitwall.css';
     dh.innerHTML = `<button type="button" class="dclose" id="dclose" aria-label="Close">×</button><div class="dmeta">Subteam duty sheet</div><h2>${esc(l.n)}</h2><div class="badges"><span class="badge">${mine.length} owned</span><span class="badge">${support.length} supporting</span></div>`;
     const cnt = (o: Record<string, number>) => Object.keys(o).sort((a, b) => o[b] - o[a]).map((x) => `<span style="display:inline-flex;gap:4px;align-items:center">${laneChip(x)}<small style="font-family:var(--f-mono);color:var(--muted)">×${o[x]}</small></span>`).join('') || '<span style="color:var(--muted)">None</span>';
     db.innerHTML = `<div class="sec"><h4>Scope</h4><p>${esc(l.s)}</p></div>`
-      + `<div class="sec"><h4>Owns · in programme order</h4><ul class="flow">${mine.map((b) => `<li style="--fc:${l.c}">${srcChip(b.id)}<div class="txt">${esc(b.n)}${b.crit ? '<span class="fbtag" style="border-color:var(--red);color:var(--red)">CP</span>' : ''}<small>${esc(phases[b.p].key)} ${esc(phases[b.p].n)} · ${esc(b.o)} · ${STATUS_LABEL[b.status]}</small></div></li>`).join('')}</ul></div>`
+      + `<div class="sec"><h4>Owns · in programme order</h4><ul class="flow">${mine.map((b) => `<li style="--fc:${l.c}">${srcChip(b.id)}<div class="txt">${esc(b.n)}${b.crit ? '<span class="fbtag" style="border-color:var(--red);color:var(--red-text)">CP</span>' : ''}<small>${esc(phases[b.p].key)} ${esc(phases[b.p].n)} · ${esc(b.o)} · ${STATUS_LABEL[b.status]}</small></div></li>`).join('')}</ul></div>`
       + `<div class="sec"><h4>Needs information from</h4><dl class="who"><dd>${cnt(need)}</dd></dl></div>`
       + `<div class="sec"><h4>Gives information to</h4><dl class="who"><dd>${cnt(give)}</dd></dl></div>`
       + (support.length ? `<div class="sec"><h4>Supports other subteams on</h4><ul class="flow">${support.map((b) => `<li style="--fc:${laneBy[b.l].c}">${srcChip(b.id)}<div class="txt">${esc(b.n)}<small>owned by ${esc(laneBy[b.l].n)}</small></div></li>`).join('')}</ul></div>` : '');
@@ -408,7 +411,7 @@ import '../styles/pitwall.css';
     $('regcount').textContent = `${B.length} activities`;
     $('reg').innerHTML = lanes.map((l) => { const mine = B.filter((b) => b.l === l.k);
       return `<div class="reglane" style="${lc(l.k)}"><h3><i></i>${esc(l.n)}<small>${mine.length} ACTIVITIES</small></h3>`
-        + mine.map((b) => `<details class="act" id="r-${esc(b.id)}"><summary><span class="i">${esc(b.id)}</span><span class="n">${esc(b.n)}${b.crit ? ' <span class="fbtag" style="border-color:var(--red);color:var(--red)">CP</span>' : ''}</span><span class="p">${esc(phases[b.p].key)} · ${STATUS_LABEL[b.status]}</span></summary><div class="in">${detailHTML(b, true)}</div></details>`).join('') + '</div>';
+        + mine.map((b) => `<details class="act" id="r-${esc(b.id)}"><summary><span class="i">${esc(b.id)}</span><span class="n">${esc(b.n)}${b.crit ? ' <span class="fbtag" style="border-color:var(--red);color:var(--red-text)">CP</span>' : ''}</span><span class="p">${esc(phases[b.p].key)} · ${STATUS_LABEL[b.status]}</span></summary><div class="in">${detailHTML(b, true)}</div></details>`).join('') + '</div>';
     }).join('');
   }
 

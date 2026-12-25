@@ -53,7 +53,7 @@
 | **Home** `/` | the teams, the car right now (each number links to the tool that sets it), recent changes, last backup, g–g |
 | **Teams** | one page per team, below |
 | **Vehicle Spec** `/vehicle-spec` | the Master: edit, freeze at a gate, range hints |
-| **Programme** | Gates / Phases `/gates` · Task Map `/taskmap` · Design Readiness `/readiness` · Team & roles `/gates#members` · Change Log `/change-log` · Design report `/report` · Snapshots `/snapshots` (from the Gates page) |
+| **Programme** | Progress, one menu entry with three tabs: Gates `/gates`, Task Map `/taskmap`, Design Readiness `/readiness` · Team & roles `/gates#members` · Change Log `/change-log` · Design report `/report` · Snapshots `/snapshots` (from the Gates tab) |
 | **Resources** | Resources `/resources` · Tyre `/tyre` |
 
 | Team | On the team page | On their own page |
@@ -490,7 +490,7 @@ Spring rates, brake bias and static RC height are listed without a target.
 - **Every** Vehicle Spec change is written to the **Change Log** by the database.
 
 ### 6.3 Roles
-Lead, member or viewer, set on **Gates → Members**. Leads sign off gates, freeze, and edit frozen
+Lead, member or viewer, set on **Programme → Team & roles**. Leads sign off gates, freeze, and edit frozen
 values; everything else is open to members. A **viewer** reads everything and changes nothing
 (migration `0017`): numbers typed into a tool stay on their own screen. While nobody is a lead, everyone has lead rights.
 
