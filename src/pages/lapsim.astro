@@ -1,7 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
-import Crumbs from '../components/Crumbs.astro';
-import LegendKey from '../components/LegendKey.astro';
+import PageHead from '../components/PageHead.astro';
 import CalcTool from '../components/CalcTool.astro';
 import { url } from '../lib/config';
 
@@ -18,11 +17,8 @@ const PARAMS = [
 ];
 ---
 <Base title="Lap-time simulator">
-  <Crumbs page="lapsim" label="Lap-time simulator" />
-  <header style="margin-bottom:1rem;">
-    <p class="annot annot-tick">Stage 01 · Targets / LapSim</p>
-    <h1 style="margin-top:0.4rem;">Lap-time simulator</h1>
-    <p style="color:var(--ink-2);margin-top:0.5rem;max-width:74ch;">
+  <PageHead page="lapsim" title="Lap-time simulator" lede="Estimate the lap time on a track you define, and see what grip, power and downforce buy." legend>
+    <p>
       A quasi-steady point-mass sim: define a track as straights and corners; it
       caps each corner at the grip-limited speed (with aero), then runs an
       accel/brake pass to get the speed profile and lap time. Use it to set event
@@ -30,13 +26,12 @@ const PARAMS = [
       estimate is <a href="#accel">below</a>; the skidpad is in
       <a href={`${url('aerodynamics')}#aero`}>Aerodynamics</a>.
     </p>
-  </header>
+  </PageHead>
 
   <div class="card" style="margin-bottom:1rem;">
     <span class="annot">From Master</span>
     <div style="margin-top:0.4rem;font-size:var(--fs-300);">Total mass (m) <span class="field field-linked mono" data-master="mass_total" style="margin-left:0.3rem;">—</span> kg</div>
   </div>
-  <LegendKey />
 
   <div style="display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:1.25rem;align-items:start;margin-top:1rem;" class="ls-grid" id="ls-root">
     <div class="card">

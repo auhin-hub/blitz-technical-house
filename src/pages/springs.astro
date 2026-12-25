@@ -1,7 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
-import Crumbs from '../components/Crumbs.astro';
-import LegendKey from '../components/LegendKey.astro';
+import PageHead from '../components/PageHead.astro';
 import { DAMPER_PRESETS } from '../lib/calc/springs';
 
 const LINKED = [
@@ -38,22 +37,17 @@ const ni = 'width:82px;text-align:right;font-family:var(--font-mono);background:
 const sel = 'max-width:100%;font-family:var(--font-mono);font-size:var(--fs-300);background:var(--surface-2);border:1px solid var(--rule-strong);border-radius:var(--radius);color:var(--ink);padding:0.25rem 0.4rem;';
 ---
 <Base title="Springs & dampers">
-  <Crumbs page="springs" label="Springs & dampers" />
-  <header style="margin-bottom:1rem;">
-    <p class="annot annot-tick">Stage 06 · Gate G5 · writes spring rates to Master</p>
-    <h1 style="margin-top:0.4rem;">Springs &amp; dampers</h1>
-    <p style="color:var(--ink-2);margin-top:0.5rem;max-width:74ch;">
+  <PageHead page="springs" title="Springs & dampers" lede="Get spring rates and damping from the ride frequency you want." legend>
+    <p>
       Ride-frequency sizing with the <strong>tyre in series</strong> (the fix the
       old tool missed) → wheel rate → spring rate via the motion ratio; damping
       from ζ; plus roll stiffness and roll gradient. Shared inputs come from the Master.
     </p>
-  </header>
-
-  <LegendKey />
+  </PageHead>
 
   <div class="card" style="margin-bottom:1rem;">
     <span class="annot">From Master</span>
-    <div style="display:flex;gap:1.3rem;flex-wrap:wrap;margin-top:0.4rem;font-size:var(--fs-300);">
+    <div class="linked-row">
       {LINKED.map((l) => (
         <span>{l.l} <span class="mono" style="color:var(--ink-3)">({l.s})</span>
           <span class="field field-linked mono" data-master={l.k} style="margin-left:0.35rem;">—</span> {l.u}</span>

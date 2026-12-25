@@ -1,21 +1,17 @@
 ---
 import Base from '../layouts/Base.astro';
-import Crumbs from '../components/Crumbs.astro';
+import PageHead from '../components/PageHead.astro';
 import { url } from '../lib/config';
 ---
 <Base title="Cost / BOM">
-  <Crumbs page="cost" label="Cost / BOM" />
-  <header style="margin-bottom:1rem;">
-    <p class="annot annot-tick">FSAE Japan 2026 · BOM + Final Cost Analysis</p>
-    <h1 style="margin-top:0.4rem;">Cost / BOM</h1>
-    <p style="color:var(--ink-2);margin-top:0.5rem;max-width:78ch;">
+  <PageHead page="cost" title="Cost / BOM" lede="Build the parts list and the FSAE Japan cost report.">
+    <p>
       Build the BOM, cost each part with the four FSAE-J blocks (Materials,
       Processes, Fasteners, Tooling) driven by the bundled 2026 cost tables, and
       roll everything up by system to a total vehicle cost. Material/fastener
       prices use the tables' own parametric formulas with your sizes.
-      <span class="mono" id="cost-tbl-status" style="color:var(--ink-3);"></span>
     </p>
-  </header>
+  </PageHead>
 
   <div class="card" style="margin-bottom:1rem;">
     <div id="cost-ctrls"></div>
@@ -27,6 +23,7 @@ import { url } from '../lib/config';
       <button class="btn btn-ghost" type="button" id="cost-export-fca" style="font-size:var(--fs-200);">Export FCA detail</button>
       <a class="btn btn-ghost" href={url('templates/cost/FSAEJ_BOM_Template_2026_v0.xlsx')} download style="font-size:var(--fs-200);">Blank template ↓</a>
       <button class="btn btn-ghost" type="button" id="cost-req-toggle" style="font-size:var(--fs-200);">Request table entry</button>
+      <span class="mono" id="cost-tbl-status" style="font-size:var(--fs-200);color:var(--ink-3);align-self:center;"></span>
       <span class="mono" id="cost-save" style="font-size:var(--fs-200);color:var(--ink-3);align-self:center;"></span>
     </div>
     <form id="cost-req-form" hidden style="margin-top:0.6rem;display:flex;gap:0.5rem;flex-wrap:wrap;align-items:flex-end;background:var(--surface-2);padding:0.6rem;border-radius:var(--radius);">

@@ -1,24 +1,20 @@
 ---
 import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
 import { url, VALIDATION_ROWS } from '../lib/config';
 
 const cmpText = { approx: '≈ target', max: '≤ limit', min: '≥ limit' };
 ---
 <Base title="Design report" description="One printable document: the whole Master, every contributed result, gate status and what is still floating.">
-  <nav class="annot no-print" style="margin-bottom:0.75rem;">
-    <a href={url('')} style="color:inherit;">Home</a> / Design report
-  </nav>
-  <header style="margin-bottom:1.25rem;">
-    <p class="annot annot-tick">Cross-cutting · reporting</p>
-    <h1 style="margin-top:0.4rem;">Design report</h1>
-    <p class="no-print" style="color:var(--ink-2);margin-top:0.5rem;max-width:74ch;">
+  <PageHead page="report" title="Design report" lede="The whole design in one document, ready to print." noprint>
+    <p>
       Everything the shared store knows, in one document you can print or save as
       PDF: the full Master with its freeze state, every contributed tool result by
       team, gate status, what is still unfrozen, and the recent change history.
       Built for design-event prep and for the folder a judge asks for — it reads
       the live store, so it is never out of date.
     </p>
-    <div class="no-print" style="display:flex;gap:0.6rem;flex-wrap:wrap;margin-top:1rem;align-items:center;">
+    <div slot="actions" class="no-print" style="display:flex;gap:0.6rem;flex-wrap:wrap;margin-top:0.8rem;align-items:center;">
       <button class="btn btn-halftone" id="rp-print">Print / save as PDF</button>
       <button class="btn btn-ghost" id="rp-csv">Download CSV</button>
       <label style="font-size:var(--fs-300);display:flex;gap:0.4rem;align-items:center;">
@@ -26,7 +22,7 @@ const cmpText = { approx: '≈ target', max: '≤ limit', min: '≥ limit' };
       </label>
       <span class="mono" id="rp-status" style="font-size:var(--fs-200);color:var(--ink-3);"></span>
     </div>
-  </header>
+  </PageHead>
 
   <!-- Print-only masthead: the page is a document once it leaves the browser. -->
   <div class="print-only" style="display:none;border-bottom:2px solid currentColor;padding-bottom:0.5rem;margin-bottom:1rem;">

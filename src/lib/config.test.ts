@@ -4,7 +4,7 @@
  * once. These tests fail the build if a registered page or anchor doesn't exist.
  */
 import { describe, it, expect } from 'vitest';
-import { DISCIPLINES, TOOL_OUTPUT_KEYS, PROGRAMME_LINKS, RESOURCE_LINKS, PROGRAMME_SUBPAGES, pageParent, visibleTools, isSectionLink, pageOf } from './config';
+import { DISCIPLINES, TOOL_OUTPUT_KEYS, PROGRAMME_LINKS, RESOURCE_LINKS, PROGRAMME_SUBPAGES, pageParent, visibleTools, railTools, isSectionLink, pageOf } from './config';
 
 // Page sources via Vite's glob (no Node fs/path — the project ships no Node types).
 const SOURCES = import.meta.glob('../pages/*.astro', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
@@ -59,11 +59,18 @@ describe('tool registry', () => {
     }
   });
 
-  it('rare anchor-tools are flagged rare in their team page rail too (collapsed "More tools")', () => {
-    for (const d of DISCIPLINES) for (const t of d.tools.filter((x) => x.anchor)) {
-      const re = new RegExp(`id: '${t.anchor}'[^}]*rare: true`);
-      expect(re.test(readFileSync(page(d.slug))), `${d.slug}#${t.anchor}`).toBe(Boolean(t.rare));
+  it("a team page's tool list comes from the registry: its calculators, then its page-tools", () => {
+    for (const d of DISCIPLINES.filter((x) => x.tools.some((t) => t.anchor))) {
+      expect(readFileSync(page(d.slug)), d.slug).toMatch(/railTools\(\w+\)/);
     }
+    const rail = railTools(DISCIPLINES.find((d) => d.slug === 'vehicle-dynamics')!);
+    const titles = rail.map((t) => t.title);
+    expect(titles).toContain('Suspension loads');
+    expect(titles).toContain('Springs & dampers');
+    // A section of another tool's page is not a second entry; rare calculators keep their flag.
+    expect(titles).not.toContain('Load transfer');
+    expect(titles).not.toContain('Grip budget');
+    expect(railTools(DISCIPLINES.find((d) => d.slug === 'chassis')!).filter((t) => t.rare).map((t) => t.id)).toEqual(['buckling', 'bolt']);
   });
 
   it('the declutter set is rare, and rare tools are off the landing-card list', () => {
@@ -142,8 +149,7 @@ describe('cooling is native (no iframe)', () => {
   it('both cooling tools are registered and on the page rail', () => {
     const pt = DISCIPLINES.find((d) => d.slug === 'powertrain')!;
     expect(pt.tools.map((t) => t.anchor)).toEqual(expect.arrayContaining(['cooling-data', 'cooling']));
-    const src = readFileSync(page('powertrain'));
-    expect(src).toContain("id: 'cooling-data'"); expect(src).toContain("id: 'cooling'");
+    expect(railTools(pt).map((t) => t.id)).toEqual(expect.arrayContaining(['cooling-data', 'cooling']));
   });
   it('its contributed keys are registered with upstream lists', () => {
     const keys = TOOL_OUTPUT_KEYS.filter((o) => ['heat_rejection_kw', 'radiator_area', 'coolant_margin_endurance', 'coolant_margin'].includes(o.key));

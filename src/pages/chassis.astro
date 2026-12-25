@@ -1,12 +1,9 @@
 ---
 import Base from '../layouts/Base.astro';
-import Crumbs from '../components/Crumbs.astro';
-import TeamTools from '../components/TeamTools.astro';
-import LegendKey from '../components/LegendKey.astro';
-import WorkbookDownload from '../components/WorkbookDownload.astro';
+import PageHead from '../components/PageHead.astro';
 import CalcTool from '../components/CalcTool.astro';
 import CockpitShell from '../components/CockpitShell.astro';
-import { DISCIPLINES } from '../lib/config';
+import { DISCIPLINES, railTools } from '../lib/config';
 import { PARAM_SEED } from '../lib/master';
 import { MASS_COMPONENTS } from '../lib/calc/chassis-mass';
 
@@ -46,31 +43,11 @@ const th = 'padding:0.5rem 0.55rem;';
 const numInput = 'width:78px;text-align:right;font-family:var(--font-mono);';
 ---
 <Base title={ch.title} description={ch.blurb}>
-  <Crumbs page="chassis" label={ch.title} />
-  <header style="margin-bottom:1.25rem;">
-    <p class="annot annot-tick">Discipline</p>
-    <h1 style="margin-top:0.4rem;">{ch.title}</h1>
-    <p style="color:var(--ink-2);margin-top:0.5rem;max-width:72ch;">{ch.blurb}</p>
-    <div style="margin-top:1rem;">{ch.workbook && <WorkbookDownload file={ch.workbook} />}</div>
-  </header>
-  <TeamTools team={ch} />
+  <PageHead page="chassis" title={ch.title} workbook={ch.workbook} legend>
+    <p>{ch.blurb}</p>
+  </PageHead>
 
-
-  <div class="notice" style="margin-bottom:1.5rem;">
-    <strong>Blue = your inputs (saved for the team); black = computed.</strong>
-    Ported from the workbook — see each tool's spec tag.
-  </div>
-  <LegendKey />
-
-  <div style="margin-top:1.25rem;"></div>
-  <CockpitShell tools={[
-    { id: 'impact', title: 'Impact forces' },
-    { id: 'stiffness', title: 'Torsional & relative stiffness' },
-    { id: 'tube', title: 'Tube stress & FoS' },
-    { id: 'mass', title: 'Component-mass tracker' },
-    { id: 'buckling', title: 'Tube buckling', rare: true },
-    { id: 'bolt', title: 'Bolted joint', rare: true },
-  ]} railLabel="Chassis">
+  <CockpitShell tools={railTools(ch)} railLabel="Chassis">
   <CalcTool id="impact" title="Impact forces — front / rear / side" spec="TOOL_SPECS §2c"
     blurb="Quasi-static impact load F = m · n · 9.81. Mass is the car + driver total from Vehicle Spec; the decelerations are the team's design assumptions, not rulebook values."
     linked={IMPACT_LINKED} seed={seed} inputs={IMPACT_INPUTS}

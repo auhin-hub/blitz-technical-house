@@ -1,7 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
-import Crumbs from '../components/Crumbs.astro';
-import LegendKey from '../components/LegendKey.astro';
+import PageHead from '../components/PageHead.astro';
 
 const LINKED = [
   { mkey: 'wheelbase', label: 'Wheelbase', sym: 'L', unit: 'mm' },
@@ -10,11 +9,8 @@ const LINKED = [
 ];
 ---
 <Base title="MassBudget">
-  <Crumbs page="massbudget" label="Mass budget" />
-  <header style="margin-bottom:1rem;">
-    <p class="annot annot-tick">Stage 02 · Gate G0 · writes to Master</p>
-    <h1 style="margin-top:0.4rem;">MassBudget &amp; weight / balance</h1>
-    <p style="color:var(--ink-2);margin-top:0.5rem;max-width:74ch;">
+  <PageHead page="massbudget" title="Mass budget" lede="List every part with its mass and position to get total mass, CoG and yaw inertia." legend>
+    <p>
       Log every component's mass and position; the tool computes total mass, CG,
       yaw inertia and front fraction, then contributes them to the Master. Rows are
       fully editable — rename, regroup, add or delete — and grouped into
@@ -24,14 +20,12 @@ const LINKED = [
       <strong>Coordinates:</strong> x from the front axle (0 → wheelbase),
       y from centreline (+ right), z from ground — all mm.
     </p>
-  </header>
-
-  <LegendKey />
+  </PageHead>
 
   <!-- From Master -->
   <div class="card" style="margin-bottom:1rem;">
     <span class="annot">From Master</span>
-    <div style="display:flex;gap:1.5rem;flex-wrap:wrap;margin-top:0.4rem;font-size:var(--fs-300);">
+    <div class="linked-row">
       {LINKED.map((l) => (
         <span>{l.label} <span class="mono" style="color:var(--ink-3)">({l.sym})</span>
           <span class="field field-linked mono" data-master={l.mkey} style="margin-left:0.4rem;">—</span> {l.unit}</span>

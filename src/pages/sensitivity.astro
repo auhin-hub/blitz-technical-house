@@ -1,13 +1,11 @@
 ---
 import Base from '../layouts/Base.astro';
-import Crumbs from '../components/Crumbs.astro';
+import PageHead from '../components/PageHead.astro';
+import CouplingPanel from '../components/CouplingPanel.astro';
 ---
 <Base title="Coupling & sensitivity" description="Change one Master number and see exactly which results move, and by how much — driven by the real tool formulas.">
-  <Crumbs page="sensitivity" label="Coupling & sensitivity" />
-  <header style="margin-bottom:1.25rem;">
-    <p class="annot annot-tick">Cross-cutting · coupling</p>
-    <h1 style="margin-top:0.4rem;">Coupling &amp; sensitivity</h1>
-    <p style="color:var(--ink-2);margin-top:0.5rem;max-width:74ch;">
+  <PageHead page="sensitivity" title="Coupling & sensitivity" lede="Change one car number and see which results move, and by how much.">
+    <p>
       The handbook's coupling table says <em>that</em> raising the CoG hurts load
       transfer, dive, squat and brakes. This says <em>by how much</em>: pick a
       Master parameter, choose a step, and every downstream result is recomputed
@@ -15,7 +13,7 @@ import Crumbs from '../components/Crumbs.astro';
       calculators mount — so the numbers here and the numbers in the tools cannot
       disagree. Nothing is written; this is a what-if.
     </p>
-  </header>
+  </PageHead>
 
   <div class="card">
     <div style="display:flex;gap:0.9rem;flex-wrap:wrap;align-items:flex-end;">
@@ -52,6 +50,8 @@ import Crumbs from '../components/Crumbs.astro';
       <p class="ct-foot">Percent change in each result for the step you chose. Bars are signed: right = increases.</p>
     </div>
   </div>
+
+  <CouplingPanel />
 </Base>
 
 <style>@media (max-width: 900px) { #sv-grid { grid-template-columns: 1fr !important; } }</style>

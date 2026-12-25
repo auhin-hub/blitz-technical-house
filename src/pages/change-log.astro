@@ -1,16 +1,17 @@
 ---
 import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
 import { url } from '../lib/config';
 import { PARAM_SEED } from '../lib/master';
 ---
 <Base title="Change Log">
-  <p class="annot annot-tick">Cross-cutting · governance</p>
-  <h1 style="margin-top:0.4rem;">Change Log</h1>
-  <p style="color:var(--ink-2);margin-top:0.5rem;max-width:72ch;">
+  <PageHead page="change-log" title="Change Log" lede="Who changed which car number, and when.">
+  <p>
     Every change to a <a href={url('vehicle-spec')}>Vehicle Spec</a> value and every
     freeze or unfreeze: who, what, old → new, and when. The database writes it, so
     nobody can edit or clear it. A frozen value also carries the reason.
   </p>
+  </PageHead>
 
   <div class="notice" style="margin:1.25rem 0;" data-note>Sign in to load the change log.</div>
 

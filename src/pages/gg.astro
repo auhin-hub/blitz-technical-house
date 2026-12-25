@@ -1,7 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
-import Crumbs from '../components/Crumbs.astro';
-import LegendKey from '../components/LegendKey.astro';
+import PageHead from '../components/PageHead.astro';
 import CalcTool from '../components/CalcTool.astro';
 
 const LINKED = [
@@ -19,11 +18,8 @@ const INPUTS = [
 const ni = 'width:84px;text-align:right;font-family:var(--font-mono);background:var(--surface-2);border:1px solid var(--rule);border-radius:var(--radius-sm);color:var(--ink);padding:0.22rem 0.4rem;';
 ---
 <Base title="g–g diagram">
-  <Crumbs page="gg" label="g–g diagram" />
-  <header style="margin-bottom:1rem;">
-    <p class="annot annot-tick">The acceleration envelope · g–g–V</p>
-    <h1 style="margin-top:0.4rem;">g–g diagram</h1>
-    <p style="color:var(--ink-2);margin-top:0.5rem;max-width:74ch;">
+  <PageHead page="gg" title="g–g diagram" lede="How hard the car can corner, brake and accelerate at the same time." legend>
+    <p>
       The grip ellipse <span class="mono">(ax/μx)² + (ay/μy)² = 1</span> in g — how
       much lateral and longitudinal acceleration the car can use together. The top
       is capped by the power/traction launch limit, the bottom by max braking, and
@@ -31,13 +27,11 @@ const ni = 'width:84px;text-align:right;font-family:var(--font-mono);background:
       mass come from the Master and Cl·A from Aerodynamics; set the launch and
       braking limits from the Powertrain and Brakes tools.
     </p>
-  </header>
-
-  <LegendKey />
+  </PageHead>
 
   <div class="card" style="margin-bottom:1rem;">
     <span class="annot">From Master</span>
-    <div style="display:flex;gap:1.4rem;flex-wrap:wrap;margin-top:0.4rem;font-size:var(--fs-300);">
+    <div class="linked-row">
       {LINKED.map((l) => (
         <span>{l.l} <span class="mono" style="color:var(--ink-3)">({l.s})</span>
           <span class="field field-linked mono" data-master={l.k} style="margin-left:0.35rem;">—</span> {l.u}</span>

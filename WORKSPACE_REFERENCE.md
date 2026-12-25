@@ -65,6 +65,11 @@
 | **Ergonomics** `/ergonomics` | Cockpit packaging studio · Driver roster · Egress & fit checklist | |
 | **Business** `/business` | | Cost report `/cost` · Budget `/budget` |
 
+Every page starts the same way: title, one line, then the tool. **About** beside the
+title holds the longer explanation, what the colours mean and the original workbook. A
+team page lists all its tools in one place: at the side on a computer, behind the
+"all tools" button on a phone. Vehicle Dynamics opens on its design sequence.
+
 Tools in *italics* are rarely used: they sit under "More tools" and in the search. Two
 more of that kind are sections of bigger pages: **Acceleration (75 m)** at
 `/lapsim#accel` and **Grip budget** at `/gg#grip`.
@@ -432,7 +437,7 @@ Reads a CSV log (template on the page) and compares it with the design values:
 
 ## Part 5 — The coupling map (handbook Table H-1)
 
-"If you change X → direct effect → knock-ons." Read before committing a change.
+"If you change X → direct effect → knock-ons." Read before committing a change. On the site it is at the bottom of Coupling & sensitivity.
 When a **frozen** Master value is edited, the matching knock-on note is shown in
 the change-reason prompt.
 

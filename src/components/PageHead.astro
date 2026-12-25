@@ -1,0 +1,51 @@
+---
+/**
+ * The top of every page: title, one plain line, and an "About" button. Everything
+ * else that used to sit above the tool (how it works, what the colours mean, the
+ * workbook download) is inside About, so the tool itself starts near the top.
+ *
+ *   lede      one sentence: what this page is for
+ *   default slot  the longer explanation (inside About)
+ *   legend    the page has coloured boxes, so About explains them
+ *   workbook  the original Excel file, offered inside About
+ *   slot="actions"  buttons that belong beside the title (print, export)
+ */
+import Crumbs from './Crumbs.astro';
+import LegendKey from './LegendKey.astro';
+import WorkbookDownload from './WorkbookDownload.astro';
+import { pageParent } from '../lib/config';
+
+interface Props {
+  page: string; title: string; lede?: string; legend?: boolean;
+  workbook?: string; workbookLabel?: string; noprint?: boolean;
+}
+const { page, title, lede, legend = false, workbook, workbookLabel, noprint = false } = Astro.props;
+const about = Astro.slots.has('default') || legend || !!workbook;
+---
+<header class="page-head">
+  {pageParent(page)?.href && <Crumbs page={page} label={title} noprint={noprint} />}
+  <div class="page-head-row">
+    <h1>{title}</h1>
+    {about && (
+      <button class="btn btn-ghost page-about-btn" type="button" aria-expanded="false" aria-controls="page-about" data-noprint>About</button>
+    )}
+  </div>
+  {lede && <p class="page-lede" data-noprint={noprint ? '' : undefined}>{lede}</p>}
+  {about && (
+    <div class="page-about" id="page-about" data-noprint hidden>
+      <slot />
+      {legend && <LegendKey />}
+      {workbook && <WorkbookDownload file={workbook} label={workbookLabel} />}
+    </div>
+  )}
+  <slot name="actions" />
+</header>
+
+<script>
+  document.querySelector<HTMLButtonElement>('.page-about-btn')?.addEventListener('click', (e) => {
+    const btn = e.currentTarget as HTMLButtonElement;
+    const panel = document.getElementById(btn.getAttribute('aria-controls')!)!;
+    panel.hidden = !panel.hidden;
+    btn.setAttribute('aria-expanded', String(!panel.hidden));
+  });
+</script>

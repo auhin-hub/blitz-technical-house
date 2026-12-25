@@ -1,30 +1,24 @@
 ---
 import Base from '../layouts/Base.astro';
-import Crumbs from '../components/Crumbs.astro';
-import LegendKey from '../components/LegendKey.astro';
+import PageHead from '../components/PageHead.astro';
 
 const ni = 'width:88px;text-align:right;font-family:var(--font-mono);background:var(--surface-2);border:1px solid var(--rule);border-radius:var(--radius-sm);color:var(--ink);padding:0.22rem 0.4rem;';
 const ltNi = 'width:84px;text-align:right;font-family:var(--font-mono);background:var(--surface-2);border:1px solid var(--rule);border-radius:var(--radius-sm);color:var(--ink);padding:0.22rem 0.4rem;';
 ---
 <Base title="Balance">
-  <Crumbs page="balance" label="Balance" />
-  <header style="margin-bottom:1rem;">
-    <p class="annot annot-tick">Steady-state · where it pushes or gets loose</p>
-    <h1 style="margin-top:0.4rem;">Balance</h1>
-    <p style="color:var(--ink-2);margin-top:0.5rem;max-width:74ch;">
+  <PageHead page="balance" title="Balance" lede="Will the car push or get loose, and what do the springs and bars do about it?" legend>
+    <p>
       Understeer gradient from the bicycle model (K, characteristic/critical speed,
       static margin, yaw-rate gain vs speed) and the roll-stiffness distribution
       (springs + ARBs) vs the target TLLTD — the balance knob. Mass, fraction,
       wheelbase and cornering stiffness come from the Master.
     </p>
-  </header>
-
-  <LegendKey />
+  </PageHead>
 
   <div id="bal-root">
   <div class="card" style="margin-bottom:1rem;">
     <span class="annot">From Master</span>
-    <div style="display:flex;gap:1.4rem;flex-wrap:wrap;margin-top:0.4rem;font-size:var(--fs-300);">
+    <div class="linked-row">
       <span>Mass (m) <span class="field field-linked mono" data-master="mass_total">—</span> kg</span>
       <span>Front fraction (ff) <span class="field field-linked mono" data-master="mass_frac_front">—</span></span>
       <span>Wheelbase (L) <span class="field field-linked mono" data-master="wheelbase">—</span> mm</span>

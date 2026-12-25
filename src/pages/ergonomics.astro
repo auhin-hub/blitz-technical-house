@@ -1,11 +1,8 @@
 ---
 import Base from '../layouts/Base.astro';
-import Crumbs from '../components/Crumbs.astro';
-import TeamTools from '../components/TeamTools.astro';
-import LegendKey from '../components/LegendKey.astro';
-import WorkbookDownload from '../components/WorkbookDownload.astro';
+import PageHead from '../components/PageHead.astro';
 import CockpitShell from '../components/CockpitShell.astro';
-import { DISCIPLINES } from '../lib/config';
+import { DISCIPLINES, railTools } from '../lib/config';
 import { RULES, RULE_IDS } from '../lib/ergo/rules';
 import { COCKPIT_POINTS, COCKPIT_SCALARS } from '../lib/ergo/defaults';
 import { MEASUREMENTS } from '../lib/ergo/estimate';
@@ -29,26 +26,11 @@ const ANGLES = [
 const ni = 'width:84px;text-align:right;font-family:var(--font-mono);';
 ---
 <Base title={erg.title} description={erg.blurb}>
-  <Crumbs page="ergonomics" label={erg.title} />
-  <header style="margin-bottom:1.25rem;">
-    <p class="annot annot-tick">Discipline</p>
-    <h1 style="margin-top:0.4rem;">{erg.title}</h1>
-    <p style="color:var(--ink-2);margin-top:0.5rem;max-width:72ch;">{erg.blurb}</p>
-    <div style="margin-top:1rem;">{erg.workbook && <WorkbookDownload file={erg.workbook} />}</div>
-  </header>
-  <TeamTools team={erg} />
+  <PageHead page="ergonomics" title={erg.title} workbook={erg.workbook} legend>
+    <p>{erg.blurb}</p>
+  </PageHead>
 
-  <div class="notice" style="margin-bottom:1.5rem;">
-    <strong>Green = read from Master; blue = your inputs (saved for the team).</strong>
-  </div>
-  <LegendKey />
-
-  <div style="margin-top:1.25rem;"></div>
-  <CockpitShell tools={[
-    { id: 'studio', title: 'Cockpit packaging studio' },
-    { id: 'drivers', title: 'Driver roster' },
-    { id: 'checklist', title: 'Egress & fit checklist' },
-  ]} railLabel="Ergonomics">
+  <CockpitShell tools={railTools(erg)} railLabel="Ergonomics">
 
   <!-- ===================== Cockpit packaging studio ===================== -->
   <section id="studio" class="ct">
