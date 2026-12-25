@@ -1,13 +1,10 @@
 ---
 import Base from '../layouts/Base.astro';
-import Crumbs from '../components/Crumbs.astro';
-import TeamTools from '../components/TeamTools.astro';
-import LegendKey from '../components/LegendKey.astro';
-import WorkbookDownload from '../components/WorkbookDownload.astro';
+import PageHead from '../components/PageHead.astro';
 import CalcTool from '../components/CalcTool.astro';
 import CockpitShell from '../components/CockpitShell.astro';
 import CoolingTools from '../components/CoolingTools.astro';
-import { DISCIPLINES } from '../lib/config';
+import { DISCIPLINES, railTools } from '../lib/config';
 import { PARAM_SEED } from '../lib/master';
 
 const pt = DISCIPLINES.find((d) => d.slug === 'powertrain')!;
@@ -36,23 +33,11 @@ const OUTPUTS = [
 ];
 ---
 <Base title={pt.title} description={pt.blurb}>
-  <Crumbs page="powertrain" label={pt.title} />
-  <header style="margin-bottom:1.25rem;">
-    <p class="annot annot-tick">Discipline</p>
-    <h1 style="margin-top:0.4rem;">{pt.title}</h1>
-    <p style="color:var(--ink-2);margin-top:0.5rem;max-width:72ch;">{pt.blurb}</p>
-    <div style="margin-top:1rem;">{pt.workbook && <WorkbookDownload file={pt.workbook} />}</div>
-  </header>
-  <TeamTools team={pt} />
+  <PageHead page="powertrain" title={pt.title} workbook={pt.workbook} legend>
+    <p>{pt.blurb}</p>
+  </PageHead>
 
-  <div class="notice" style="margin-bottom:1rem;">
-    <strong>Shared numbers come from Vehicle Spec.</strong> Green = read from the
-    Master; blue = this tool's own inputs (saved for the team); black = computed.
-  </div>
-  <LegendKey />
-
-  <div style="margin-top:1.25rem;"></div>
-  <CockpitShell tools={[{ id: 'traction', title: 'Drivetrain & traction' }, { id: 'cooling-data', title: 'Cooling — dyno & pump data' }, { id: 'cooling', title: 'Cooling — radiator analysis' }, { id: 'gearspeed', title: 'Gear speed', rare: true }, { id: 'restrictor', title: 'Intake restrictor', rare: true }]} railLabel="Powertrain">
+  <CockpitShell tools={railTools(pt)} railLabel="Powertrain">
   <CalcTool id="traction" title="Drivetrain & traction" spec="TOOL_SPECS §6"
     blurb="1st-gear drive torque at the axle, tractive force vs the traction limit, and launch acceleration."
     linked={LINKED} seed={seed} inputs={INPUTS} outputs={OUTPUTS}

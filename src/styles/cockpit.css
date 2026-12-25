@@ -23,6 +23,22 @@
   --ct-input-w: 82px;
 }
 
+/* ---- Page head (PageHead.astro) ------------------------------------------- */
+.page-head { margin-bottom: 1rem; }
+.page-head-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.page-head h1 { min-width: 0; }
+.page-about-btn { flex: none; font-size: var(--fs-200); padding: 0.45em 0.9em; }
+.page-about-btn::after { content: ' ▾'; }
+.page-about-btn[aria-expanded='true']::after { content: ' ▴'; }
+.page-lede { margin-top: 0.3rem; color: var(--ink-2); }
+.page-about {
+  margin-top: 0.7rem; padding: 0.9rem 1.1rem; display: grid; gap: 0.8rem; justify-items: start;
+  border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface-2);
+  color: var(--ink-2); font-size: var(--fs-300);
+}
+.page-about[hidden] { display: none; }
+@media print { [data-noprint] { display: none !important; } }
+
 /* ---- Two-pane shell ------------------------------------------------------ */
 .cockpit-shell { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 1.25rem; align-items: start; }
 .cockpit-rail {
@@ -35,6 +51,10 @@
   color: var(--ink-2); background: transparent; border: 1px solid transparent;
   border-radius: var(--radius); padding: 0.5em 0.7em; cursor: pointer;
 }
+a.cockpit-toolbtn { text-decoration: none; }
+.cockpit-rail .rail-open { display: none; font-size: var(--fs-300); }
+.rail-count::after { content: ' ▾'; }
+.is-open .rail-count::after { content: ' ▴'; }
 .cockpit-toolbtn:hover { background: var(--surface-2); color: var(--ink); }
 .cockpit-toolbtn[aria-current='true'] {
   background: var(--surface-2); color: var(--ink);
@@ -49,6 +69,11 @@
 .cockpit-rail .rail-more > summary:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 .cockpit-view { min-width: 0; }
 .cockpit-view > [hidden] { display: none !important; }
+/* A link to one tool (page#tool) stops below the sticky masthead, with the tool list in view. */
+.cockpit-shell { scroll-margin-top: 76px; }
+.cockpit-view > * { scroll-margin-top: 140px; }
+/* The first thing in the view lines up with the rail, whatever margin a section carries. */
+.cockpit-view > section { margin-top: 0 !important; }
 
 /* ---- CalcTool ------------------------------------------------------------ */
 .ct { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-lg); box-shadow: var(--shadow); padding: 1rem 1.1rem; }
@@ -74,6 +99,9 @@
    there, instead of stretching the table and pushing the input off a phone's screen. */
 .ct-hint { display: block; width: 0; min-width: 100%; font-size: var(--fs-200); color: var(--ink-3); }
 .ct-input { width: var(--ct-input-w); text-align: right; font-family: var(--font-mono); }
+
+/* Shared numbers a tool reads, in one wrapping line above its inputs. */
+.linked-row { display: flex; flex-wrap: wrap; gap: 0.45rem 1.4rem; margin-top: 0.4rem; font-size: var(--fs-300); }
 
 /* Reference "typical" annotation — muted, mono; source in the title tooltip. */
 .ct-ref { font-family: var(--font-mono); font-size: var(--fs-200); color: var(--ink-3); white-space: nowrap; cursor: help; }
@@ -140,22 +168,22 @@
 
 /* ---- Mobile: rail → top chip strip; single column ------------------------ */
 @media (max-width: 860px) {
+  #main { padding-block: 1.1rem !important; }
+  .page-head { margin-bottom: 0.8rem; }
+  .crumb-here { display: none; }
   .cockpit-shell { grid-template-columns: 1fr; }
-  .cockpit-rail { position: static; flex-direction: row; flex-wrap: nowrap; overflow-x: auto; gap: 0.35rem; padding-bottom: 0.3rem; }
+  .cockpit-shell { gap: 0.8rem; }
+  .cockpit-rail { position: static; align-items: stretch; }
   .cockpit-rail .rail-label { display: none; }
-  .cockpit-rail .rail-more { margin-top: 0; border-top: 0; padding-top: 0; flex: none; flex-direction: row; align-items: center; gap: 0.35rem; }
-  .cockpit-toolbtn { white-space: nowrap; flex: none; }
-  .cockpit-toolbtn[aria-current='true'] { box-shadow: inset 0 0 0 1px var(--rule), 0 2px 0 0 var(--amber); }
+  /* One button with the open tool's name; the list drops down under it. */
+  .cockpit-rail .rail-open { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; text-align: left; }
+  .rail-count { flex: none; color: var(--ink-3); }
+  .cockpit-rail:not(.is-open) > :not(.rail-open) { display: none; }
   .ct-body { grid-template-columns: 1fr; }
 }
 
 /* ---- Mobile polish (feature review Tier 4 #12) --------------------------- */
 @media (max-width: 860px) {
-  /* The tool rail is a chip strip: snap to chips so a swipe lands cleanly
-     instead of leaving a half-cut button at the edge. */
-  .cockpit-rail { scroll-snap-type: x proximity; }
-  .cockpit-toolbtn { scroll-snap-align: start; }
-
   /* Charts are secondary on a phone: shorter, so inputs and the key outputs
      stay reachable without scrolling past a tall canvas. */
   .ct-chart { height: 240px !important; }

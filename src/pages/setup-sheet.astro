@@ -1,24 +1,21 @@
 ---
 import Base from '../layouts/Base.astro';
-import Crumbs from '../components/Crumbs.astro';
+import PageHead from '../components/PageHead.astro';
 ---
 <Base title="Setup sheet">
-  <Crumbs page="setup-sheet" label="Setup sheet" noprint />
-  <header style="margin-bottom:1rem;">
-    <p class="annot annot-tick">Track setup sheet · live snapshot</p>
-    <h1 style="margin-top:0.4rem;">Setup sheet</h1>
-    <p style="color:var(--ink-2);margin-top:0.5rem;max-width:74ch;" data-noprint>
+  <PageHead page="setup-sheet" title="Setup sheet" lede="One page to take to the track: fill in the day's settings, then print it." noprint>
+    <p>
       A one-page setup sheet built from the current Master + tool contributions
       (read-only — it doesn't change anything). Fill the track-tuning fields
       (pressures, ARB, damper clicks) for the day, then print or export CSV.
     </p>
-    <div style="display:flex;gap:0.6rem;flex-wrap:wrap;margin-top:0.8rem;" data-noprint>
+    <div slot="actions" style="display:flex;gap:0.6rem;flex-wrap:wrap;margin-top:0.8rem;" data-noprint>
       <button class="btn btn-heritage" type="button" id="ss-print">Print / PDF</button>
       <button class="btn btn-ghost" type="button" id="ss-csv">Download CSV</button>
       <label style="font-size:var(--fs-300);align-self:center;">Event <input type="text" id="ss-event" placeholder="e.g. Autocross AM" style="background:var(--surface-2);border:1px solid var(--rule);border-radius:var(--radius-sm);color:var(--ink);padding:0.2rem 0.4rem;" /></label>
       <span class="mono" id="ss-status" style="font-size:var(--fs-200);color:var(--ink-3);align-self:center;"></span>
     </div>
-  </header>
+  </PageHead>
 
   <div id="ss-sheet" class="card">
     <div id="ss-body"><p class="mono" style="color:var(--ink-3);">Sign in to load the live spec.</p></div>

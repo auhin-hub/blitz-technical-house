@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
 import WorkbookDownload from '../components/WorkbookDownload.astro';
 
 const td = 'padding:0.45rem 0.6rem;';
@@ -19,12 +20,7 @@ const FIELDS = [
 const R8_COLS = ['Run', 'Tyre (anon)', 'Size', 'Rim width', 'Test', 'Notes'];
 ---
 <Base title="Tyre">
-  <p class="annot annot-tick">Cross-cutting</p>
-  <h1 style="margin-top:0.4rem;">Tyre</h1>
-  <p style="color:var(--ink-2);margin-top:0.5rem;max-width:72ch;">
-    Download the MATLAB tyre toolset, share and browse fit results, and keep the
-    Round 8 run reference in one place.
-  </p>
+  <PageHead page="tyre" title="Tyre" lede="The MATLAB tyre toolset, the team's fit results and the Round 8 run list." />
 
   <!-- Grip + licence caveat — stays visible wherever tyre results appear. -->
   <div class="notice notice-heritage" style="margin:1.25rem 0;">

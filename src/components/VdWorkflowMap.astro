@@ -4,7 +4,7 @@
  * stage nodes left-to-right with arrows; each is also a card (prerequisites ·
  * tool · produces · feeds · gate · guidance). Status chips come from the gates
  * table. Clicking a node shows its card; "Open tool" reveals the tool in the
- * cockpit below (same page) or links to its page.
+ * same tool list or links to its page.
  */
 import { VD_STAGES, url } from '../lib/config';
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -34,8 +34,8 @@ const pad = (n: number) => String(n).padStart(2, '0');
         <div><span class="k">Feeds</span><div>{s.feeds}</div></div>
       </div>
       {!s.pending && (s.toolId
-        ? <button class="btn btn-halftone" type="button" data-open-tool={s.toolId} style="margin-top:0.8rem;">Open {s.tool} ↓</button>
-        : s.href && <a class="btn btn-halftone" href={url(s.href)} style="margin-top:0.8rem;">Open {s.tool} ↗</a>)}
+        ? <button class="btn btn-halftone" type="button" data-open-tool={s.toolId} style="margin-top:0.8rem;">Open {s.tool} →</button>
+        : s.href && <a class="btn btn-halftone" href={url(s.href)} style="margin-top:0.8rem;">Open {s.tool} →</a>)}
     </div>
   ))}
 </section>

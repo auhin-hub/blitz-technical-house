@@ -1,23 +1,18 @@
 ---
 import Base from '../layouts/Base.astro';
-import Crumbs from '../components/Crumbs.astro';
+import PageHead from '../components/PageHead.astro';
 import CockpitShell from '../components/CockpitShell.astro';
 import CalcTool from '../components/CalcTool.astro';
-import LegendKey from '../components/LegendKey.astro';
 ---
 <Base title="Measurement">
-  <Crumbs page="measurement" label="Measurement" />
-  <header style="margin-bottom:1rem;">
-    <p class="annot annot-tick">On-car measurement helpers</p>
-    <h1 style="margin-top:0.4rem;">Measurement</h1>
-    <p style="color:var(--ink-2);margin-top:0.5rem;max-width:72ch;">
+  <PageHead page="measurement" title="Measurement" lede="Turn test-day measurements into numbers that check the design." legend>
+    <p>
       Turn test-day measurements into the numbers that validate the design:
       CoG height from a tilt test, corner-weight balance, and quarter-car
       frequencies. Feed the results back into Vehicle Spec / the Design report's Validation section.
     </p>
-  </header>
-  <LegendKey />
-  <div style="margin-top:1rem;"></div>
+  </PageHead>
+
   <CockpitShell tools={[{ id: 'cog', title: 'CoG tilt-test' }, { id: 'corner', title: 'Corner-weight' }, { id: 'quarter', title: 'Quarter-car ride' }, { id: 'trifilar', title: 'Trifilar Izz' }]} railLabel="Measurement">
     <CalcTool id="cog" title="CoG height — tilt test" spec="§9"
       blurb="Raise one axle by θ; the load that shifts off the other axle gives the CoG height. h = ΔW·L/(W·tanθ) + wheel radius."

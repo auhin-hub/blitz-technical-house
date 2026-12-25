@@ -1,7 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
-import Crumbs from '../components/Crumbs.astro';
-import LegendKey from '../components/LegendKey.astro';
+import PageHead from '../components/PageHead.astro';
 import ToolTabs from '../components/ToolTabs.astro';
 import { MC_PRESETS, CALIPER_PRESETS } from '../lib/calc/brakes';
 
@@ -37,22 +36,17 @@ const ni = 'width:84px;text-align:right;font-family:var(--font-mono);background:
 const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var(--surface-2);border:1px solid var(--rule-strong);border-radius:var(--radius);color:var(--ink);padding:0.25rem 0.4rem;';
 ---
 <Base title="Brake System">
-  <Crumbs page="brakes" label="Brake System" />
-  <header style="margin-bottom:1rem;">
-    <p class="annot annot-tick">Pedal → master cylinder → caliper → rotor</p>
-    <h1 style="margin-top:0.4rem;">Brake System</h1>
-    <p style="color:var(--ink-2);margin-top:0.5rem;max-width:74ch;">
+  <PageHead page="brakes" title="Brake system" lede="Size the brake hydraulics and check the front/rear split while braking." legend>
+    <p>
       Size the hydraulics, then check achieved vs Olley-optimum bias across a
       deceleration sweep. Shared inputs come from the Master. Advanced (Magic-
       Formula + rolling/skidding + thermal) lands in a follow-up.
     </p>
-  </header>
-
-  <LegendKey />
+  </PageHead>
 
   <div class="card" style="margin-bottom:1rem;">
     <span class="annot">From Master</span>
-    <div style="display:flex;gap:1.4rem;flex-wrap:wrap;margin-top:0.4rem;font-size:var(--fs-300);">
+    <div class="linked-row">
       {LINKED.map((l) => (
         <span>{l.l} <span class="mono" style="color:var(--ink-3)">({l.s})</span>
           <span class="field field-linked mono" data-master={l.k} style="margin-left:0.35rem;">—</span> {l.u}</span>

@@ -1,12 +1,9 @@
 ---
 import Base from '../layouts/Base.astro';
-import Crumbs from '../components/Crumbs.astro';
-import TeamTools from '../components/TeamTools.astro';
-import LegendKey from '../components/LegendKey.astro';
-import WorkbookDownload from '../components/WorkbookDownload.astro';
+import PageHead from '../components/PageHead.astro';
 import CockpitShell from '../components/CockpitShell.astro';
 import CalcTool from '../components/CalcTool.astro';
-import { DISCIPLINES } from '../lib/config';
+import { DISCIPLINES, railTools } from '../lib/config';
 import { PARAM_SEED } from '../lib/master';
 import { AERO_ELEMENTS } from '../lib/calc/aero-balance';
 
@@ -65,27 +62,11 @@ const h3 = 'font-size:var(--fs-500);margin-top:1.25rem;';
 const tbl = 'border-collapse:collapse;font-size:var(--fs-300);margin-top:0.4rem;';
 ---
 <Base title={aero.title} description={aero.blurb}>
-  <Crumbs page="aerodynamics" label={aero.title} />
-  <header style="margin-bottom:1.25rem;">
-    <p class="annot annot-tick">Discipline</p>
-    <h1 style="margin-top:0.4rem;">{aero.title}</h1>
-    <p style="color:var(--ink-2);margin-top:0.5rem;max-width:72ch;">{aero.blurb}</p>
-    <div style="margin-top:1rem;">{aero.workbook && <WorkbookDownload file={aero.workbook} />}</div>
-  </header>
-  <TeamTools team={aero} />
+  <PageHead page="aerodynamics" title={aero.title} workbook={aero.workbook} legend>
+    <p>{aero.blurb}</p>
+  </PageHead>
 
-  <div class="notice" style="margin-bottom:1.5rem;">
-    <strong>Shared numbers come from Vehicle Spec.</strong> Green = read from the
-    Master; blue = this tool's own inputs (saved for the team); black = computed.
-  </div>
-  <LegendKey />
-
-  <div style="margin-top:1.25rem;"></div>
-  <CockpitShell tools={[
-    { id: 'aero', title: 'Downforce, drag & performance' },
-    { id: 'aerobalance', title: 'Aero balance / CoP / axle loads' },
-    { id: 'mesh', title: 'CFD mesh y+' },
-  ]} railLabel="Aerodynamics">
+  <CockpitShell tools={railTools(aero)} railLabel="Aerodynamics">
 
   <!-- ============ Downforce, drag & performance (TOOL_SPECS §1, §1b) ============ -->
   <section id="aero" class="card" style="margin-top:1.5rem;">

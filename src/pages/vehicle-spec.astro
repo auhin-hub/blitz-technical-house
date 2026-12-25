@@ -1,7 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
-import LegendKey from '../components/LegendKey.astro';
-import WorkbookDownload from '../components/WorkbookDownload.astro';
+import PageHead from '../components/PageHead.astro';
 import { PARAM_SEED, fieldState } from '../lib/master';
 import { url } from '../lib/config';
 
@@ -36,9 +35,9 @@ const SOURCING: Record<string, string> = {
 };
 ---
 <Base title="Vehicle Spec">
-  <p class="annot annot-tick">Cross-cutting · the Master store</p>
-  <h1 style="margin-top:0.4rem;">Vehicle Spec</h1>
-  <p style="color:var(--ink-2);margin-top:0.5rem;max-width:72ch;">
+  <PageHead page="vehicle-spec" title="Vehicle Spec" lede="The one shared set of car numbers. Change one here and every tool uses it."
+    legend workbook="MIST_Blitz_FS_Master_Workbook.xlsx" workbookLabel="Download master workbook (.xlsx)">
+  <p>
     The one live set of car parameters. It <strong>ships blank</strong> — fill in
     the new car and every tool reads it. Edits save for the whole team. Weight,
     average track and axle loads are computed from the others; mass, front
@@ -47,16 +46,13 @@ const SOURCING: Record<string, string> = {
     <a href={url('change-log')}>Change Log</a>. The <em>typical</em> column is a
     rough FS reference, not a target.
   </p>
+  </PageHead>
 
   <div class="notice" style="margin:1.25rem 0;" data-source-note>
     Showing the <strong>blank parameter set</strong>. Sign in to load and edit the
     live shared values.
   </div>
 
-  <div style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:center;justify-content:space-between;">
-    <LegendKey />
-    <WorkbookDownload file="MIST_Blitz_FS_Master_Workbook.xlsx" label="Download master workbook (.xlsx)" />
-  </div>
   <p class="mono" style="margin-top:0.6rem;font-size:var(--fs-200);color:var(--ink-3);display:flex;gap:1rem;flex-wrap:wrap;align-items:center;">
     <label style="display:inline-flex;gap:0.4rem;align-items:center;">Freeze at
       <select id="freeze-gate" style="font-family:var(--font-mono);background:var(--surface-2);border:1px solid var(--rule-strong);border-radius:var(--radius);color:var(--ink);padding:0.2rem 0.4rem;">

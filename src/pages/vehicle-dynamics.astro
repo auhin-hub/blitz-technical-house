@@ -1,14 +1,10 @@
 ---
 import Base from '../layouts/Base.astro';
-import Crumbs from '../components/Crumbs.astro';
-import TeamTools from '../components/TeamTools.astro';
-import LegendKey from '../components/LegendKey.astro';
-import WorkbookDownload from '../components/WorkbookDownload.astro';
+import PageHead from '../components/PageHead.astro';
 import CalcTool from '../components/CalcTool.astro';
 import CockpitShell from '../components/CockpitShell.astro';
 import VdWorkflowMap from '../components/VdWorkflowMap.astro';
-import CouplingPanel from '../components/CouplingPanel.astro';
-import { url, DISCIPLINES } from '../lib/config';
+import { DISCIPLINES, railTools } from '../lib/config';
 import { PARAM_SEED } from '../lib/master';
 
 const vd = DISCIPLINES.find((d) => d.slug === 'vehicle-dynamics')!;
@@ -64,38 +60,17 @@ const STEER_OUTPUTS = [
 ];
 
 ---
-<Base title="VD Workspace" description="Guided Vehicle Dynamics workflow — the handbook design sequence, wired to the gates.">
-  <Crumbs page="vehicle-dynamics" label={vd.title} />
-  <header style="margin-bottom:1.25rem;">
-    <p class="annot annot-tick">Guided workflow · design sequence → gates</p>
-    <h1 style="margin-top:0.4rem;">VD Workspace</h1>
-    <p style="color:var(--ink-2);margin-top:0.5rem;max-width:72ch;">
-      The Vehicle Dynamics tools, arranged as the handbook's own design sequence
-      (Book Two Part I) with its build gates. Any tool is usable anytime — the map
-      shows the recommended order and what each stage needs first, so you can't get lost.
+<Base title={vd.title} description="Guided Vehicle Dynamics workflow — the handbook design sequence, wired to the gates.">
+  <PageHead page="vehicle-dynamics" title={vd.title} workbook={vd.workbook} legend>
+    <p>
+      The list starts with the handbook's design sequence (Book Two Part I): what to decide first,
+      what each step needs, and which gate it belongs to. You can open any tool at any time.
     </p>
-    <div style="margin-top:1rem;">{vd.workbook && <WorkbookDownload file={vd.workbook} />}</div>
-  </header>
-  <TeamTools team={vd} />
+  </PageHead>
 
-  <!-- The guided design sequence (handbook Part I) + the coupling map (Part H). -->
-  <VdWorkflowMap />
-  <CouplingPanel />
+  <CockpitShell tools={[{ id: 'sequence', title: 'Design sequence' }, ...railTools(vd)]} railLabel="Vehicle Dynamics">
+  <section id="sequence"><VdWorkflowMap /></section>
 
-  <h2 style="font-size:var(--fs-700);margin:1.5rem 0 0.25rem;">Tools</h2>
-  <div class="notice" style="margin-bottom:1rem;">
-    <strong>Shared numbers come from Vehicle Spec.</strong> Green = read from the
-    Master (edit in <a href={url('vehicle-spec')}>Vehicle Spec</a>); blue = this
-    tool's own inputs, saved for the whole team; black = computed. Ported from the
-    workbook — see each tool's spec tag.
-  </div>
-  <LegendKey />
-
-  <div style="margin-top:1.25rem;"></div>
-  <CockpitShell tools={[
-    { id: 'loads', title: 'Suspension loads' },
-    { id: 'steering', title: 'Steering' },
-  ]} railLabel="VD tools">
   <CalcTool id="loads" title="Suspension loads" spec="TOOL_SPECS §7e"
     blurb="Vertical / braking / cornering cases → pushrod & wishbone loads, anti-dive/anti-squat."
     cols={FR} linked={LOADS_LINKED} seed={seed} inputs={LOADS_INPUTS} outputs={LOADS_OUTPUTS}

@@ -372,8 +372,8 @@ technically accurate as possible"):
   loaded once as CSV.
 - **Rare tools** (`rare: true` in `config.ts`): Acceleration (75 m), Grip budget, Intake restrictor,
   Gear speed, Battery sizing, Wire voltage drop, Bolted joint, Tube buckling. Hidden
-  from landing cards / counts / the team "More tools" strip; found by search (hint
-  "rarely used"); on a team page they sit in the rail's collapsed *More tools*.
+  from landing cards / counts; found by search (hint "rarely used"); on a team page they
+  sit under *More tools* at the end of the tool list.
 - **Kept as-is:** Design Readiness, Coupling & sensitivity, Budget, DAQ log interpretation.
 
 ## People: Team & roles + Readiness assignment

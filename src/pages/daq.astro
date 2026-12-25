@@ -1,25 +1,23 @@
 ---
 import Base from '../layouts/Base.astro';
-import Crumbs from '../components/Crumbs.astro';
+import PageHead from '../components/PageHead.astro';
 import { url } from '../lib/config';
 ---
 <Base title="DAQ log interpretation">
-  <Crumbs page="daq" label="DAQ interpretation" />
-  <header style="margin-bottom:1rem;">
-    <p class="annot annot-tick">Stage 09 · validate &amp; correlate</p>
-    <h1 style="margin-top:0.4rem;">DAQ log interpretation</h1>
-    <p style="color:var(--ink-2);margin-top:0.5rem;max-width:74ch;">
+  <PageHead page="daq" title="DAQ log interpretation" lede="Upload a test log and compare what the car did with the design.">
+    <p>
       Upload a test log (CSV matching the <a href={url('templates/daq/daq_log_template.csv')}>log template</a>)
       and the tool derives the measured channels that validate the design — g–g
       scatter, understeer &amp; roll gradients, live brake bias, drive slip, tyre-temp
       spread and a damper-velocity histogram — each next to the design number it backs.
     </p>
-  </header>
+  </PageHead>
 
   <div class="card">
     <div style="display:flex;gap:0.8rem;flex-wrap:wrap;align-items:center;">
       <input type="file" accept=".csv,text/csv" id="log-file" aria-label="Logger CSV file" />
       <label style="font-size:var(--fs-300);">Steering ratio i <input type="number" step="any" id="log-ratio" value="5" style="width:70px;text-align:right;font-family:var(--font-mono);background:var(--surface-2);border:1px solid var(--rule);border-radius:var(--radius-sm);color:var(--ink);padding:0.2rem 0.4rem;" /></label>
+      <a href={url('templates/daq/daq_log_template.csv')} style="font-size:var(--fs-300);">Log template (CSV) ↓</a>
       <span class="mono" id="log-status" style="font-size:var(--fs-200);color:var(--ink-3);"></span>
     </div>
   </div>

@@ -27,7 +27,7 @@ export const SITE = {
  *  - `href`   — a tool with its own page (site-relative, e.g. 'brakes').
  *
  * THIS REGISTRY IS THE SINGLE SOURCE for the Teams menu, the landing cards, the
- * command palette, each team page's "More tools" strip and the breadcrumbs —
+ * command palette, each team page's tool list (railTools) and the breadcrumbs —
  * add a tool here and it is findable everywhere. Keep it in step with the pages.
  */
 export interface Tool {
@@ -39,8 +39,8 @@ export interface Tool {
   spec?: string;
   /**
    * Rarely-used one-formula tool: kept and still found by search (hint "rarely
-   * used"), but left off the landing cards, their tool counts and the team page's
-   * "More tools" strip; on a team page it sits in the rail's collapsed "More tools".
+   * used"), but left off the landing cards and their tool counts; on a team page it
+   * sits in the rail's collapsed "More tools".
    */
   rare?: boolean;
 }
@@ -49,6 +49,10 @@ export interface Tool {
 export const isSectionLink = (t: Tool): boolean => !!t.href && t.href.includes('#');
 /** Tools shown on landing cards / counted: everything except the rare ones. */
 export const visibleTools = (d: Discipline): Tool[] => d.tools.filter((t) => !t.rare);
+/** A team page's tool list: its own calculators, then links to tools with their own page. */
+export const railTools = (d: Discipline): { id?: string; href?: string; title: string; rare?: boolean }[] =>
+  d.tools.filter((t) => t.anchor || (!t.rare && !isSectionLink(t)))
+    .map((t) => ({ id: t.anchor, href: t.href, title: t.title, rare: t.rare }));
 /** The page slug of a page-tool (strips any `#section`). */
 export const pageOf = (t: Tool): string | undefined => t.href?.split('#')[0];
 

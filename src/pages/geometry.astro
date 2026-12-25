@@ -1,7 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
-import Crumbs from '../components/Crumbs.astro';
-import LegendKey from '../components/LegendKey.astro';
+import PageHead from '../components/PageHead.astro';
 import CalcTool from '../components/CalcTool.astro';
 import { PARAM_SEED } from '../lib/master';
 
@@ -51,11 +50,8 @@ const SYNTH = [
 ];
 ---
 <Base title="Suspension geometry">
-  <Crumbs page="geometry" label="Suspension geometry" />
-  <header style="margin-bottom:1rem;">
-    <p class="annot annot-tick">Stage 05 · Gate G3 · hardpoints freeze here</p>
-    <h1 style="margin-top:0.4rem;">Suspension geometry</h1>
-    <p style="color:var(--ink-2);margin-top:0.5rem;max-width:74ch;">
+  <PageHead page="geometry" title="Suspension geometry" lede="Place the suspension points and see roll centre, camber and scrub as the wheel moves." legend>
+    <p>
       Dual-mode: <strong>synthesis</strong> generates the hardpoint set from target
       parameters (ported from the Suspension_Geometry workbook); the
       <strong>solver</strong> reads that one shared set and computes roll-centre,
@@ -65,14 +61,12 @@ const SYNTH = [
       design-stage estimate — full 3D kinematics stays in ADAMS.
       <strong>Freeze the hardpoints at G3.</strong>
     </p>
-  </header>
-
-  <LegendKey />
+  </PageHead>
 
   <div id="geo-main">
   <div class="card" style="margin-bottom:1rem;">
     <span class="annot">From Master</span>
-    <div style="display:flex;gap:1.4rem;flex-wrap:wrap;margin-top:0.4rem;font-size:var(--fs-300);">
+    <div class="linked-row">
       <span>Wheelbase (L) <span class="field field-linked mono" data-master="wheelbase">—</span> mm</span>
       <span>CoG height (h) <span class="field field-linked mono" data-master="cog_height">—</span> mm</span>
     </div>

@@ -1,16 +1,17 @@
 ---
 import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
 
 const fieldCss = 'width:100%;margin-top:0.3rem;padding:0.5rem 0.6rem;background:var(--surface-2);border:1px solid var(--rule-strong);border-radius:var(--radius);color:var(--ink);font-family:var(--font-mono);font-size:var(--fs-300);';
 ---
 <Base title="Resources">
-  <p class="annot annot-tick">Cross-cutting</p>
-  <h1 style="margin-top:0.4rem;">Resources</h1>
-  <p style="color:var(--ink-2);margin-top:0.5rem;max-width:72ch;">
+  <PageHead page="resources" title="Resources" lede="Reference documents and links, sorted by system.">
+  <p>
     Reference docs organised by system. Each folder holds uploaded documents
     (private storage, behind login) or just links to books / external resources —
     links store no file, to save free-tier space. Members read and add.
   </p>
+  </PageHead>
 
   <div class="notice" style="margin:1.25rem 0;" data-note>Sign in to load resources.</div>
 

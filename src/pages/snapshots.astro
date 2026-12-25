@@ -1,14 +1,11 @@
 ---
 import Base from '../layouts/Base.astro';
-import Crumbs from '../components/Crumbs.astro';
+import PageHead from '../components/PageHead.astro';
 import { url } from '../lib/config';
 ---
 <Base title="Snapshots" description="Design baselines: capture the whole shared spec at a gate, compare it to today, export it for the Excel archive.">
-  <Crumbs page="snapshots" label="Snapshots" />
-  <header style="margin-bottom:1.25rem;">
-    <p class="annot annot-tick">Cross-cutting · governance</p>
-    <h1 style="margin-top:0.4rem;">Snapshots</h1>
-    <p style="color:var(--ink-2);margin-top:0.5rem;max-width:74ch;">
+  <PageHead page="snapshots" title="Snapshots" lede="Save every shared number at one moment, to compare against later.">
+    <p>
       A snapshot is everything the team shares at one moment: every
       <a href={url('vehicle-spec')}>Vehicle Spec</a> row with its frozen flag, every
       contributed result, and what has been entered in every tool. Take one at each
@@ -17,7 +14,7 @@ import { url } from '../lib/config';
       the home page. They live in the same database as the data, so download the
       JSON now and then: that copy survives even if the database is lost.
     </p>
-  </header>
+  </PageHead>
 
   <div class="card">
     <div class="annot" style="margin-bottom:0.5rem;">Take a snapshot</div>

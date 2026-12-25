@@ -10,10 +10,8 @@ import { url, pageParent } from '../lib/config';
 const { page, label, noprint = false } = Astro.props as { page: string; label: string; noprint?: boolean };
 const parent = pageParent(page);
 ---
-<nav class="annot" aria-label="Breadcrumb" style="margin-bottom:0.75rem;" data-noprint={noprint ? '' : undefined}>
-  <a href={url('')} style="color:inherit;">Home</a> /
-  {parent && (parent.href
-    ? <><a href={url(parent.href)} style="color:inherit;">{parent.label}</a> / </>
-    : <>{parent.label} / </>)}
-  <span aria-current="page">{label}</span>
+<nav class="annot" aria-label="Breadcrumb" style="margin-bottom:0.5rem;" data-noprint={noprint ? '' : undefined}>
+  <a href={url('')} style="color:inherit;">Home</a>
+  {parent && <> / {parent.href ? <a href={url(parent.href)} style="color:inherit;">{parent.label}</a> : parent.label}</>}
+  <span class="crumb-here"> / <span aria-current="page">{label}</span></span>
 </nav>

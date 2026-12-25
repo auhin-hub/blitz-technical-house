@@ -1,13 +1,10 @@
 ---
 import Base from '../layouts/Base.astro';
-import Crumbs from '../components/Crumbs.astro';
+import PageHead from '../components/PageHead.astro';
 ---
 <Base title="Budget">
-  <Crumbs page="budget" label="Budget" />
-  <header style="margin-bottom:1rem;">
-    <p class="annot annot-tick">Team budget · planned vs actual</p>
-    <h1 style="margin-top:0.4rem;">Budget</h1>
-    <p style="color:var(--ink-2);margin-top:0.5rem;max-width:76ch;">
+  <PageHead page="budget" title="Budget" lede="What the team planned to spend, and what it has spent.">
+    <p>
       Team spend tracking (distinct from the FSAE Cost report). Every line needs a
       <strong>team</strong> and <strong>sub-assembly</strong> — the charts roll up by
       team. <strong>Planned</strong> is a locked baseline once committed: changing a
@@ -15,7 +12,7 @@ import Crumbs from '../components/Crumbs.astro';
       quietly raising the plan. Lines turn <span style="color:var(--amber-text)">amber at ≥90%</span>
       and <span style="color:var(--heritage)">red at ≥100%</span> of plan.
     </p>
-  </header>
+  </PageHead>
 
   <div class="card" style="margin-bottom:1rem;">
     <div id="bd-ctrls"></div>
