@@ -121,23 +121,22 @@ const tbl = 'border-collapse:collapse;font-size:var(--fs-300);margin-top:0.4rem;
     </table>
 
     <h3 style={h3}>Per-speed outputs</h3>
-    <div style="overflow-x:auto;">
-      <table style={tbl + 'min-width:560px;'}>
-        <thead><tr style="border-bottom:1px solid var(--rule-strong);text-align:left;">
-          <th style={th} class="annot">Speed (km/h)</th>
-          <th style={th + 'text-align:right;'} class="annot">Downforce (N)</th>
-          <th style={th + 'text-align:right;'} class="annot">Drag (N)</th>
-          <th style={th + 'text-align:right;'} class="annot">% of weight</th>
-          <th style={th + 'text-align:right;'} class="annot">Drag power ½ρCdA·V³ (kW)</th>
+    <div class="ct-wrap">
+      <table class="ct-table">
+        <thead><tr>
+          <th>Speed (km/h)</th>
+          <th class="ct-num">Down&shy;force (N)</th>
+          <th class="ct-num">Drag (N)</th>
+          <th class="ct-num">% of weight</th>
+          <th class="ct-num" title="½ρ·CdA·V³">Drag power (kW)</th>
         </tr></thead>
         <tbody>
           {SPEEDS.map((s) => (
-            <tr style="border-bottom:1px solid var(--rule);">
-              <td style={td} class="mono">{s}</td>
-              <td style={td + 'text-align:right;'}><span class="field field-computed mono" data-out={`df_${s}`}>—</span></td>
-              <td style={td + 'text-align:right;'}><span class="field field-computed mono" data-out={`drag_${s}`}>—</span></td>
-              <td style={td + 'text-align:right;'}><span class="field field-computed mono" data-out={`pct_${s}`}>—</span></td>
-              <td style={td + 'text-align:right;'}><span class="field field-computed mono" data-out={`pw_${s}`}>—</span></td>
+            <tr>
+              <td class="mono">{s}</td>
+              {['df', 'drag', 'pct', 'pw'].map((k) => (
+                <td class="ct-num"><span class="field field-computed mono" data-out={`${k}_${s}`}>—</span></td>
+              ))}
             </tr>
           ))}
         </tbody>

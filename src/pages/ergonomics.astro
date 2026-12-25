@@ -101,7 +101,7 @@ const ni = 'width:84px;text-align:right;font-family:var(--font-mono);';
               <tbody>
                 {COCKPIT_POINTS.map((p) => (
                   <tr>
-                    <td>{p.label}{p.hint && <span class="ct-unit"> · {p.hint}</span>}</td>
+                    <td>{p.label}{p.hint && <span class="ct-hint">{p.hint}</span>}</td>
                     <td class="ct-num"><input type="number" step="any" class="field field-input" style={ni} data-ck={`${p.key}.x`} aria-label={`${p.label} x`} /></td>
                     <td class="ct-num"><input type="number" step="any" class="field field-input" style={ni} data-ck={`${p.key}.z`} aria-label={`${p.label} z`} /></td>
                   </tr>
@@ -248,6 +248,16 @@ const ni = 'width:84px;text-align:right;font-family:var(--font-mono);';
   #studio .st-layout { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 1.25rem; margin-top: 0.8rem; align-items: start; }
   @media (max-width: 900px) { #studio .st-layout { grid-template-columns: 1fr; } #studio .st-main { order: -1; } }
   #studio .st-controls select.field { padding: 0.3rem 0.4rem; }
+  /* Phone: each rule check is two lines. The check and its pass/fail, then value, limit, rule. */
+  @media (max-width: 860px) {
+    #studio .st-checks, #studio .st-checks tbody { display: block; }
+    #studio .st-checks thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    #studio .st-checks tr { display: flex; flex-wrap: wrap; gap: 0.1rem 0.7rem; align-items: baseline; padding: 0.45rem 0; border-bottom: 1px solid var(--rule); }
+    #studio .st-checks td { border: 0; padding: 0; text-align: left; order: 1; }
+    #studio .st-checks td:nth-child(1) { flex: 1 0 calc(100% - 4.5rem); max-width: calc(100% - 4.5rem); order: 0; }
+    #studio .st-checks td:nth-child(4) { order: 0; }
+    #studio .st-checks td:nth-child(3)::before { content: 'limit '; color: var(--ink-3); }
+  }
   #studio .st-toggles { display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; font-size: var(--fs-300); }
   #studio .st-group { margin-top: 1rem; border-top: 1px solid var(--rule); padding-top: 0.6rem; }
   #studio .st-group > summary { cursor: pointer; font-weight: 600; font-size: var(--fs-300); }

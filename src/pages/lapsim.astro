@@ -52,7 +52,7 @@ const PARAMS = [
       <h2 style="font-size:var(--fs-600);margin-top:1rem;">Track</h2>
       <div id="ls-ctrls"></div>
       <div style="overflow-x:auto;margin-top:0.5rem;">
-        <table style="border-collapse:collapse;font-size:var(--fs-300);min-width:360px;">
+        <table class="ls-track" style="border-collapse:collapse;font-size:var(--fs-300);min-width:360px;">
           <thead><tr style="border-bottom:1px solid var(--rule-strong);text-align:left;">
             <th style="padding:0.4rem 0.5rem;" class="annot">#</th>
             <th style="padding:0.4rem 0.5rem;" class="annot">Type</th>
@@ -102,7 +102,12 @@ const PARAMS = [
     stats={[{ key: 'time75', label: 'Time (75 m)', unit: 's' }, { key: 'trapSpeed', label: 'Trap speed', unit: 'km/h' }]} />
 </Base>
 
-<style>@media (max-width: 860px) { .ls-grid { grid-template-columns: 1fr !important; } }</style>
+<style>@media (max-width: 860px) {
+  .ls-grid { grid-template-columns: 1fr !important; }
+  /* The track rows fit a phone: no fixed width, tighter cells. */
+  .ls-track { min-width: 0 !important; width: 100%; }
+  .ls-track :global(:is(th, td)) { padding-inline: 0.2rem !important; }
+}</style>
 
 <script>
   import Chart from 'chart.js/auto';

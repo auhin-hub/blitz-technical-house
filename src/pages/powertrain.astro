@@ -60,8 +60,8 @@ const OUTPUTS = [
     chartId="traction-chart" chartTitle="Tractive force vs traction limit"
     contribute contributeNote="Writes engine peak power, final drive ratio and max drive torque (whole axle) to the shared store (ToMaster → Powertrain)." />
 
-  <!-- Cooling Dyno Analyzer — native tools (ported from the original Dyno Thermal Analyzer;
-       physics in src/lib/calc/cooling.ts, wiring in cooling-ui.ts). Two rail entries. -->
+  <!-- Cooling: physics in src/lib/calc/cooling.ts, wiring in cooling-ui.ts, sources in
+       TOOL_SPECS.md "Cooling". Two rail entries. -->
   <CoolingTools />
 
   <CalcTool id="gearspeed" title="Gear speed" spec="§9"

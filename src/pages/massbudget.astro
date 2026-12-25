@@ -45,7 +45,7 @@ const LINKED = [
       <h2 style="font-size:var(--fs-600);">Components</h2>
       <div id="mb-ctrls"></div>
       <div style="overflow-x:auto;margin-top:0.5rem;">
-        <table style="border-collapse:collapse;font-size:var(--fs-300);min-width:720px;">
+        <table class="pin-table mb-table" style="border-collapse:collapse;font-size:var(--fs-300);min-width:720px;">
           <thead><tr style="border-bottom:1px solid var(--rule-strong);text-align:left;">
             <th style="padding:0.4rem 0.5rem;" class="annot">Component</th>
             <th style="padding:0.4rem 0.5rem;" class="annot">Assembly</th>
@@ -119,6 +119,13 @@ const LINKED = [
 <style is:global>
   #mb-body .field-linked { background: var(--state-linked-fill) !important; border-color: color-mix(in srgb, var(--state-linked) 45%, transparent) !important; }
   #mb-body .field-linked::placeholder { color: var(--state-linked); opacity: 1; }
+  /* Phone: name, then mass and x y z; assembly and sub-assembly move to the far end. */
+  @media (max-width: 860px) {
+    .mb-table { --pin-cols: 112px 58px 54px 54px 54px 62px 34px 120px 120px 48px; }
+    .mb-table :is(th, td):nth-child(2), .mb-table :is(th, td):nth-child(3) { order: 2; }
+    .mb-table :is(th, td):nth-child(4) { order: 1; }
+    .mb-table :is(th, td):nth-child(10) { order: 3; }
+  }
 </style>
 
 <script>
