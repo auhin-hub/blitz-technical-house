@@ -99,9 +99,11 @@ What each one adds. Run them once, in order (see the warning in section 1).
 | `0014_rpc_lockdown` | `edit_param*` closed to signed-out callers | **anyone with the public key can change unfrozen Vehicle Spec values** |
 | `0015_derived_keys` | weight, axle loads and average track computed in the database | they go stale when mass or track changes |
 | `0016_access_and_history` | gate sign-off really is lead-only; the last lead can't step down; every Vehicle Spec change is logged, by the database only | any member can sign off a gate; the change log covers frozen values only |
+| `0017_viewer_role` | a **viewer** reads everything and changes nothing | the role is only a label: a viewer can edit like a member |
 
 `tests/access.test.ts` runs all of these in an in-memory Postgres and tries the
-rules as a visitor, a member and a lead (`npm test`).
+rules as a visitor, a viewer, a member and a lead (`npm test`). A new table needs the
+viewer guard too: add it to the list in `0017` and run that file again.
 
 **After `0011`:** sign in and set yourself to **lead** on **Gates → Members**.
 While no lead exists every member has lead rights, so nothing is locked out — but
@@ -109,7 +111,8 @@ nothing is protected either. From `0016` on, the last lead cannot step down.
 
 **When someone leaves the team:** Authentication → **Users** → delete the user.
 Their login stops and they drop off the roster; what they contributed stays. Any
-signed-in account can read and edit, so removing the roster row alone is not enough.
+signed-in account can read and (unless it is a viewer) edit, so removing the roster row
+alone is not enough.
 
 ## Freeze enforcement (BRIEF §E5) — done
 

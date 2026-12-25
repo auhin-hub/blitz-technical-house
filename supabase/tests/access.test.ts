@@ -1,6 +1,6 @@
 /**
  * The access rules, checked in a real Postgres (PGlite, in memory): every migration
- * is run in order, then the rules are tried as a visitor, a member and a lead.
+ * is run in order, then the rules are tried as a visitor, a viewer, a member and a lead.
  * Row-level security is the only thing protecting the team's data, and a policy
  * that is wrong looks exactly like one that is right (that is how gate sign-off
  * stayed open to everybody).
@@ -15,6 +15,7 @@ const sqlOf = (n: string) => FILES[names.find((x) => x.includes(`/${n}_`))!];
 const LEAD = '11111111-1111-1111-1111-111111111111';
 const ANA = '22222222-2222-2222-2222-222222222222';
 const BEN = '33333333-3333-3333-3333-333333333333';
+const VIC = '55555555-5555-5555-5555-555555555555';   // the viewer
 
 /** The parts of Supabase the migrations lean on. */
 const SUPABASE = `
@@ -52,8 +53,8 @@ beforeAll(async () => {
   db = new PGlite();
   await db.exec(SUPABASE);
   for (const n of names) await db.exec(FILES[n]);
-  await db.exec(`insert into auth.users (id, email) values ('${LEAD}', 'lead@team.test'), ('${ANA}', 'ana@team.test'), ('${BEN}', 'ben@team.test')`);
-  for (const [id, role] of [[LEAD, 'lead'], [ANA, 'member'], [BEN, 'member']]) await db.exec(`insert into members (user_id, role) values ('${id}', '${role}')`);
+  await db.exec(`insert into auth.users (id, email) values ('${LEAD}', 'lead@team.test'), ('${ANA}', 'ana@team.test'), ('${BEN}', 'ben@team.test'), ('${VIC}', 'vic@team.test')`);
+  for (const [id, role] of [[LEAD, 'lead'], [ANA, 'member'], [BEN, 'member'], [VIC, 'viewer']]) await db.exec(`insert into members (user_id, role) values ('${id}', '${role}')`);
 }, 60_000);
 
 describe('visitors (the public key alone)', () => {
@@ -63,6 +64,56 @@ describe('visitors (the public key alone)', () => {
     }
     await expect(as(null, `select edit_param('mass_total', 1, 'x')`)).rejects.toThrow(/permission denied/);
     await expect(as(null, `insert into tool_state (tool, data) values ('x', '{}')`)).rejects.toThrow(/row-level security/);
+  });
+});
+
+describe('viewers', () => {
+  // One write per table the site saves to. A new table belongs in this list and in 0017.
+  const WRITES: Record<string, string[]> = {
+    vehicle_spec: [`update vehicle_spec set value = 1 where key = 'mass_total'`, `insert into vehicle_spec (key, label) values ('mine', 'x')`,
+      `select edit_param('mass_total', 1, 'x')`, `select edit_param_text('mass_total', 'x', 'x')`],
+    tool_state: [`insert into tool_state (tool, data) values ('x', '{}')`, `update tool_state set data = '{}'`],
+    tool_outputs: [`insert into tool_outputs (tool, key, label, value) values ('t', 'k', 'l', 1) on conflict (tool, key) do update set value = 1`],
+    gates: [`update gates set status = 'signed_off'`],
+    tyre_results: [`insert into tyre_results (tyre_label, author) values ('A', '${VIC}')`, `delete from tyre_results`],
+    resource_folders: [`insert into resource_folders (name) values ('x')`, `delete from resource_folders`],
+    resources: [`delete from resources`],
+    spec_snapshots: [`insert into spec_snapshots (label, payload) values ('x', '{}')`],
+    taskmap_buckets: [`update taskmap_buckets set name = name`],
+    taskmap_phases: [`update taskmap_phases set gate_key = null`],
+    taskmap_loops: [`delete from taskmap_loops`],
+    taskmap_activities: [`update taskmap_activities set title = title`, `delete from taskmap_activities`],
+    taskmap_dependencies: [`delete from taskmap_dependencies`],
+  };
+  it('read the workspace', async () => {
+    expect((await as(VIC, `select * from vehicle_spec`)).length).toBeGreaterThan(20);
+    expect((await as(VIC, `select * from gates`))).toHaveLength(10);
+  });
+  it('change nothing, in any table, and are told why', async () => {
+    for (const sql of Object.values(WRITES).flat()) await expect(as(VIC, sql), sql).rejects.toThrow(/^View only/);
+    await expect(as(VIC, `insert into storage.objects (bucket_id, name) values ('resources', 'v.pdf')`)).rejects.toThrow(/row-level security/);
+    await expect(as(VIC, `insert into storage.objects (bucket_id, name) values ('tyre', 'v.png')`)).rejects.toThrow(/row-level security/);
+    expect(await as(VIC, `update members set role = 'member' where user_id = '${VIC}' returning role`)).toEqual([]);
+    await expect(as(VIC, `insert into members (user_id, role) values ('${VIC}', 'member')`)).rejects.toThrow(/duplicate key/);
+  });
+  it('the guard sits on every table a member can write to', async () => {
+    const open = await admin<{ t: string }>(`select distinct tablename as t from pg_policies where schemaname = 'public' and cmd <> 'SELECT' and tablename <> 'members' order by 1`);
+    const guarded = await admin<{ t: string }>(`select tgrelid::regclass::text as t from pg_trigger where tgname = 'trg_guard_viewer' order by 1`);
+    expect(guarded.map((r) => r.t).sort()).toEqual(open.map((r) => r.t).sort());
+    expect(Object.keys(WRITES).sort()).toEqual(guarded.map((r) => r.t).sort());
+  });
+  it('become editors as soon as a lead makes them a member', async () => {
+    await as(LEAD, `update members set role = 'member' where user_id = '${VIC}'`);
+    await as(VIC, `insert into tool_state (tool, data) values ('vic', '{}')`);
+    await as(LEAD, `update members set role = 'viewer' where user_id = '${VIC}'`);
+    await expect(as(VIC, `delete from tool_state where tool = 'vic'`)).rejects.toThrow(/^View only/);
+    await db.exec(`delete from tool_state where tool = 'vic'`);                            // the SQL editor is not held back
+  });
+  it('0017 can be run again and reports all true', async () => {
+    const results = await db.exec(sqlOf('0017'));
+    const check = results[results.length - 1].rows as { rule: string; ok: boolean }[];
+    expect(check).toHaveLength(3);
+    expect(check.filter((r) => !r.ok)).toEqual([]);
   });
 });
 

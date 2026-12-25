@@ -30,7 +30,7 @@ email link; accounts are by invitation)
 
 ## Run it locally
 
-Needs Node 24 (see `.nvmrc`).
+Needs Node 26 (see `.nvmrc`; 22.23 or newer also works).
 
 ```bash
 npm install

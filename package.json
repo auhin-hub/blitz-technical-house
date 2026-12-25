@@ -3,6 +3,7 @@
   "type": "module",
   "version": "0.1.0",
   "private": true,
+  "license": "UNLICENSED",
   "description": "MIST Blitz Formula Student Workspace — internal team-only engineering toolhouse.",
   "scripts": {
     "dev": "astro dev",
