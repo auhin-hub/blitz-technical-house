@@ -123,7 +123,7 @@ export function liveToast(message: string, kind: 'info' | 'warn' = 'info', ms = 
 /** Human-readable "what changed" for a burst, e.g. "mass_total, cog_height". */
 export function describeBurst(events: LiveEvent[], max = 3): string {
   const keys = changedKeys(events);
-  if (!keys.length) return 'the shared store';
+  if (!keys.length) return 'the shared numbers';
   const shown = keys.slice(0, max).join(', ');
   return keys.length > max ? `${shown} +${keys.length - max} more` : shown;
 }

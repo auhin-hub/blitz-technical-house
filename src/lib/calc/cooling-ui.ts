@@ -213,7 +213,7 @@ export async function mountCooling(): Promise<void> {
     return {
       endT: e ? hot(e.Thot) : dash,
       endNote: e ? `${marginText(r.marginEnd)} · ${fmt(r.Qend / 1000, 1)} kW of heat at ${fmt(R.endSpeed, 0)} km/h · fan ${fanText(e, R.air.fanCfm)}`
-        : 'Contribute the Lap sim, or fill in the lap average under "Heat from the engine".',
+        : 'Press Save to car in the Lap sim, or fill in the lap average under "Heat from the engine".',
       peakT: hot(t.Thot), peakNote: `${marginText(r.marginPeak)} · ${fmt(r.top.speed, 0)} km/h`,
       cap: r.capTop / 1000, capNote: `coolant at ${fmt(R.limit, 0)} °C, ${fmt(r.top.speed, 0)} km/h`,
       qPeak: r.Qpeak / 1000,

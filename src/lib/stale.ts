@@ -26,9 +26,9 @@ export function movedSince(key: string, outputs: Record<string, StampedOutput>, 
   ];
 }
 
-/** One sentence for a page: "Total mass and Front track changed after this was contributed". */
+/** One sentence for a page: "Total mass and Front track changed after this was saved". */
 export function movedText(moved: string[]): string {
   const names = moved.length > 3 ? [...moved.slice(0, 2), `${moved.length - 2} more inputs`] : moved;
   const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] ?? '';
-  return `${list} changed after this was contributed`;
+  return `${list} changed after this was saved`;
 }

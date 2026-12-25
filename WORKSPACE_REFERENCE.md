@@ -15,11 +15,12 @@
 
 - The site re-creates the team's Excel workbooks as calculators in the browser, behind
   a login.
-- There is **one shared set of car numbers**, the **Master**, edited on the **Vehicle
+- There is **one shared set of car numbers** (the workbooks' **Master**), edited on the **Vehicle
   Spec** page. **Golden rule: no private copies of a shared number.**
 - Tools **read** shared numbers (green), take their own **inputs** (blue, saved for the
   whole team), and **compute** results (black).
-- **Contribute** publishes a tool's results, so the next tool can read them.
+- **Save to car** publishes a tool's results, so the next tool can read them. The code
+  and the tables below call this **contribute**.
 - The Vehicle Dynamics tools have a recommended order, the 9 stages of Part 3. That is
   the natural spine of any guide.
 
@@ -96,7 +97,7 @@ Old addresses still work: `/validation` → `/report#validation`, `/events` →
 1. Reads its shared values and the team's saved inputs.
 2. Runs one pure function: inputs + shared values → results.
 3. Shows the results and charts, and saves the inputs a moment after you stop typing.
-4. **Contribute** writes its results to `tool_outputs`. It asks first when the numbers
+4. **Save to car** writes its results to `tool_outputs`. It asks first when the numbers
    are still the page's examples, or when a blank would replace a published value.
 5. After that, it says when **the team still sees older numbers** than the page shows.
 6. A contributed result is marked **out of date** wherever it is shown (Home, report,
@@ -308,7 +309,7 @@ Other chains:
   ground), sprung or unsprung, and optionally its own yaw inertia.
 - `m = Σmᵢ`; `x_cg = Σmᵢxᵢ/m` (same for y, z); `ff = 1 − x_cg/L`;
   `Izz = Σ[Izzᵢ + mᵢ((xᵢ − x_cg)² + (yᵢ − y_cg)²)]` with lengths in m.
-- **Contribute** writes `mass_total`, `mass_frac_front`, `cog_height` and `yaw_inertia` into
+- **Save to car** writes `mass_total`, `mass_frac_front`, `cog_height` and `yaw_inertia` into
   Vehicle Spec, and first lists rows with no mass or no position.
 
 ### 4.16 Tyre (`/tyre`)
@@ -329,7 +330,7 @@ Other chains:
 - **Generate from targets** builds hardpoints from RC height, VSAL, scrub, KPI, caster, trail
   and arm lengths (ported from `Suspension_Geometry.xlsx`).
 - `% anti = share·tan(θ_svsa)·L/h·100`.
-- **Contribute** always sends the **front** corner. The rear RC height goes to Vehicle Spec
+- **Save to car** always sends the **front** corner. The rear RC height goes to Vehicle Spec
   with its own button. Full 3D kinematics stays in ADAMS.
 - The page also holds the kinematic target sheet (`/geometry#setup`).
 
@@ -576,7 +577,7 @@ integrity tests against the shipped seed) and data access in
 2. **Set goal numbers first**, from the typical column: say 250 kg, ff 0.47, CoG 300 mm, μ 1.5, ride
    2.6 / 2.8 Hz, roll gradient 1.2 deg/g.
 3. **One tool at a time:** where to go, which shared values must exist already, what to type, the
-   formula, and the result to expect. Say when to **Contribute**.
+   formula, and the result to expect. Say when to press **Save to car**.
 4. **Follow the real data flow** (Parts 2.5 and 3). The next tool is one that reads what was just
    contributed.
 5. **Make it checkable.** Work out the expected answer, then say what it means.

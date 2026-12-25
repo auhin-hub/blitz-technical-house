@@ -27,13 +27,13 @@ const POWER_OUTPUTS = [{ key: 'total', label: 'Total current = SUM(loads)', unit
     inputs={POWER_INPUTS} outputs={POWER_OUTPUTS}
     stats={[{ key: 'margin', label: 'Margin (stator − load)', unit: 'A' }]}
     chartId="power-chart" chartTitle="Current draw by load (vs stator output)" chartHeight={260}
-    contribute contributeNote="Writes battery mass (→ MassBudget) and total current draw to the shared store." />
+    contribute contributeNote="Shares the battery mass with Mass budget, and the total current draw." />
 
   <!-- Wiring / harness list: an editable grid is a later enhancement (BRIEF §4b). -->
   <section id="wiring" class="card" style="margin-top:1.25rem;">
     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:1rem;flex-wrap:wrap;">
       <h2 style="font-size:var(--fs-600);">Wiring / harness list</h2>
-      <span class="badge">TOOL_SPECS §4b</span>
+      <!-- TOOL_SPECS §4b -->
     </div>
     <p style="color:var(--ink-2);margin-top:0.35rem;font-size:var(--fs-300);">
       One row per wire. Shared across the team and saved as you type.
@@ -69,7 +69,7 @@ const POWER_OUTPUTS = [{ key: 'total', label: 'Total current = SUM(loads)', unit
   <section id="daq" class="card" style="margin-top:1.25rem;">
     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:1rem;flex-wrap:wrap;">
       <h2 style="font-size:var(--fs-700);">DAQ & Telemetry</h2>
-      <span class="badge">TOOL_SPECS §3 · P2.4</span>
+      <!-- TOOL_SPECS §3 · P2.4 -->
     </div>
     <p style="color:var(--ink-2);margin-top:0.35rem;font-size:var(--fs-300);">
       The sensor/logging channel plan — editable, grouped by subsystem. CAN bus load
@@ -115,8 +115,8 @@ const POWER_OUTPUTS = [{ key: 'total', label: 'Total current = SUM(loads)', unit
     <h3 style="font-size:var(--fs-500);margin-top:1rem;">Load by subsystem</h3>
     <div style="margin-top:0.4rem;height:240px;position:relative;"><canvas id="daq-chart"></canvas></div>
 
-    <h3 style="font-size:var(--fs-500);margin-top:1.25rem;">Contribute to Master</h3>
-    <button class="btn btn-heritage" type="button" id="daq-contribute" style="margin-top:0.5rem;">Contribute results to Master</button>
+    <h3 style="font-size:var(--fs-500);margin-top:1.25rem;">Share the results</h3>
+    <button class="btn btn-heritage" type="button" id="daq-contribute" style="margin-top:0.5rem;">Save to car</button>
     <span class="mono" id="daq-contribute-status" style="margin-left:0.6rem;font-size:var(--fs-200);color:var(--ink-3);"></span>
     <p class="mono" id="daq-save-status" style="margin-top:0.8rem;font-size:var(--fs-200);color:var(--ink-3);"></p>
   </section>

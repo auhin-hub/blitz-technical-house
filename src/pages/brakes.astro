@@ -39,13 +39,13 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
   <PageHead page="brakes" title="Brake system" lede="Size the brake hydraulics and check the front/rear split while braking." legend>
     <p>
       Size the hydraulics, then check achieved vs Olley-optimum bias across a
-      deceleration sweep. Shared inputs come from the Master. Advanced (Magic-
+      deceleration sweep. Shared inputs come from Vehicle Spec. Advanced (Magic-
       Formula + rolling/skidding + thermal) lands in a follow-up.
     </p>
   </PageHead>
 
   <div class="card" style="margin-bottom:1rem;">
-    <span class="annot">From Master</span>
+    <span class="annot">From Vehicle Spec</span>
     <div class="linked-row">
       {LINKED.map((l) => (
         <span>{l.l} <span class="mono" style="color:var(--ink-3)">({l.s})</span>
@@ -99,7 +99,7 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
                   <td class="ct-num"><span class="field field-computed mono" data-out={`r_${o.key}`}>—</span></td>
                   <td class="ct-unit">{o.unit}</td></tr>
               ))}</tbody></table></div>
-            <p style="margin-top:0.7rem;"><button class="btn btn-heritage" type="button" id="brk-contribute">Contribute to Master</button>
+            <p style="margin-top:0.7rem;"><button class="btn btn-heritage" type="button" id="brk-contribute">Save to car</button>
               <span class="mono" id="brk-contribute-status" style="margin-left:0.6rem;font-size:var(--fs-200);color:var(--ink-3);"></span></p>
           </div>
         </div>
@@ -108,7 +108,7 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
       <!-- BIAS SWEEP -->
       <div data-tab-panel="bias" hidden>
         <h3 class="ct-h3">Achieved vs optimal front bias — deceleration sweep</h3>
-        <p style="color:var(--ink-2);font-size:var(--fs-300);">Optimal = ff + a·h/L per the Master; achieved is the hardware torque ratio (fixed here). Where <strong>achieved &lt; optimal</strong> the front is under-braked, so the <strong>rear locks first</strong> — shaded as the danger zone. Aim to sit slightly front-biased at your peak decel.</p>
+        <p style="color:var(--ink-2);font-size:var(--fs-300);">Optimal = ff + a·h/L from Vehicle Spec; achieved is the hardware torque ratio (fixed here). Where <strong>achieved &lt; optimal</strong> the front is under-braked, so the <strong>rear locks first</strong> — shaded as the danger zone. Aim to sit slightly front-biased at your peak decel.</p>
         <div class="ct-stat" style="margin:0.5rem 0;max-width:360px;">
           <span class="annot">Recommended bias @ target decel</span>
           <div class="val"><span id="bias-reco">—</span></div>
@@ -245,7 +245,7 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
     const reco = Number.isFinite(m.ff) && Number.isFinite(m.h) && Number.isFinite(m.L) ? m.ff + aTarget * (m.h / m.L) : NaN;
     const recoEl = document.getElementById('bias-reco'); const recoNote = document.getElementById('bias-reco-note');
     if (recoEl) recoEl.textContent = Number.isFinite(reco) ? reco.toFixed(3) : '—';
-    if (recoNote) recoNote.textContent = Number.isFinite(reco) ? `ff + ${aTarget}·h/L — set hardware slightly above this` : 'needs ff, h, L and a target decel in Master';
+    if (recoNote) recoNote.textContent = Number.isFinite(reco) ? `ff + ${aTarget}·h/L — set hardware slightly above this` : 'needs ff, h, L and a target decel in Vehicle Spec';
     const cfg: any = {
       type: 'line',
       data: { labels: sweep.map((s) => s.g.toFixed(1)), datasets: [
@@ -318,7 +318,7 @@ const sel = 'font-family:var(--font-mono);font-size:var(--fs-300);background:var
       decelEl.readOnly = set;
       decelEl.classList.toggle('field', set);
       decelEl.classList.toggle('field-linked', set);
-      decelNote.textContent = set ? 'linked ← Master (accel_brake_target)' : 'not set in Vehicle Spec — using local value';
+      decelNote.textContent = set ? 'from Vehicle Spec' : 'not set in Vehicle Spec — using local value';
       decelNote.style.color = set ? '' : 'var(--state-input)';
     };
     linkDecel();

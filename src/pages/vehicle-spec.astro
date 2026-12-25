@@ -69,7 +69,7 @@ const SOURCING: Record<string, string> = {
     <select id="vs-preset" aria-label="Baseline preset" style="font-family:var(--font-mono);font-size:var(--fs-200);background:var(--surface-2);border:1px solid var(--rule-strong);border-radius:var(--radius);color:var(--ink);padding:0.2rem 0.35rem;">
       <option value="">— preset —</option>
     </select>
-    <button class="btn btn-ghost" type="button" id="vs-preset-load" style="font-size:var(--fs-200);">Load into Master</button>
+    <button class="btn btn-ghost" type="button" id="vs-preset-load" style="font-size:var(--fs-200);">Load into Vehicle Spec</button>
     <button class="btn btn-ghost" type="button" id="vs-preset-save" style="font-size:var(--fs-200);">Save current as…</button>
     <button class="btn btn-ghost" type="button" id="vs-preset-del" style="font-size:var(--fs-200);">Delete</button>
     <span class="mono" id="vs-preset-status" style="font-size:var(--fs-200);color:var(--ink-3);"></span>
@@ -263,7 +263,7 @@ const SOURCING: Record<string, string> = {
     });
     focusHashRow();
     window.addEventListener('hashchange', focusHashRow);
-    if (note) note.innerHTML = 'Showing <strong>live shared values</strong> from the Master store. Edits save for the whole team.';
+    if (note) note.innerHTML = 'Showing <strong>live shared values</strong> . Edits save for the whole team.';
 
     // Someone else editing the Master is the most consequential thing that can
     // happen behind your back, so this page tracks it live and says who moved
@@ -278,7 +278,7 @@ const SOURCING: Record<string, string> = {
         const keys = new Set(theirs.map((e) => (e.row?.key ?? e.old?.key) as string).filter(Boolean));
         applyMaster(await loadMaster(), keys);
         recomputeDerived();
-        liveToast(`Master updated by another member: ${describeBurst(theirs)}.`, 'warn');
+        liveToast(`Vehicle Spec updated by another member: ${describeBurst(theirs)}.`, 'warn');
       },
     });
 

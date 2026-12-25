@@ -41,12 +41,12 @@ const sel = 'max-width:100%;font-family:var(--font-mono);font-size:var(--fs-300)
     <p>
       Ride-frequency sizing with the <strong>tyre in series</strong> (the fix the
       old tool missed) → wheel rate → spring rate via the motion ratio; damping
-      from ζ; plus roll stiffness and roll gradient. Shared inputs come from the Master.
+      from ζ; plus roll stiffness and roll gradient. Shared inputs come from Vehicle Spec.
     </p>
   </PageHead>
 
   <div class="card" style="margin-bottom:1rem;">
-    <span class="annot">From Master</span>
+    <span class="annot">From Vehicle Spec</span>
     <div class="linked-row">
       {LINKED.map((l) => (
         <span>{l.l} <span class="mono" style="color:var(--ink-3)">({l.s})</span>
@@ -102,7 +102,7 @@ const sel = 'max-width:100%;font-family:var(--font-mono);font-size:var(--fs-300)
               <td class="ct-unit">{o.unit}</td></tr>
           ))}</tbody></table></div>
         <div style="height:180px;position:relative;margin-top:0.6rem;"><canvas id="rate-chart"></canvas></div>
-        <p style="margin-top:0.6rem;"><button class="btn btn-heritage" type="button" id="spr-contribute">Contribute to Master</button>
+        <p style="margin-top:0.6rem;"><button class="btn btn-heritage" type="button" id="spr-contribute">Save to car</button>
           <span class="mono" id="spr-contribute-status" style="margin-left:0.6rem;font-size:var(--fs-200);color:var(--ink-3);"></span></p>
       </div>
     </div>

@@ -48,19 +48,18 @@ const sources = [...linked, ...inputs, ...outputs, ...stats]
   .map((f) => f.ref?.src).filter((s): s is string => !!s);
 const uniqueSources = [...new Set(sources)];
 ---
-<section id={id} class="ct">
+<section id={id} class="ct" data-spec={spec}>
   <header class="ct-head">
     <h2>{title}</h2>
-    {spec && <span class="badge">{spec}</span>}
   </header>
   {blurb && <p class="ct-sub">{blurb}</p>}
 
   <div class="ct-body">
-    <!-- LEFT: linked (From Master) + inputs -->
+    <!-- LEFT: linked (From Vehicle Spec) + inputs -->
     <div class="ct-col">
       {linked.length > 0 && (
         <>
-          <h3 class="ct-h3">From Master</h3>
+          <h3 class="ct-h3">From Vehicle Spec</h3>
           <div class="ct-wrap">
             <table class="ct-table">
               <tbody>
@@ -157,10 +156,10 @@ const uniqueSources = [...new Set(sources)];
 
       {contribute && (
         <>
-          <h3 class="ct-h3">Contribute to Master</h3>
+          <h3 class="ct-h3">Share the results</h3>
           {contributeNote && <p class="ct-sub">{contributeNote}</p>}
           <p style="margin-top:0.5rem;">
-            <button class="btn btn-heritage" type="button" data-contribute>Contribute results to Master</button>
+            <button class="btn btn-heritage" type="button" data-contribute>Save to car</button>
             <span class="mono" data-contribute-status style="margin-left:0.6rem;font-size:var(--fs-200);color:var(--ink-3);"></span>
           </p>
         </>

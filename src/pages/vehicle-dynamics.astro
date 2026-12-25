@@ -75,7 +75,7 @@ const STEER_OUTPUTS = [
     blurb="Vertical / braking / cornering cases → pushrod & wishbone loads, anti-dive/anti-squat."
     cols={FR} linked={LOADS_LINKED} seed={seed} inputs={LOADS_INPUTS} outputs={LOADS_OUTPUTS}
     chartId="loads-chart" chartTitle="Pushrod force & max vertical (front / rear)" chartHeight={260}
-    contribute contributeNote="Writes pushrod forces and anti-dive/anti-squat % to the shared store (feeds the readiness board)." />
+    contribute contributeNote="Shares pushrod forces and anti-dive/anti-squat % with the other tools and Design Readiness." />
 
   <!-- ONE rail entry: Ackermann + R&P geometry, steering effort and the R&P gear sweep.
        The three calculators keep their tool-state keys (vd_steering, vd_steereffort) so saved data survives. -->
@@ -83,7 +83,7 @@ const STEER_OUTPUTS = [
   <CalcTool id="steer-geom" title="Steering" spec="TOOL_SPECS §7f"
     blurb="Ackermann split at the target turning radius + rack & pinion gear geometry."
     linked={STEER_LINKED} seed={seed} inputs={STEER_INPUTS} outputs={STEER_OUTPUTS}
-    contribute contributeNote="Writes the Ackermann split to the shared store." />
+    contribute contributeNote="Shares the Ackermann split with the other tools." />
 
   <CalcTool id="steereffort" title="Steering effort" spec="§9"
     blurb="Worst-case (max lateral grip) kingpin moment → rack force → steering-wheel torque, to size driver effort. Add a braking force to include the scrub-radius term. The lift from a leaning steering axis (KPI) is not in here."
@@ -103,7 +103,7 @@ const STEER_OUTPUTS = [
     ]}
     outputs={[{ key: 'fyTyre', label: 'Lateral force / tyre', unit: 'N' }, { key: 'kingpinMoment', label: 'Kingpin moment / tyre', unit: 'N·m' }, { key: 'rackForce', label: 'Rack force', unit: 'N' }]}
     stats={[{ key: 'swTorque', label: 'Steering-wheel torque', unit: 'N·m' }]}
-    contribute contributeNote="Writes steering-wheel torque and rack force to the shared store." />
+    contribute contributeNote="Shares steering-wheel torque and rack force with the other tools." />
 
   <!-- R&P gear sweep: standard tooth counts at a fixed pinion PCD, so you can
        pick the number of teeth against module / tooth-thickness — a companion to
@@ -111,7 +111,7 @@ const STEER_OUTPUTS = [
   <section id="rpsweep" class="card" style="margin-top:1.25rem;">
     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:1rem;flex-wrap:wrap;">
       <h2 style="font-size:var(--fs-700);">R&amp;P gear sweep</h2>
-      <span class="badge">§9</span>
+      <!-- §9 -->
     </div>
     <p style="color:var(--ink-2);margin-top:0.35rem;font-size:var(--fs-300);max-width:66ch;">
       For a fixed pinion pitch-circle diameter (PCD), compare the standard tooth

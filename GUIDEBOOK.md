@@ -18,7 +18,8 @@ For the formulas behind each tool, see [WORKSPACE_REFERENCE.md](WORKSPACE_REFERE
 - After signing in you land on the page you wanted.
 
 ### 1.2 Finding things
-- **Teams** in the menu opens each team's page with its calculators. **Programme** has gates, tasks,
+- **Teams** in the menu, or the line of teams on the Home page, opens a team's page with all its tools.
+  On a phone, tap the "all tools" button there to switch tool. **About** beside a page's title explains it. **Programme** has gates, tasks,
   readiness and reports. **Resources** has documents and the tyre page.
 - `Ctrl`/`⌘`+`K` or `/` searches every page, tool and Vehicle Spec parameter.
 - On a phone, use the ☰ menu. The browser's **Install** option puts the site on your home screen.
@@ -45,18 +46,18 @@ The one list of the car's numbers: mass, CoG, wheelbase, tracks, tyre values, ta
   give a reason.
 - Every change is in the **Change Log**.
 
-### 1.6 Contribute
-A tool's results stay on its page until somebody presses **Contribute**. Then other tools, the Home
-page and the report can read them.
-- **"The team still sees older numbers for …"** means the page has changed since. Press Contribute
-  again if the new numbers are meant.
+### 1.6 Save to car
+Your inputs save by themselves. A tool's **results** stay on its page until somebody presses **Save to
+car**. Then other tools, the Home page and the report can read them.
+- **"The team still sees older numbers for …"** means the page has changed since. Press Save to
+  car again if the new numbers are meant.
 - **"Out of date"** beside a result elsewhere means that something it was worked out from has changed.
-  Open the tool, check, contribute again.
-- The suspension tools form a chain. After a change, contribute in this order:
+  Open the tool, check, press Save to car again.
+- The suspension tools form a chain. After a change, press Save to car in this order:
   **Geometry → Springs → Balance → Load transfer**.
 
 ### 1.7 A few tools to know
-- **Suspension geometry** has a **front** and a **rear** corner. Contribute sends the front one; the rear
+- **Suspension geometry** has a **front** and a **rear** corner. Save to car sends the front one; the rear
   roll-centre height has its own button that writes it to Vehicle Spec.
 - **Mass budget:** the Driver and Battery rows fill themselves from Ergonomics and Electronics. Type a
   number to override one, and use ↺ to go back.
@@ -116,7 +117,7 @@ src/
     master.ts        the Vehicle Spec parameters
     store.ts         all database access
     team-doc.ts      saving a tool's inputs, conflicts, offline
-    publish.ts       Contribute
+    publish.ts       Save to car ("contribute" in the code)
     stale.ts         when a result is out of date
     snapshots.ts     backups
     calc/            one pure function per tool, with tests beside it

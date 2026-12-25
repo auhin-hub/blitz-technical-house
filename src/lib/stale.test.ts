@@ -31,9 +31,9 @@ describe('out-of-date results', () => {
     expect(movedSince('not_a_result', { not_a_result: { value: 1, updatedAt: T(1) } }, moved)).toEqual([]);
   });
   it('reads as a sentence', () => {
-    expect(movedText(['Total mass'])).toBe('Total mass changed after this was contributed');
-    expect(movedText(['A', 'B'])).toBe('A and B changed after this was contributed');
-    expect(movedText(['A', 'B', 'C', 'D', 'E'])).toBe('A, B and 3 more inputs changed after this was contributed');
+    expect(movedText(['Total mass'])).toBe('Total mass changed after this was saved');
+    expect(movedText(['A', 'B'])).toBe('A and B changed after this was saved');
+    expect(movedText(['A', 'B', 'C', 'D', 'E'])).toBe('A, B and 3 more inputs changed after this was saved');
   });
 
   it('every listed dependency exists, and none is itself', () => {

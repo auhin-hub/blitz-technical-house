@@ -65,7 +65,7 @@ const SYNTH = [
 
   <div id="geo-main">
   <div class="card" style="margin-bottom:1rem;">
-    <span class="annot">From Master</span>
+    <span class="annot">From Vehicle Spec</span>
     <div class="linked-row">
       <span>Wheelbase (L) <span class="field field-linked mono" data-master="wheelbase">—</span> mm</span>
       <span>CoG height (h) <span class="field field-linked mono" data-master="cog_height">—</span> mm</span>
@@ -138,7 +138,7 @@ const SYNTH = [
         <p class="ct-ref" style="margin-top:0.3rem;">Schematic from the side-view swing-arm angle below; the line from the contact patch meets the % of the way to the CoG set by anti-dive/squat.</p>
 
         <h3 class="ct-h3">Anti-dive / anti-squat</h3>
-        <p style="color:var(--ink-2);font-size:var(--fs-300);">% anti = share · tan(θ_svsa) · L / h (L, h from Master).</p>
+        <p style="color:var(--ink-2);font-size:var(--fs-300);">% anti = share · tan(θ_svsa) · L / h (L, h from Vehicle Spec).</p>
         <div class="ct-wrap"><table class="ct-table"><thead><tr><th>Parameter</th><th class="ct-num">Front</th><th class="ct-num">Rear</th><th>Unit</th></tr></thead>
           <tbody>
             <tr><td>Side-view swing-arm angle θ</td><td class="ct-num"><input type="number" step="any" style={ni} data-in="f_svsa" value="8" aria-label="Side-view swing-arm angle θ front" /></td><td class="ct-num"><input type="number" step="any" style={ni} data-in="r_svsa" value="6" aria-label="Side-view swing-arm angle θ rear" /></td><td class="ct-unit">deg</td></tr>
@@ -166,10 +166,10 @@ const SYNTH = [
         <div style="height:190px;position:relative;"><canvas id="rc-chart"></canvas></div>
         <h3 class="ct-h3">Camber change &amp; scrub vs heave</h3>
         <div style="height:190px;position:relative;"><canvas id="cam-chart"></canvas></div>
-        <p style="margin-top:0.6rem;"><button class="btn btn-heritage" type="button" id="geo-contribute">Contribute front corner to Master</button>
+        <p style="margin-top:0.6rem;"><button class="btn btn-heritage" type="button" id="geo-contribute">Save front corner to car</button>
           <span class="mono" id="geo-contribute-status" style="margin-left:0.6rem;font-size:var(--fs-200);color:var(--ink-3);"></span></p>
         <p style="margin-top:0.4rem;font-size:var(--fs-300);">Rear roll-centre height <input type="number" step="any" id="geo-rear-rc" style={ni} placeholder="mm" aria-label="Rear roll-centre height" /> mm
-          <button class="btn btn-ghost" type="button" id="geo-rear-rc-write" style="font-size:var(--fs-200);margin-left:0.4rem;">Write rear_rc_height → Master</button>
+          <button class="btn btn-ghost" type="button" id="geo-rear-rc-write" style="font-size:var(--fs-200);margin-left:0.4rem;">Save rear roll centre to car</button>
           <span class="mono" id="geo-rear-rc-status" style="margin-left:0.4rem;font-size:var(--fs-200);color:var(--ink-3);"></span>
           <span id="geo-rear-rc-from" style="display:block;font-size:var(--fs-200);color:var(--ink-3);">Fill in the rear corner to have it worked out, or type a known value.</span></p>
       </div>
@@ -182,7 +182,7 @@ const SYNTH = [
        Moved here from the VD page; a target sheet with no computed outputs. -->
   <h2 style="font-size:var(--fs-700);margin:1.5rem 0 0.5rem;" id="targets-heading">Targets</h2>
   <CalcTool id="setup" title="Kinematic targets" spec="TOOL_SPECS §7a"
-    blurb="Kinematic targets; platform values pulled from Master. A target sheet — no computed outputs."
+    blurb="Kinematic targets; platform values come from Vehicle Spec. A target sheet — no computed outputs."
     linked={TARGET_LINKED} seed={seed} inputs={TARGET_INPUTS} />
 </Base>
 
