@@ -1,87 +1,94 @@
 ---
 import Base from '../layouts/Base.astro';
-import DisciplineCard from '../components/DisciplineCard.astro';
 import { DISCIPLINES, SITE, url } from '../lib/config';
-import logo from '../assets/blitz-logo.png';
+
+/** The numbers people ask for, each linking to the tool that sets it. */
+const KPIS = [
+  { k: 'mass', label: 'Mass', unit: 'kg', href: 'massbudget' },
+  { k: 'ff', label: 'Front fraction', unit: '', href: 'massbudget' },
+  { k: 'cog', label: 'CoG height', unit: 'mm', href: 'massbudget' },
+  { k: 'izz', label: 'Yaw inertia', unit: 'kg·m²', href: 'massbudget' },
+  { k: 'latg', label: 'Target lat g', unit: 'g', href: 'vehicle-spec' },
+  { k: 'springF', k2: 'springR', label: 'Spring F / R', unit: 'N/mm', href: 'springs' },
+  { k: 'bias', label: 'Brake bias (F)', unit: '', href: 'brakes' },
+  { k: 'rollgrad', label: 'Roll gradient', unit: 'deg/g', href: 'springs' },
+];
 ---
 <Base title={SITE.name} description={SITE.description}>
-  <!-- Home hero (BRIEF §H: logo + workspace title). -->
-  <section style="display:flex;gap:1.25rem;align-items:center;flex-wrap:wrap;margin-bottom:0.5rem;">
-    <img src={logo.src} width="64" height="64" alt="" style="flex:none;" />
-    <div>
-      <p class="annot annot-tick">Internal workspace · members only</p>
-      <h1 style="font-size:var(--fs-900);margin-top:0.4rem;">{SITE.tagline}</h1>
-      <p style="color:var(--ink-2);margin-top:0.5rem;">
-        One live set of car parameters, every team's calculators, and the gates
-        that govern them — a faithful web re-creation of the Blitz workbook set.
-      </p>
-    </div>
-  </section>
+  <!-- Teams in one line: the way in. Every tool is one tap further, on the team page. -->
+  <nav class="home-teams" aria-label="Teams">
+    {DISCIPLINES.map((d) => <a href={url(d.slug)}>{d.title}</a>)}
+  </nav>
 
-  <!-- Teams first — the heart of the landing page (BRIEF §D). Each card lists
-       every tool the team owns, from the registry in config.ts. Programme,
-       Resources and the cross-team pages live in the masthead menus. -->
-  <section style="margin:1.5rem 0 0.5rem;">
-    <div class="annot-dim" style="margin-bottom:1rem;">Teams</div>
-    <div class="grid">
-      {DISCIPLINES.map((d) => <DisciplineCard discipline={d} />)}
-    </div>
-  </section>
-
-  <!-- Dashboard — car at a glance (MASTER_BUILD_PLAN §7): KPI tiles from the
-       Master + tool contributions, with the g–g as the centrepiece. -->
-  <section style="margin:1.5rem 0 2rem;">
-    <div class="annot-dim" style="margin-bottom:1rem;">Car at a glance</div>
-    <div class="dash-grid" style="display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:1.25rem;align-items:start;">
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:0.6rem;">
-        <div class="ct-stat"><span class="annot">Mass</span><div class="val"><span data-kpi="mass">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> kg</span></div></div>
-        <div class="ct-stat"><span class="annot">Front fraction</span><div class="val"><span data-kpi="ff">—</span></div></div>
-        <div class="ct-stat"><span class="annot">CoG height</span><div class="val"><span data-kpi="cog">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> mm</span></div></div>
-        <div class="ct-stat"><span class="annot">Yaw inertia</span><div class="val"><span data-kpi="izz">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> kg·m²</span></div></div>
-        <div class="ct-stat"><span class="annot">Target lat g</span><div class="val"><span data-kpi="latg">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> g</span></div></div>
-        <div class="ct-stat"><span class="annot">Spring F / R</span><div class="val" style="font-size:var(--fs-500)"><span data-kpi="springF">—</span> / <span data-kpi="springR">—</span></div><span class="ct-unit">N/mm</span></div>
-        <div class="ct-stat"><span class="annot">Brake bias (F)</span><div class="val"><span data-kpi="bias">—</span></div></div>
-        <div class="ct-stat"><span class="annot">Roll gradient</span><div class="val"><span data-kpi="rollgrad">—</span><span class="ct-unit" style="font-size:var(--fs-400)"> deg/g</span></div></div>
+  <!-- The car right now, then what changed. The g–g sits beside them on a computer
+       and below them on a phone. -->
+  <div class="home">
+    <section class="home-num" aria-labelledby="h-num">
+      <div class="home-head"><h1 id="h-num">The car right now</h1><a href={url('vehicle-spec')}>all numbers →</a></div>
+      <div class="home-tiles">
+        {KPIS.map((t) => (
+          <a class="ct-stat" href={url(t.href)}>
+            <span class="annot">{t.label}</span>
+            <div class="val" style={t.k2 && 'font-size:var(--fs-500);'}>
+              <span data-kpi={t.k}>—</span>{t.k2 && <> / <span data-kpi={t.k2}>—</span></>}{t.unit && <span class="ct-unit"> {t.unit}</span>}
+            </div>
+          </a>
+        ))}
       </div>
+    </section>
+
+    <!-- Who moved what, latest first. The Change Log is the record; this is the glance. -->
+    <section class="home-act" aria-labelledby="h-act">
+      <div class="home-head"><h2 id="h-act">Recent changes</h2><a href={url('change-log')}>all changes →</a></div>
+      <ul id="dash-activity" class="card">
+        <li class="mono" style="color:var(--ink-3);">Loading…</li>
+      </ul>
+      <p class="mono home-backup" id="dash-backup"></p>
+    </section>
+
+    <section class="home-gg" aria-labelledby="h-gg">
+      <div class="home-head"><h2 id="h-gg">Grip envelope (g–g)</h2><a href={url('gg')}>open →</a></div>
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:baseline;">
-          <span class="annot">g–g snapshot</span>
-          <a href={url('gg')} style="font-size:var(--fs-200);">open →</a>
-        </div>
-        <div style="height:250px;position:relative;margin-top:0.4rem;">
-          <canvas id="dash-gg"></canvas>
+        <div style="height:250px;position:relative;">
+          <canvas id="dash-gg" role="img" aria-label="g–g diagram: lateral against longitudinal acceleration the car can use"></canvas>
           <div id="dash-gg-empty" style="position:absolute;inset:0;display:none;flex-direction:column;gap:0.35rem;align-items:center;justify-content:center;text-align:center;padding:0 1.25rem;">
             <span style="font-size:var(--fs-400);color:var(--ink-2);font-weight:600;">No g–g envelope yet</span>
             <span style="font-size:var(--fs-200);color:var(--ink-3);max-width:28ch;line-height:1.4;">Set peak lateral μ and total mass in <a href={url('vehicle-spec')}>Vehicle Spec</a>.</span>
           </div>
         </div>
       </div>
-    </div>
-  </section>
-
-  <!-- Activity feed: who moved what, latest first (feature review Tier 3 #6).
-       The Change Log is the record; this is the glance that makes people open it. -->
-  <section style="margin-top:1.5rem;">
-    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:1rem;">
-      <div class="annot-dim">Recent activity</div>
-      <a href={url('change-log')} style="font-size:var(--fs-200);">full change log →</a>
-    </div>
-    <div class="card" style="margin-top:0.6rem;">
-      <ul id="dash-activity" style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:0.5rem;">
-        <li class="mono" style="color:var(--ink-3);font-size:var(--fs-200);">Loading…</li>
-      </ul>
-    </div>
-  </section>
-
-  <!-- Programme pages: one quiet line, the full set is in the Programme menu. -->
-  <p class="mono" style="margin:1.25rem 0 2.5rem;font-size:var(--fs-200);color:var(--ink-3);">
-    Programme: <a href={url('gates')}>Gates</a> · <a href={url('taskmap')}>Task Map</a> ·
-    <a href={url('readiness')}>Readiness</a> · <a href={url('report')}>Report</a> ·
-    <a href={url('change-log')}>Change Log</a><span id="dash-backup"></span>
-  </p>
+    </section>
+  </div>
 </Base>
 
-<style>@media (max-width: 760px) { .dash-grid { grid-template-columns: 1fr !important; } }</style>
+<style>
+  .home-teams { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1.1rem; }
+  .home-teams a {
+    padding: 0.5em 0.8em; border: 1px solid var(--rule-strong); border-radius: var(--radius); background: var(--surface);
+    color: var(--ink); font-size: var(--fs-300); font-weight: 600; text-decoration: none;
+  }
+  .home-teams a:hover { border-color: var(--amber); background: var(--surface-2); }
+  .home { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); grid-template-areas: 'num gg' 'act gg'; gap: 1.4rem 1.5rem; align-items: start; }
+  .home-num { grid-area: num; } .home-act { grid-area: act; } .home-gg { grid-area: gg; }
+  .home-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 0.5rem; }
+  .home-head h1, .home-head h2 { font-size: var(--fs-600); }
+  .home-head a { flex: none; font-size: var(--fs-300); }
+  .home-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; }
+  .home-tiles a { color: inherit; text-decoration: none; }
+  .home-tiles a:hover { border-color: var(--amber); }
+  .home-tiles .ct-unit { font-size: var(--fs-300); }
+  #dash-activity { list-style: none; margin: 0; padding: 0.7rem 1rem; display: flex; flex-direction: column; font-size: var(--fs-300); color: var(--ink-2); }
+  #dash-activity :global(li) { padding: 0.4rem 0; }
+  #dash-activity :global(li + li) { border-top: 1px solid var(--rule); }
+  #dash-activity :global(.who) { color: var(--ink); }
+  #dash-activity :global(.when) { color: var(--ink-3); font-size: var(--fs-200); }
+  #dash-activity :global(.mono.when) { margin-left: 0.4em; }
+  .home-backup { margin-top: 0.5rem; font-size: var(--fs-200); color: var(--ink-3); }
+  @media (max-width: 860px) {
+    .home { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'num' 'act' 'gg'; }
+    .home-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>
 
 <script>
   import Chart from 'chart.js/auto';
@@ -89,6 +96,8 @@ import logo from '../assets/blitz-logo.png';
   import { movedSince, movedText } from '../lib/stale';
   import { weeklyBackup } from '../lib/snapshots';
   import { url } from '../lib/config';
+  import { isViewOnly } from '../lib/roles';
+  import { PARAM_SEED } from '../lib/master';
   import { showMasterAlert } from '../lib/linked';
   import { esc } from '../lib/html';
   import { subscribeLive, describeBurst, liveToast } from '../lib/realtime';
@@ -114,8 +123,8 @@ import logo from '../assets/blitz-logo.png';
     const { last, error } = await weeklyBackup();
     const el = document.getElementById('dash-backup')!;
     if (error === 'offline') return;
-    const when = last ? `last backup ${new Date(last).toLocaleDateString()}` : 'no backup yet';
-    el.innerHTML = ` · <a href="${url('snapshots')}">${error ? `${when}, and the weekly one failed` : when}</a>`;
+    const when = last ? `Last backup ${new Date(last).toLocaleDateString()}` : 'No backup yet';
+    el.innerHTML = `<a href="${url('snapshots')}">${error && !isViewOnly(error) ? `${when}, and the weekly one failed` : when}</a>`;
   }
 
   let ggChart: Chart | null = null;
@@ -140,30 +149,37 @@ import logo from '../assets/blitz-logo.png';
 
   let ggInput: GgInput | null = null;
 
+  const LABEL = Object.fromEntries(PARAM_SEED.map((p) => [p.key, p.label]));
+  /** "5 min ago", "3 h ago", then the date. */
+  function ago(iso: string): string {
+    const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+    if (min < 1) return 'just now';
+    if (min < 60) return `${min} min ago`;
+    if (min < 24 * 60) return `${Math.round(min / 60)} h ago`;
+    return new Date(iso).toLocaleDateString();
+  }
+
   /** Human line for one change_log row: who, what, old → new, when. */
   function activityLine(r: { param_key: string | null; field: string; old_value: string | null; new_value: string | null; reason: string | null; actor_email: string | null; changed_at: string }): string {
     const who = r.actor_email ? r.actor_email.split('@')[0] : 'someone';
-    const when = new Date(r.changed_at);
-    const key = r.param_key ?? '(spec)';
-    const from = r.old_value === null || r.old_value === '' ? '—' : r.old_value;
-    const to = r.new_value === null || r.new_value === '' ? '—' : r.new_value;
+    const name = r.param_key ? LABEL[r.param_key] ?? r.param_key : 'the spec';
+    const show = (v: string | null) => (v === null || v === '' ? '—' : v);
     const what = r.field === 'frozen'
-      ? (r.new_value === 'true' ? 'froze' : 'unfroze') + ` <strong>${esc(key)}</strong>`
-      : `changed <strong>${esc(key)}</strong> <span class="mono">${esc(from)} → ${esc(to)}</span>`;
-    return `<li style="border-bottom:1px solid var(--rule);padding-bottom:0.45rem;font-size:var(--fs-300);color:var(--ink-2);">
-      <span style="color:var(--ink);">${esc(who)}</span> ${what}
-      <span class="mono" style="color:var(--ink-3);font-size:var(--fs-100);"> · ${when.toLocaleString()}</span>
-      ${r.reason ? `<br><span style="color:var(--ink-3);font-size:var(--fs-200);">“${esc(r.reason)}”</span>` : ''}
+      ? `${r.new_value === 'true' ? 'froze' : 'unfroze'} <strong>${esc(name)}</strong>`
+      : `changed <strong>${esc(name)}</strong> <span class="mono">${esc(show(r.old_value))} → ${esc(show(r.new_value))}</span>`;
+    return `<li><span class="who">${esc(who)}</span> ${what}
+      <span class="mono when" title="${esc(new Date(r.changed_at).toLocaleString())}">${ago(r.changed_at)}</span>
+      ${r.reason ? `<br><span class="when">“${esc(r.reason)}”</span>` : ''}
     </li>`;
   }
 
   async function renderActivity(): Promise<void> {
     const el = document.getElementById('dash-activity');
     if (!el) return;
-    const rows = await loadChangeLog(8);
+    const rows = await loadChangeLog(5);
     el.innerHTML = rows.length
       ? rows.map(activityLine).join('')
-      : '<li class="mono" style="color:var(--ink-3);font-size:var(--fs-200);">No changes recorded yet. Freezing a parameter or editing a frozen one writes a line here.</li>';
+      : '<li style="color:var(--ink-3);">No changes yet. They show up here as soon as somebody edits a number in Vehicle Spec.</li>';
   }
 
   async function refresh(): Promise<void> {

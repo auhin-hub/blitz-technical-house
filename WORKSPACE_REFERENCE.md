@@ -49,7 +49,7 @@
 
 | Menu | Pages |
 |---|---|
-| **Home** `/` | car at a glance, g–g snapshot, recent changes, last backup, team cards |
+| **Home** `/` | the teams, the car right now (each number links to the tool that sets it), recent changes, last backup, g–g |
 | **Teams** | one page per team, below |
 | **Vehicle Spec** `/vehicle-spec` | the Master: edit, freeze at a gate, range hints |
 | **Programme** | Gates / Phases `/gates` · Task Map `/taskmap` · Design Readiness `/readiness` · Team & roles `/gates#members` · Change Log `/change-log` · Design report `/report` · Snapshots `/snapshots` (from the Gates page) |

@@ -26,7 +26,7 @@ export const SITE = {
  *    CockpitShell opens it from the hash);
  *  - `href`   — a tool with its own page (site-relative, e.g. 'brakes').
  *
- * THIS REGISTRY IS THE SINGLE SOURCE for the Teams menu, the landing cards, the
+ * THIS REGISTRY IS THE SINGLE SOURCE for the Teams menu, the team pages, the
  * command palette, each team page's tool list (railTools) and the breadcrumbs —
  * add a tool here and it is findable everywhere. Keep it in step with the pages.
  */
@@ -39,7 +39,7 @@ export interface Tool {
   spec?: string;
   /**
    * Rarely-used one-formula tool: kept and still found by search (hint "rarely
-   * used"), but left off the landing cards and their tool counts; on a team page it
+   * used"), but kept out of the main list; on a team page it
    * sits in the rail's collapsed "More tools".
    */
   rare?: boolean;
@@ -47,7 +47,7 @@ export interface Tool {
 
 /** A tool that lives as a section inside another tool's page (`page#section`). */
 export const isSectionLink = (t: Tool): boolean => !!t.href && t.href.includes('#');
-/** Tools shown on landing cards / counted: everything except the rare ones. */
+/** A team's main tools: everything except the rare ones. */
 export const visibleTools = (d: Discipline): Tool[] => d.tools.filter((t) => !t.rare);
 /** A team page's tool list: its own calculators, then links to tools with their own page. */
 export const railTools = (d: Discipline): { id?: string; href?: string; title: string; rare?: boolean }[] =>
