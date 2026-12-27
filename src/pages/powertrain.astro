@@ -16,6 +16,8 @@ const LINKED = [
   { mkey: 'mu_long_peak', label: 'Peak longitudinal μ (falls back to lateral)', sym: 'μx', unit: '-' },
   { mkey: 'mu_lat_peak', label: 'Peak lateral μ', sym: 'μy', unit: '-' },
   { mkey: 'mass_total', label: 'Total mass', sym: 'm', unit: 'kg' },
+  { mkey: 'cog_height', label: 'CoG height', sym: 'h', unit: 'mm' },
+  { mkey: 'wheelbase', label: 'Wheelbase', sym: 'L', unit: 'mm' },
 ];
 const INPUTS = [
   { key: 'peakTorque', label: 'Engine peak torque', unit: 'N·m', vals: [35.3] },
@@ -29,7 +31,8 @@ const INPUTS = [
 const OUTPUTS = [
   { key: 'wheelTorque', label: 'Drive torque, both rear wheels together (1st gear)', unit: 'N·m' },
   { key: 'tractiveForce', label: 'Tractive force', unit: 'N' },
-  { key: 'tractionLimit', label: 'Traction limit (μ × rear load)', unit: 'N' },
+  { key: 'tractionLimit', label: 'Traction limit, standing still (μ × rear load)', unit: 'N' },
+  { key: 'launchLimit', label: 'Traction limit while launching (weight moves to the rear)', unit: 'N' },
 ];
 ---
 <Base title={pt.title} description={pt.blurb}>
@@ -94,9 +97,9 @@ const OUTPUTS = [
       build: ({ out, pal }) => ({
         type: 'bar',
         data: {
-          labels: ['Tractive force', 'Traction limit'],
+          labels: ['Tractive force', 'Limit while launching'],
           datasets: [{
-            label: 'N', data: [out.tractiveForce, out.tractionLimit],
+            label: 'N', data: [out.tractiveForce, out.launchLimit],
             backgroundColor: [pal.amber, pal.sky],
           }],
         },

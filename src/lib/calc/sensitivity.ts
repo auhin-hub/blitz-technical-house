@@ -99,9 +99,10 @@ export const DOWNSTREAM: Downstream[] = [
   {
     tool: 'pt_traction',
     label: 'Drivetrain & traction',
-    reads: ['rolling_radius', 'axle_load_rear', 'mu_long_peak', 'mu_lat_peak', 'mass_total'],
+    reads: ['rolling_radius', 'axle_load_rear', 'mu_long_peak', 'mu_lat_peak', 'mass_total', 'cog_height', 'wheelbase'],
     outputs: {
-      tractionLimit: { label: 'Traction limit', unit: 'N' },
+      tractionLimit: { label: 'Traction limit, standing still', unit: 'N' },
+      launchLimit: { label: 'Traction limit while launching', unit: 'N' },
       launchAccel: { label: 'Launch accel', unit: 'g' },
     },
     run: (m, inp) => tractionCompute(inp, m),
