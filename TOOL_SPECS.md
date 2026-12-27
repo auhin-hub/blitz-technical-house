@@ -229,13 +229,15 @@ head-restraint shift. Missing values estimated from stature (Drillis & Contini
 (`erg_drivers`) behind the login; the studio state is `erg_studio`.
 
 ## 6. Powertrain  (`Blitz_Powertrain_WorkingFile.xlsx`)
-**Reads:** mass_total, axle_load_rear, mu_lat_peak, rolling_radius.
+**Reads:** mass_total, axle_load_rear, mu_lat_peak, rolling_radius, cog_height, wheelbase.
 **Inputs:** engine peak torque 35.3 N·m, peak power 32 kW, peak-power rpm 9500,
 primary reduction 3, 1st gear 2.5, final drive 3, driveline eff 0.9.
 **Computes:**
 - Wheel torque (1st) = `τ·primary·1st·final·η` → `=B5*B8*B9*B10*B11`
 - Tractive force = `wheel_torque/(rolling_radius/1000)`
-- Traction limit = `μ·rear_axle_load`
+- Traction limit, standing still = `μ·rear_axle_load`
+- Traction limit while launching = `μ·rear_axle_load/(1 − μ·h/L)`, at most `front_axle_load·L/h` (corrected 28 Dec 2026:
+  the workbook left out the weight that moves to the rear). The two lines below use this one.
 - Grip-limited? = `IF(tractive>limit,"traction limited","power limited")`
 - Launch accel = `MIN(tractive,limit)/(mass_total*9.81)` (g)
 **Chart:** tractive force vs traction limit (bar/line); optional gearing trace.

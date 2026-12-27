@@ -58,13 +58,14 @@ export function computeBrakeSystem(
   out.reqWheelTorqueRear = (totalForce * (1 - out.optimalBiasTarget) * Re) / 2;
 
   // Recommended front MC bore: pressure to make the required front torque with
-  // the chosen caliper/rotor, then A_mc = pushrod / pressure → Ø. A sizing aid.
+  // the chosen caliper/rotor, then A_mc = pushrod / (pressure · circuits) → Ø, the
+  // inverse of vd-brakes.ts. A sizing aid.
   const frontClampPerPressure = ((Math.PI * (front.caliperBore / 1000) ** 2) / 4) * front.pistons; // A·n
   const reqFrictionFront = out.reqWheelTorqueFront / base.front.effRadius; // N (friction needed)
   const reqClampFront = reqFrictionFront / (2 * front.padMu);
   const reqPressureFront = reqClampFront / frontClampPerPressure;          // Pa
   const pushrodFront = front.pedalForce * front.pedalRatio;                // N
-  const recMcArea = pushrodFront / reqPressureFront;                       // m²
+  const recMcArea = pushrodFront / (reqPressureFront * front.circuits);    // m²
   out.recommendedMcDia = Number.isFinite(recMcArea) && recMcArea > 0 ? Math.sqrt((4 * recMcArea) / Math.PI) * 1000 : NaN; // mm
 
   return out;

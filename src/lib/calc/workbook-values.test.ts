@@ -78,14 +78,35 @@ describe('VD · Steering (Steering sheet)', () => {
 describe('Powertrain · Drivetrain & traction (Powertrain sheet)', () => {
   const out = tractionCompute(
     { peakTorque: 35.3, peakPower: 32, peakRpm: 9500, primary: 3, firstGear: 2.5, finalDrive: 3, drivelineEff: 0.9 },
-    { rolling_radius: 228, axle_load_rear: 1406.62741935484, mu_lat_peak: MU, mass_total: MASS },
+    { rolling_radius: 228, axle_load_rear: 1406.62741935484, mu_lat_peak: MU, mass_total: MASS, cog_height: 263.409090909091, wheelbase: 1550 },
   );
   it('torque/force/limit/accel/verdict', () => {
     expect(out.wheelTorque).toBeCloseTo(714.825, 3);
     expect(out.tractiveForce).toBeCloseTo(3135.1974, 3);
     expect(out.tractionLimit).toBeCloseTo(2109.9411, 3);
-    expect(out.launchAccel).toBeCloseTo(0.8146994, 6);
     expect(out.gripLimited).toBe('Yes — traction limited');
+  });
+  it('launch: the weight that moves to the rear counts (the workbook gave 0.8147 g without it)', () => {
+    const a = out.launchAccel as number;
+    // At that g the rear axle carries W·(1−ff + a·h/L), and μ times that load is exactly the force needed.
+    const W = MASS * 9.81;
+    expect(MU * (1406.62741935484 + W * a * (263.409090909091 / 1550))).toBeCloseTo(W * a, 6);
+    expect(a).toBeCloseTo(1.0935, 3);
+  });
+  it('launch: the front wheels lift before a very grippy, tall car spins its tyres', () => {
+    const o = tractionCompute(
+      { peakTorque: 200, peakPower: 32, peakRpm: 9500, primary: 3, firstGear: 2.5, finalDrive: 3, drivelineEff: 0.9 },
+      { rolling_radius: 228, axle_load_rear: 0.6 * 1000 * 9.81, mu_lat_peak: 1.8, mass_total: 1000, cog_height: 600, wheelbase: 1500 },
+    );
+    expect(o.launchAccel).toBeCloseTo(0.4 / 0.4, 6); // ff·L/h
+  });
+  it('launch: no CoG height, no figure', () => {
+    const o = tractionCompute(
+      { peakTorque: 35.3, peakPower: 32, peakRpm: 9500, primary: 3, firstGear: 2.5, finalDrive: 3, drivelineEff: 0.9 },
+      { rolling_radius: 228, axle_load_rear: 1406.6, mu_lat_peak: MU, mass_total: MASS, cog_height: NaN, wheelbase: 1550 },
+    );
+    expect(o.launchAccel).toBeNaN();
+    expect(o.gripLimited).toBe('—');
   });
   it('a set mu_long_peak takes over the traction limit (P1.4)', () => {
     const o = tractionCompute(

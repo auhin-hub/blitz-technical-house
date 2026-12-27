@@ -25,6 +25,16 @@ describe('Brakes · system sizing', () => {
   });
 });
 
+describe('Brakes · recommended front master cylinder', () => {
+  // Put the recommended bore back into the page: the brakes must then give exactly the torque that was asked for.
+  for (const circuits of [1, 2]) it(`fits its own hardware, ${circuits} circuit(s)`, () => {
+    const side = { ...front, circuits };
+    const rec = computeBrakeSystem(side, rear, m, 1.0).recommendedMcDia as number;
+    const again = computeBrakeSystem({ ...side, mcBore: rec }, rear, m, 1.0);
+    expect(again.f_brakeTorque as number).toBeCloseTo(again.reqWheelTorqueFront as number, 6);
+  });
+});
+
 describe('Brakes · bias sweep', () => {
   const sweep = biasSweep(0.6666667, m);
   it('optimal rises with decel; achieved is fixed', () => {
